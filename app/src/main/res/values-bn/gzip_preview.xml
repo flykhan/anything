@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gzip_preview_contains">GZIP-এ সংকুচিত ফাইল · %1$s</string>
+    <string name="gzip_preview_hint">এক্সট্র্যাক্ট না করেই ফাইলটি দেখুন। একটি GZIP মেম্বার থাকলে প্রিভিউ দেখা যাবে।</string>
+    <string name="gzip_preview_open">সংকুচিত ফাইলের প্রিভিউ</string>
+    <string name="gzip_preview_limit">সংকুচিত ও খোলার পরের আকার, প্রতিটি সর্বোচ্চ ৩২ MiB হলে প্রিভিউ দেখা যাবে।</string>
+    <string name="gzip_preview_header">GZIP হেডারটি ভুল বা খুব বড়। প্রিভিউ খোলা হয়নি।</string>
+    <string name="gzip_preview_checksum">GZIP চেকসাম মেলেনি। প্রিভিউ খোলা হয়নি।</string>
+    <string name="gzip_preview_trailer">GZIP ফাইলটি নষ্ট, এতে একাধিক মেম্বার আছে, অথবা এতে অতিরিক্ত ডাটা আছে। প্রিভিউ খোলা হয়নি।</string>
+    <string name="gzip_preview_unsupported">সংকুচিত অবস্থায় এই ধরনের ফাইলের প্রিভিউ দেখানো যায় না।</string>
+</resources>

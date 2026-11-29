@@ -67,9 +67,16 @@ final class StorageOverview {
     }
 
     static AppSheet open(Activity owner,List<Volume> volumes,ExecutorService worker,
-                         Function<Long,String> format,Consumer<String> open,Consumer<AppSheet> dismissed){
+                         Function<Long,String> format,Consumer<String> open,Consumer<AppSheet> dismissed,
+                         Consumer<AppSheet> canceled){
         StorageOverview overview=new StorageOverview(owner,volumes,open);
         AppSheet sheet=overview.sheet;
+        if(canceled!=null){
+            // Only a passive user exit uses cancel(). Volume selection and owner teardown dismiss().
+            sheet.setUserCloseAction(sheet::cancel);
+            sheet.setBackNavigation(()->{sheet.cancel();return true;});
+            sheet.setOnCancelListener(dialog->canceled.accept(sheet));
+        }
         sheet.show();
         Future<?> request = overview.measure(owner,worker,format);
         sheet.setOnDismissListener(dialog->{

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_folders_title">Compare folders</string>
+    <string name="compare_folders_running">Comparing selected folders…</string>
+    <string name="compare_folders_limits">Read-only. Matches names exactly and checks file contents. An added or removed folder is counted once.</string>
+    <string name="compare_folders_match">No differences among the compared entries.</string>
+    <string name="compare_folders_summary">%1$d added · %2$d removed · %3$d changed</string>
+    <string name="compare_folders_skipped">%1$d links, special entries or cross-volume mount points were excluded.</string>
+    <string name="compare_folders_truncated">Showing %1$d of %2$d differences.</string>
+    <string name="compare_folders_added">Added file</string>
+    <string name="compare_folders_removed">Removed file</string>
+    <string name="compare_folders_added_folder">Added folder</string>
+    <string name="compare_folders_removed_folder">Removed folder</string>
+    <string name="compare_folders_type">Changed · file or folder type</string>
+    <string name="compare_folders_content">Changed · file contents</string>
+    <string name="compare_folders_scope">Choose two subfolders in accessible shared storage. Whole drives, links, and restricted Android folders are not supported.</string>
+    <string name="compare_folders_overlap">Choose two separate folders. Neither can contain the other.</string>
+    <string name="compare_folders_changed">A folder or file changed during comparison. Select both folders again.</string>
+    <string name="compare_folders_entry_limit">Comparison stopped at 4,096 entries. Select smaller folders.</string>
+    <string name="compare_folders_depth_limit">Comparison stopped at 16 nested levels. Select folders closer to the files you need.</string>
+    <string name="compare_folders_byte_limit">Comparison stopped after checking up to 256 MiB of file contents. Select smaller folders.</string>
+    <string name="compare_folders_time_limit">Comparison reached its time limit. Select smaller folders and try again.</string>
+    <string name="compare_folders_inaccessible">Both folders must be readable locally without root. No comparison result was returned.</string>
+    <string name="compare_folders_busy">The previous comparison is still closing. Try again.</string>
+</resources>

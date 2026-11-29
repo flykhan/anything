@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="preview_edit_media" />
+    <item name="preview_append_video" type="id" />
+    <item name="preview_extract_audio" type="id" />
+    <item name="preview_soundtrack" type="id" />
+    <item name="preview_join_audio" type="id" />
+</resources>

@@ -4,18 +4,18 @@
         <item name="android:fontFamily">@font/inter</item>
         <item name="android:colorAccent">#155CCE</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:statusBarColor">#E6EEFB</item>
-        <item name="android:navigationBarColor">#F2F6FD</item>
+        <item name="android:statusBarColor">#EDEDED</item>
+        <item name="android:navigationBarColor">#FAFAFA</item>
         <item name="android:windowActionModeOverlay">true</item>
-        <item name="android:windowBackground">#F2F6FD</item>
-        <item name="android:colorBackground">#F2F6FD</item>
+        <item name="android:windowBackground">#FAFAFA</item>
+        <item name="android:colorBackground">#FAFAFA</item>
         <item name="android:popupMenuStyle">@style/LightPopupMenu</item>
         <item name="android:alertDialogTheme">@style/LightAppAlert</item>
         <item name="android:fastScrollThumbDrawable">@drawable/fast_scroll_thumb</item>
         <item name="android:fastScrollTrackDrawable">@drawable/fast_scroll_track</item>
         <item name="android:fastScrollPreviewBackgroundLeft">@drawable/menu_surface_light</item>
         <item name="android:fastScrollPreviewBackgroundRight">@drawable/menu_surface_light</item>
-        <item name="android:fastScrollTextColor">#14243B</item>
+        <item name="android:fastScrollTextColor">#181818</item>
         <item name="android:fastScrollOverlayPosition">atThumb</item>
     </style>
     <style name="AppTheme" parent="BaseAppTheme" />
@@ -40,8 +40,8 @@
     <style name="LightAppAlert" parent="android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:windowBackground">@drawable/menu_surface_light</item>
         <item name="android:fontFamily">@font/inter</item>
-        <item name="android:textColorPrimary">#14243B</item>
-        <item name="android:textColorSecondary">#4C607C</item>
+        <item name="android:textColorPrimary">#181818</item>
+        <item name="android:textColorSecondary">#515151</item>
         <item name="android:colorAccent">#155CCE</item>
         <item name="android:colorControlHighlight">#24155CCE</item>
     </style>
@@ -55,7 +55,7 @@
     </style>
     <style name="LightPopupTheme" parent="AppTheme">
         <item name="android:popupMenuStyle">@style/LightPopupMenu</item>
-        <item name="android:textColorPrimary">#14243B</item>
+        <item name="android:textColorPrimary">#181818</item>
         <item name="android:colorControlHighlight">#24155CCE</item>
     </style>
     <style name="DarkPopupTheme" parent="DarkAppTheme">

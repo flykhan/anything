@@ -155,6 +155,12 @@ final class FileActionCard extends LinearLayout {
             row.slots[1].clear();
             row.view.setVisibility(GONE);
         }
+        int visibleRows=(count+1)/2;
+        for(int i=0;i<visibleRows;i++){
+            Row row=rows.get(i);
+            for(Slot slot:row.slots)if(slot.button.getVisibility()==VISIBLE)
+                GroupedSurface.bind(slot.button,theme,GroupedSurface.position(i,visibleRows),false);
+        }
         divider.setVisibility(count > 0 ? VISIBLE : GONE);
     }
 
@@ -200,7 +206,7 @@ final class FileActionCard extends LinearLayout {
         Row row = new Row();
         rows.add(row);
         LayoutParams size = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-        size.bottomMargin = dp(4);
+        size.bottomMargin = dp(2);
         actions.addView(row.view, size);
         return row;
     }
@@ -214,7 +220,7 @@ final class FileActionCard extends LinearLayout {
             for (int i = 0; i < slots.length; i++) {
                 slots[i] = new Slot();
                 LayoutParams slotSize = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-                if (i == 1) slotSize.setMarginStart(dp(6));
+                if (i == 1) slotSize.setMarginStart(dp(3));
                 view.addView(slots[i].button, slotSize);
             }
         }
@@ -241,7 +247,6 @@ final class FileActionCard extends LinearLayout {
             button.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
             button.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
             button.setStateListAnimator(null);
-            button.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line), rounded(theme.surface, 10), null));
             button.setOnClickListener(v -> {
                 if (!tracking && available && label != null && button.getVisibility() == VISIBLE) action.accept(label);
             });
@@ -333,6 +338,8 @@ final class FileActionCard extends LinearLayout {
         if (word.contains("copy")) return R.drawable.ic_copy;
         if (word.contains("move") || word.contains("cut")) return R.drawable.ic_cut;
         if (word.contains("rename")) return R.drawable.ic_rename;
+        if (word.equals("edit text")) return R.drawable.ic_edit_text;
+        if (word.equals("edit pcm wav")) return R.drawable.ic_audio;
         if (word.contains("share")) return R.drawable.ic_share;
         if (word.contains("select")) return R.drawable.ic_select;
         if (word.contains("property") || word.contains("properties") || word.contains("info"))

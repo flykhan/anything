@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_voice_front">সামনের অংশ বলুন</string>
+    <string name="study_voice_back">পেছনের অংশ বলুন</string>
+    <string name="study_voice_done">রেকর্ড বন্ধ করুন</string>
+    <string name="study_voice_cancel">ভয়েস ইনপুট বাতিল করুন</string>
+    <string name="study_voice_allow_mic">মাইক্রোফোনের অনুমতি দিন</string>
+    <string name="study_voice_review_field">বলা কথার লেখা দেখুন</string>
+    <string name="study_voice_append">এই পাশে যোগ করুন</string>
+    <string name="study_voice_discard">খসড়া বাদ দিন</string>
+    <string name="study_voice_cannot_append">এই পাশে ধরে এমন ছোট লেখা দিন।</string>
+    <string name="study_voice_appended">সম্পাদকে যোগ হয়েছে। কার্ড রাখতে সংরক্ষণ করুন।</string>
+    <string name="study_voice_checking">অফলাইন ভাষা যাচাই হচ্ছে। মাইক্রোফোন বন্ধ আছে।</string>
+    <string name="study_voice_permission_note">মাইক্রোফোনের অনুমতি দিয়ে আবার বলার বোতামে চাপুন। অনুমতি দিলেই রেকর্ড শুরু হবে না।</string>
+    <string name="study_voice_mic_opening">মাইক্রোফোন চালু হচ্ছে…</string>
+    <string name="study_voice_listening">এই ডিভাইসে শোনা হচ্ছে…</string>
+    <string name="study_voice_finishing">লেখা তৈরি হচ্ছে…</string>
+    <string name="study_voice_review">খসড়া দেখে নিন। কিছু যোগ বা সংরক্ষণ হয়নি।</string>
+    <string name="study_voice_missing">এই ভাষাটি অফলাইন ভয়েস ইনপুটের জন্য ইনস্টল করা নেই। আপনি টাইপ করতে পারবেন।</string>
+    <string name="study_voice_unavailable">এই ডিভাইসে অফলাইন ভয়েস ইনপুট নেই। আপনি টাইপ করতে পারবেন।</string>
+    <string name="study_voice_busy">বলার আগে অডিও বন্ধ করুন।</string>
+    <string name="study_voice_no_words">কথা বোঝা যায়নি। আবার চেষ্টা করুন বা টাইপ করুন।</string>
+    <string name="study_voice_bad_draft">ব্যবহারযোগ্য খসড়া পাওয়া যায়নি। কম কথা বলুন বা টাইপ করুন।</string>
+    <string name="study_voice_hint">ইনস্টল করা ভাষায় অফলাইনে বলুন। যোগ করার আগে খসড়া দেখে নিন।</string>
+    <string name="study_voice_language_title">বলতে যে ভাষা ব্যবহার করবেন</string>
+    <string name="study_voice_language">ভাষা: %1$s</string>
+    <string name="study_voice_english">ইংরেজি (যুক্তরাষ্ট্র)</string>
+    <string name="study_voice_bengali">বাংলা (বাংলাদেশ)</string>
+</resources>

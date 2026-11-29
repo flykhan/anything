@@ -25,11 +25,11 @@ final class AmbientPalette {
     }
 
     static int surface(boolean dark, int seed) {
-        return mix(dark ? 0xFF141415 : UiTheme.LIGHT_SURFACE, cooled(seed), dark ? 5 : 6);
+        return mix(dark ? 0xFF141415 : UiTheme.LIGHT_SURFACE, cooled(seed), dark ? 5 : 2);
     }
 
     static int chrome(boolean dark, int seed) {
-        return mix(dark ? 0xFF202123 : UiTheme.LIGHT_CHROME, cooled(seed), dark ? 9 : 7);
+        return mix(dark ? 0xFF202123 : UiTheme.LIGHT_CHROME, cooled(seed), dark ? 9 : 3);
     }
 
     private static int cooled(int seed) {

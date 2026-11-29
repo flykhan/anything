@@ -34,6 +34,7 @@ final class FileTypes {
     }
 
     private static int categoryOfExtension(String extension) {
+        if (VideoFormats.mimeForExtension(extension) != null) return 7;
         switch (extension) {
             case "mp3": case "flac": case "m4a": case "aac": case "wav": case "ogg":
             case "opus": case "wma": case "mid": case "amr":
@@ -50,8 +51,7 @@ final class FileTypes {
             case "jpg": case "jpeg": case "png": case "gif": case "webp": case "heic":
             case "heif": case "avif": case "bmp": case "svg": case "dng": case "raw":
                 return 6;
-            case "mp4": case "mkv": case "webm": case "avi": case "mov": case "m4v":
-            case "3gp": case "ts":
+            case "ts": // Preserve existing search/category behavior; viewer checks the header.
                 return 7;
             case "zip": case "rar": case "7z": case "tar": case "gz": case "bz2":
             case "xz": case "zst": case "tgz":

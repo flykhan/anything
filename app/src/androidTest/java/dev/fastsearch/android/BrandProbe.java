@@ -40,6 +40,23 @@ public final class BrandProbe extends Instrumentation {
                     check(UiTheme.fileTint(context, 2) == null, "folder gradient is not tinted");
                     check(UiTheme.fileTint(context, 0) != null, "universal filter keeps its tint");
                     checkFileMarks(context);
+                    UiTheme palette=UiTheme.resolve(context);
+                    checkGroupedRows(context,palette);
+                    android.graphics.drawable.GradientDrawable search=palette.searchFieldBackground(24f,2);
+                    for(boolean focused:new boolean[]{false,true,false}){
+                        search.setState(focused?new int[]{android.R.attr.state_enabled,android.R.attr.state_focused}
+                                :new int[]{android.R.attr.state_enabled});
+                        Bitmap field=paint(search,160,48);
+                        try{
+                            int fill=field.getPixel(80,24),edge=field.getPixel(80,1);
+                            check(fill==(theme==2?Color.BLACK:Color.WHITE),"search fill matches theme in both focus states");
+                            check(edge==(theme==2&&focused?palette.accent:palette.searchOutline())
+                                            &&field.getPixel(1,24)==edge&&field.getPixel(158,24)==edge&&field.getPixel(80,46)==edge,
+                                    "search outline is solid and uniform top, bottom, left and right");
+                            check(contrast(edge,fill)>=3.0 && contrast(edge,palette.chrome)>=3.0,
+                                    "search outline contrasts with fill and surrounding chrome");
+                        }finally{field.recycle();}
+                    }
                     Bitmap icon = paint(context.getDrawable(UiTheme.fileIcon(context, 2)), 24, 24);
                     check(Color.alpha(icon.getPixel(0, 0)) == 0 && Color.alpha(icon.getPixel(6, 5)) == 255
                             && Color.alpha(icon.getPixel(19, 5)) == 0, "folder silhouette has a visible tab");
@@ -85,6 +102,40 @@ public final class BrandProbe extends Instrumentation {
         result.putString("stream", passed ? "PASS " + assertions + " brand assertions\n"
                 : android.util.Log.getStackTraceString(failure[0]));
         finish(passed ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+    }
+
+    private void checkGroupedRows(Context context,UiTheme palette){
+        View row=new View(context);
+        float[] first=GroupedSurface.radii(17,4,GroupedSurface.START);
+        float[] middle=GroupedSurface.radii(17,4,GroupedSurface.SOFT);
+        float[] last=GroupedSurface.radii(17,4,GroupedSurface.END);
+        check(first[0]==17&&first[6]==4&&middle[0]==4&&middle[6]==4&&last[0]==4&&last[6]==17,
+                "connected rows round only the outer top and bottom");
+        row.setPadding(7,2,9,3);
+        GroupedSurface.bind(row,palette,GroupedSurface.START,false);
+        Drawable reused=row.getBackground();
+        Bitmap normal=paint(reused,160,48);
+        check(normal.getPixel(80,24)==GroupedSurface.fill(palette,false)
+                &&Color.alpha(normal.getPixel(0,0))==0,"connected row renders theme fill and corner");
+        normal.recycle();
+        GroupedSurface.bind(row,palette,GroupedSurface.SINGLE,true);
+        check(row.getBackground()==reused&&row.getPaddingLeft()==7&&row.getPaddingRight()==9,
+                "recycled connected rows retain their drawable and touch padding");
+        Bitmap selected=paint(reused,160,48);
+        check(selected.getPixel(80,24)==palette.selected,"a rebound selection remains visibly distinct");
+        selected.recycle();
+    }
+
+    private static double contrast(int a,int b){
+        double x=luminance(a),y=luminance(b);
+        return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05);
+    }
+    private static double luminance(int color){
+        return 0.2126*linear(Color.red(color))+0.7152*linear(Color.green(color))+0.0722*linear(Color.blue(color));
+    }
+    private static double linear(int channel){
+        double value=channel/255.0;
+        return value<=0.04045?value/12.92:Math.pow((value+0.055)/1.055,2.4);
     }
 
     private void checkFileMarks(Context context) {

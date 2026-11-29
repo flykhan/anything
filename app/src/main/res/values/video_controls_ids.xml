@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="id" name="video_rotate" />
+    <item type="id" name="video_aspect" />
+    <item type="id" name="video_fullscreen" />
+    <item type="id" name="video_speed_slider" />
+    <item type="id" name="video_level_indicator" />
+    <item name="media_options" type="id" />
+</resources>

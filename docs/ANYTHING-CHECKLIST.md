@@ -37,5 +37,5 @@
 
 - [ ] Reversible shared-folder cleanup and duplicate Trash: recheck each reviewed identity after permission, protect the keeper and excluded paths, report every skipped item and confirm restore. Not shipped.
 - [ ] Bulk review across large scans with searchable results, selected-only view, and clear counts when filters hide selected files.
-- [ ] Recheck the exact combined build on the Realme and current Android, including Android 17/16 KiB where supported; production-signed upgrade for both editions and update routing before a public release.
+- [ ] Recheck the exact combined build on the physical test device and current Android, including Android 17/16 KiB where supported; production-signed upgrade for both editions and update routing before a public release.
 - [ ] Existing backlog: root watcher and large-directory device benchmarks, retained launcher widget and assisted accessibility checks, and unsupported preview regression coverage.

@@ -21,6 +21,27 @@ public final class FolderSizeWalkTest {
             Files.createSymbolicLink(measured.resolve("skip-file"),outside.resolve("must-not-count"));
             FolderSizeWalk size=FolderSizeWalk.measure(measured,100,()->false);
             check(size.readable&&!size.partial&&size.bytes==2737,"recursive bytes include hidden regular files only");
+            String backing="/data/media/10",alias=fixture.toString();
+            String translated=FolderSizeWalk.sharedFolderAlias(backing+"/measure",backing,alias);
+            check(measured.toString().equals(translated),"canonical root path uses this profile’s public alias");
+            check(translated.equals(FolderSizeWalk.sharedFolderAlias(translated,backing,alias)),
+                    "public path stays on the same alias");
+            check(FolderSizeWalk.sharedFolderAlias(backing,backing,alias)==null
+                    &&FolderSizeWalk.sharedFolderAlias("/data/media/100/measure",backing,alias)==null,
+                    "refuse whole-volume and wrong-user scanning");
+            check(FolderSizeWalk.sharedFolderAlias(backing+"/measure/../outside",backing,alias)==null
+                    &&FolderSizeWalk.sharedFolderAlias(backing+"/Android/data/test",backing,alias)==null,
+                    "refuse traversal and locations filtered by scoped storage");
+            size=FolderSizeWalk.measureWithin(fixture,java.nio.file.Paths.get(translated),100,()->false);
+            check(size.readable&&!size.partial&&size.bytes==2737,"translate and measure only the selected folder");
+            Files.createDirectory(outside.resolve("child"));
+            Files.createSymbolicLink(fixture.resolve("linked-parent"),outside);
+            size=FolderSizeWalk.measureWithin(fixture,fixture.resolve("linked-parent/child"),100,()->false);
+            check(!size.readable,"do not follow an intermediate alias symlink");
+            size=FolderSizeWalk.measureWithin(fixture,fixture,100,()->false);
+            check(!size.readable,"passive calculation never scans the storage root");
+            size=FolderSizeWalk.measureWithin(fixture,measured,100,()->true);
+            check(!size.readable&&size.partial,"cancel or time out before touching the folder");
             Path empty=Files.createDirectory(fixture.resolve("empty"));
             size=FolderSizeWalk.measure(empty,100,()->false);
             check(size.readable&&!size.partial&&size.bytes==0,"verified empty folder is zero");

@@ -63,7 +63,9 @@ final class MenuDialog extends Dialog {
         @Override public View getView(int position,View recycled,ViewGroup parent){
             MenuRow row=recycled==null?new MenuRow():(MenuRow)recycled;MenuItem item=getItem(position);
             if(row.item!=item)row.setPressed(false);
-            row.bind(item,position>0&&items.get(position-1).getGroupId()!=item.getGroupId());
+            boolean start=position==0||items.get(position-1).getGroupId()!=item.getGroupId();
+            boolean end=position==items.size()-1||items.get(position+1).getGroupId()!=item.getGroupId();
+            row.bind(item,(start?GroupedSurface.START:0)|(end?GroupedSurface.END:0));
             return row;
         }
     };
@@ -73,12 +75,10 @@ final class MenuDialog extends Dialog {
         final TextView label;
         final ImageView leading, mark;
         MenuItem item;
-        boolean sectionStart;
-        final android.graphics.Paint rule=new android.graphics.Paint();
+
         MenuRow(){
             super(MenuDialog.this.getContext());
-            setGravity(Gravity.CENTER_VERTICAL);setWillNotDraw(false);rule.setColor(theme.line);
-            setBackground(rowFeedback());
+            setGravity(Gravity.CENTER_VERTICAL);
             setPaddingRelative(dp(10),dp(3),dp(8),dp(3));
             setLayoutParams(new AbsListView.LayoutParams(LayoutParams.MATCH_PARENT,rowHeight));
             setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
@@ -94,9 +94,10 @@ final class MenuDialog extends Dialog {
             LinearLayout.LayoutParams markSize=new LinearLayout.LayoutParams(dp(18),dp(18));
             markSize.setMarginStart(dp(6));addView(mark,markSize);
         }
-        void bind(MenuItem item,boolean sectionStart){
-            this.item=item;this.sectionStart=sectionStart;invalidate();
+        void bind(MenuItem item,int edges){
+            this.item=item;
             boolean enabled=item.isEnabled(), active=item.isChecked();
+            GroupedSurface.bind(this,theme,columns==1?edges:GroupedSurface.SINGLE,active);
             int iconColor=active?theme.accent:theme.muted;
             label.setText(item.getTitle());
             label.setTypeface(active?medium:regular);
@@ -120,10 +121,6 @@ final class MenuDialog extends Dialog {
             mark.setImageTintList(ColorStateList.valueOf(item.hasSubMenu()?theme.muted:theme.accent));
             mark.setVisibility(item.hasSubMenu()||active?View.VISIBLE:View.INVISIBLE);
             setEnabled(enabled);setActivated(active);setAlpha(enabled?1f:.45f);
-        }
-        @Override protected void onDraw(android.graphics.Canvas canvas){
-            super.onDraw(canvas);
-            if(sectionStart)canvas.drawRect(dp(7),0,getWidth()-dp(7),dp(1),rule);
         }
         @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info){
             super.onInitializeAccessibilityNodeInfo(info);
@@ -176,7 +173,11 @@ final class MenuDialog extends Dialog {
         title.setTypeface(medium);title.setMaxLines(2);if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         header.addView(title,new LinearLayout.LayoutParams(0,rowHeight,1));content.addView(header);
         list=columns==1?new MenuDragList(getContext()):new MenuDragGrid(getContext(),columns);
-        if(list instanceof ListView)((ListView)list).setDivider(null);
+        if(list instanceof ListView)GroupedSurface.list((ListView)list,theme);
+        else if(list instanceof android.widget.GridView){
+            ((android.widget.GridView)list).setHorizontalSpacing(dp(3));
+            ((android.widget.GridView)list).setVerticalSpacing(dp(3));
+        }
         list.setVerticalScrollBarEnabled(false);
         // A ListView selector keeps drawing at the old position after the submenu replaces its items.
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));list.setAdapter(adapter);content.addView(list);

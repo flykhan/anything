@@ -1,0 +1,8 @@
+# Document scanner workflow
+
+- Start in **Anything tools → Scan documents**, or open **Scan to PDF** from a local JPEG or PNG. Add a photo or choose images from the same app. **Scanner options → Choose from Android Files** remains available when Android needs to grant file access.
+- Review compact page cards. **Crop & cleanup** opens the page crop, corner straightening and contrast controls. The page menu adds rotation, extraction of offline text when packaged, visual marks, earlier/later ordering, and removal with confirmation.
+- For several pages use **Scanner options → Enhance all pages** to apply the same preset to their colors or contrast. It leaves each page's existing crop, corner settings, rotation and mark alone.
+- **Save PDF copy** lets Android choose a new writable local file. Existing files are not overwritten. After successful byte verification, use **Open last saved PDF** where Android gave a read grant. The usual reader checks SHA-256 against the saved bytes before displaying them and opens read-only. Back returns to the same live scanner draft and does not reset page order or edits.
+- Larger scan capacity requires the streaming PDF writer change. The draft allows 32 pages and up to 160 MiB total copied originals, with 20 MiB per image. Different page complexity yields different output sizes, and PDF export is capped separately at 64 MiB. Split the work if it exceeds the output limit. The app reserves some cache space rather than filling the device.
+- Originals never change. Live draft state is preserved while selecting files, saving, and reading a copy. Android process death is not durable draft recovery.

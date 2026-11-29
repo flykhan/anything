@@ -1,23 +1,29 @@
 package dev.fastsearch.android;
 
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.CancellationSignal;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.OperationCanceledException;
+import android.os.StatFs;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -27,7 +33,10 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 import dev.fastsearch.core.FileEntry;
 import java.io.File;
 import java.io.IOException;
@@ -58,11 +67,20 @@ final class FolderPathDialog {
     private final Predicate<String> allowed;
     private final boolean showHidden;
     private final String current;
-    private final AlertDialog dialog;
+    private final Dialog dialog;
+    private final boolean compact;
+    private Button openFolder;
+    private LinearLayout typedRow;
+    private ScrollView locationScroll;
+    private Button locationsButton;
+    private boolean choosingLocation;
+    private OnBackInvokedCallback compactBack;
+    private final Map<TextView,String> capacityRows = new LinkedHashMap<>();
     private final EditText path;
     private final TextView status;
     private final LinearLayout content;
-    private final Button mode, up;
+    private final Button mode;
+    private final View up;
     private Button overview;
     private final ListView list;
     private final FolderTree tree;
@@ -96,6 +114,15 @@ final class FolderPathDialog {
     FolderPathDialog(Context context, FileIndex index, String title, String initial, UnaryOperator<String> normalize,
                      Consumer<String> opened, Runnable dismissed, Map<String, String> locations,
                      Predicate<String> allowed, boolean showHidden, boolean allowTyped, boolean allowRootListing) {
+        this(context,index,title,initial,normalize,opened,dismissed,locations,allowed,showHidden,allowTyped,allowRootListing,null);
+    }
+
+    // Non-null capacity paths opt only the File Manager's Go to folder into the compact layout.
+    FolderPathDialog(Context context, FileIndex index, String title, String initial, UnaryOperator<String> normalize,
+                     Consumer<String> opened, Runnable dismissed, Map<String, String> locations,
+                     Predicate<String> allowed, boolean showHidden, boolean allowTyped, boolean allowRootListing,
+                     Map<String,String> capacityPaths) {
+        compact = capacityPaths != null;
         this.allowRootListing=allowRootListing;
         this.context = context;
         this.index = index;
@@ -122,20 +149,47 @@ final class FolderPathDialog {
 
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(14), 0, dp(14), 0);
+        content.setPadding(dp(compact ? 16 : 14), compact ? dp(4) : 0,
+                dp(compact ? 16 : 14), compact ? dp(12) : 0);
+        if (compact) {
+            content.setBackground(AppSheet.shape(theme.chrome, dp(22)));
+            LinearLayout heading = new LinearLayout(context);
+            heading.setGravity(Gravity.CENTER_VERTICAL);
+            TextView name = text(title, 18);
+            name.setTypeface(context.getResources().getFont(R.font.inter_semibold));
+            heading.addView(name, new LinearLayout.LayoutParams(0, dp(48), 1));
+            heading.addView(iconButton(R.drawable.ic_close, "Close", this::dismiss),
+                    new LinearLayout.LayoutParams(dp(48), dp(48)));
+            content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        }
         content.setFocusableInTouchMode(true);
         LinearLayout toolbar = new LinearLayout(context);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         TextView location = text(current == null ? "Choose a folder" : current, 13);
         location.setSingleLine(); location.setEllipsize(TextUtils.TruncateAt.START);
         location.setPadding(dp(5), 0, dp(5), 0);
+        if (compact) location.setTextColor(theme.muted);
         location.setContentDescription("Current folder: " + (current == null ? "unset" : current));
-        toolbar.addView(location, new LinearLayout.LayoutParams(0, dp(48), 1));
+        if (!compact) toolbar.addView(location, new LinearLayout.LayoutParams(0, dp(48), 1));
         if (allowTyped) {
-            mode = new Button(context); mode.setText("Type path"); mode.setAllCaps(false);
+            mode = compact ? compactButton("Enter path", false) : new Button(context);
+            if (!compact) { mode.setText("Type path"); mode.setAllCaps(false); }
             mode.setOnClickListener(v -> displayMode(!typed));
-            toolbar.addView(mode, new LinearLayout.LayoutParams(-2, dp(48)));
         } else mode = null;
+        if (compact) {
+            locationsButton = compactButton("Locations", false);
+            locationsButton.setOnClickListener(v -> displayLocations(!choosingLocation));
+            toolbar.addView(locationsButton, new LinearLayout.LayoutParams(0, dp(48), 1));
+            if (mode != null) {
+                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(48), 1);
+                params.setMarginStart(dp(8));
+                toolbar.addView(mode, params);
+            }
+            content.addView(location, new LinearLayout.LayoutParams(-1, -2));
+            location.setMinHeight(dp(28));
+        } else if (mode != null) {
+            toolbar.addView(mode, new LinearLayout.LayoutParams(-2, dp(48)));
+        }
         content.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
         path = new EditText(context);
@@ -143,26 +197,87 @@ final class FolderPathDialog {
         path.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         path.setSingleLine(true);
         path.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
-        path.setVisibility(View.GONE);
-        content.addView(path, new LinearLayout.LayoutParams(-1, dp(48)));
-        up = new Button(context);
-        up.setText("Parent folder"); up.setAllCaps(false); up.setVisibility(View.GONE);
-        up.setOnClickListener(v -> { if (parent != null) browseTyped(parent); });
-        content.addView(up, new LinearLayout.LayoutParams(-2, dp(48)));
+        Runnable browseParent = () -> { if (parent != null) browseTyped(parent); };
+        if (compact) {
+            ImageButton parentButton = iconButton(R.drawable.ic_chevron_right, "Parent folder", browseParent);
+            parentButton.setRotation(-90f);
+            up = parentButton;
+        } else {
+            Button parentButton = new Button(context);
+            parentButton.setText("Parent folder");
+            parentButton.setAllCaps(false);
+            parentButton.setOnClickListener(v -> browseParent.run());
+            up = parentButton;
+        }
+        up.setVisibility(View.GONE);
+        if (compact) {
+            path.setTextSize(14);
+            path.setTypeface(context.getResources().getFont(R.font.inter));
+            path.setTextColor(theme.ink);
+            path.setHintTextColor(theme.muted);
+            path.setContentDescription("Folder path");
+            path.setSelectAllOnFocus(false);
+            path.setPadding(dp(12), 0, dp(12), 0);
+            path.setBackground(outline(theme.surface, theme.line));
+            path.setOnFocusChangeListener((v, focused) ->
+                    path.setBackground(outline(theme.surface, focused ? theme.accent : theme.line)));
+            path.setHint("/storage/…");
+            typedRow = new LinearLayout(context);
+            typedRow.setGravity(Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams input = new LinearLayout.LayoutParams(0, dp(48), 1);
+            input.setMarginEnd(dp(6));
+            typedRow.addView(path, input);
+            typedRow.addView(up, new LinearLayout.LayoutParams(dp(48), dp(48)));
+            typedRow.setPadding(0, dp(6), 0, 0);
+            typedRow.setVisibility(View.GONE);
+            content.addView(typedRow, new LinearLayout.LayoutParams(-1, -2));
+        } else {
+            path.setVisibility(View.GONE);
+            content.addView(path, new LinearLayout.LayoutParams(-1, dp(48)));
+            content.addView(up, new LinearLayout.LayoutParams(-2, dp(48)));
+        }
         status = text("", 12); status.setTextColor(theme.muted);
         status.setPadding(dp(5), dp(4), dp(5), dp(4)); status.setVisibility(View.GONE);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         content.addView(status, new LinearLayout.LayoutParams(-1, -2));
 
         list = new ListView(context);
-        list.setItemsCanFocus(true); list.setDividerHeight(1);
+        list.setItemsCanFocus(true);
+        if(compact)GroupedSurface.list(list,theme);else list.setDividerHeight(1);
         int available = context.getResources().getDisplayMetrics().heightPixels;
-        content.addView(list, new LinearLayout.LayoutParams(-1, Math.max(dp(96), Math.min(dp(360), available * 4 / 9))));
+        content.addView(list, compact ? new LinearLayout.LayoutParams(-1, 0, 1)
+                : new LinearLayout.LayoutParams(-1, Math.max(dp(96), Math.min(dp(360), available * 4 / 9))));
         list.setAdapter(adapter);
 
-        dialog = new AlertDialog.Builder(context).setTitle(title).setView(content)
-                .setPositiveButton("Use current folder", null).setNegativeButton("Cancel", null).create();
+        if (compact) {
+            addLocationRows(roots, capacityPaths);
+            openFolder = compactButton("Open folder", true);
+            LinearLayout.LayoutParams lower = new LinearLayout.LayoutParams(-1, dp(48));
+            lower.topMargin = dp(8);
+            content.addView(openFolder, lower);
+            dialog = new Dialog(context);
+            // Older releases can still deliver a Back key, including on 33–35 when
+            // predictive Back callbacks are not enabled by the system. Leave the tree
+            // to default Dialog behavior; only a sub-mode consumes the key.
+            if (Build.VERSION.SDK_INT < 36) dialog.setOnKeyListener((ignored, key, event) -> {
+                if (key != KeyEvent.KEYCODE_BACK || !hasCompactBack()) return false;
+                if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) displayMode(false);
+                return true;
+            });
+            dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+            dialog.setContentView(content);
+            dialog.setCanceledOnTouchOutside(true);
+            Window window = dialog.getWindow();
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            window.setDimAmount(.35f);
+        } else {
+            dialog = new AlertDialog.Builder(context).setTitle(title).setView(content)
+                    .setPositiveButton("Use current folder", null).setNegativeButton("Cancel", null).create();
+        }
         dialog.setOnDismissListener(ignored -> {
+            clearCompactBack();
             closed = true;
             cancelRequest();
             cancelTreeReads();
@@ -173,11 +288,12 @@ final class FolderPathDialog {
         dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
                 | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         dialog.setOnShowListener(ignored -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            positive().setOnClickListener(v -> {
                 if (typed) go();
                 else if (current != null) request(current, "", true);
             });
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(current != null && allowed.test(current));
+            positive().setEnabled(current != null && allowed.test(current));
+            updateCompactBack();
         });
         path.setOnEditorActionListener((v, action, event) -> {
             if (action != EditorInfo.IME_ACTION_GO) return false;
@@ -213,6 +329,11 @@ final class FolderPathDialog {
 
     void show() {
         dialog.show();
+        if (compact) {
+            android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            dialog.getWindow().setLayout(Math.min(metrics.widthPixels - dp(16), dp(560)),
+                    Math.min(dp(530), Math.round(metrics.heightPixels * .78f)));
+        }
         renderTree();
         // The deepest folder and its siblings become usable first, while ancestors fill in behind.
         for (int i = initialBranch.size() - 1; i >= 0; i--) if (initialBranch.get(i).expanded) readBranch(initialBranch.get(i));
@@ -245,29 +366,182 @@ final class FolderPathDialog {
 
     private void displayMode(boolean useTyped) {
         if (committing) return;
-        typed = useTyped; openError = "";
+        typed = useTyped; choosingLocation = false; openError = "";
         cancelRequest();
-        mode.setText(typed ? "Folder tree" : "Type path");
-        path.setVisibility(typed ? View.VISIBLE : View.GONE);
+        if (mode != null) mode.setText(typed ? "Folder tree" : compact ? "Enter path" : "Type path");
+        if (compact) {
+            locationsButton.setText("Locations");
+            typedRow.setVisibility(typed ? View.VISIBLE : View.GONE);
+            list.setVisibility(View.VISIBLE);
+            locationScroll.setVisibility(View.GONE);
+            positive().setEnabled(typed || current != null && allowed.test(current));
+        } else {
+            path.setVisibility(typed ? View.VISIBLE : View.GONE);
+            positive().setText(typed ? "Go" : "Use current folder");
+        }
         up.setVisibility(typed ? View.VISIBLE : View.GONE);
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(typed ? "Go" : "Use current folder");
         if (typed) {
+            if (compact) cancelTreeReads();
             String value = path.getText().toString();
             if (value.isEmpty() && current != null) browseTyped(current);
             else suggest(value);
             path.requestFocus();
-            path.getContext().getSystemService(InputMethodManager.class).showSoftInput(path, InputMethodManager.SHOW_IMPLICIT);
+            InputMethodManager ime = path.getContext().getSystemService(InputMethodManager.class);
+            if (ime != null) ime.showSoftInput(path, InputMethodManager.SHOW_IMPLICIT);
         } else {
             hideKeyboard();
             renderTree();
             restartTreeReads();
         }
         if (overview != null) overview.setVisibility(useTyped ? View.GONE : View.VISIBLE);
+        updateCompactBack();
+    }
+
+    private void displayLocations(boolean show) {
+        if (committing) return;
+        if (!show) { displayMode(false); return; }
+        typed = false; choosingLocation = true; openError = "";
+        cancelRequest();
+        cancelTreeReads();
+        hideKeyboard();
+        typedRow.setVisibility(View.GONE);
+        up.setVisibility(View.GONE);
+        setStatus("");
+        if (mode != null) mode.setText("Enter path");
+        locationsButton.setText("Folder tree");
+        list.setVisibility(View.GONE);
+        locationScroll.setVisibility(View.VISIBLE);
+        positive().setEnabled(current != null && allowed.test(current));
+        measureLocations();
+        updateCompactBack();
+    }
+
+    private boolean hasCompactBack() {
+        return compact && (typed || choosingLocation);
+    }
+
+    private void updateCompactBack() {
+        if (Build.VERSION.SDK_INT < 33 || !compact) return;
+        if (!hasCompactBack() || closed || !dialog.isShowing()) {
+            clearCompactBack();
+        } else if (compactBack == null) {
+            compactBack = () -> { if (!closed && hasCompactBack()) displayMode(false); };
+            dialog.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, compactBack);
+        }
+    }
+
+    private void clearCompactBack() {
+        if (Build.VERSION.SDK_INT >= 33 && compactBack != null) {
+            dialog.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(compactBack);
+            compactBack = null;
+        }
     }
 
     private void hideKeyboard() {
-        path.getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(path.getWindowToken(), 0);
+        InputMethodManager ime = path.getContext().getSystemService(InputMethodManager.class);
+        if (ime != null) ime.hideSoftInputFromWindow(path.getWindowToken(), 0);
         path.clearFocus();
+    }
+
+    private Button positive() {
+        return compact ? openFolder : ((AlertDialog) dialog).getButton(AlertDialog.BUTTON_POSITIVE);
+    }
+
+    private ImageButton iconButton(int icon, String label, Runnable action) {
+        ImageButton button = new ImageButton(context);
+        button.setImageResource(icon);
+        button.setImageTintList(new ColorStateList(
+                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
+                new int[]{theme.line, theme.ink}));
+        button.setContentDescription(label);
+        button.setPadding(dp(14), dp(14), dp(14), dp(14));
+        button.setBackground(ripple(Color.TRANSPARENT));
+        button.setOnClickListener(v -> action.run());
+        return button;
+    }
+
+    private Button compactButton(String label, boolean primary) {
+        Button button = new Button(context);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(14);
+        button.setTypeface(context.getResources().getFont(R.font.inter_medium));
+        button.setPadding(dp(8), 0, dp(8), 0);
+        button.setTextColor(new ColorStateList(
+                new int[][]{new int[]{-android.R.attr.state_enabled}, new int[]{}},
+                new int[]{theme.muted, primary ? theme.primaryInk() : theme.ink}));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line),
+                primary ? theme.primaryAction(dp(10)) : outline(theme.surface, theme.line), null));
+        return button;
+    }
+
+    private GradientDrawable outline(int fill, int stroke) {
+        GradientDrawable drawable = AppSheet.shape(fill, dp(10));
+        drawable.setStroke(dp(1), stroke);
+        return drawable;
+    }
+
+    private void addLocationRows(Map<String,String> roots, Map<String,String> capacityPaths) {
+        locationScroll = new ScrollView(context);
+        locationScroll.setVisibility(View.GONE);
+        LinearLayout locationRows = new LinearLayout(context);
+        locationRows.setOrientation(LinearLayout.VERTICAL);
+        locationScroll.addView(locationRows);
+        content.addView(locationScroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        for (Map.Entry<String,String> root : roots.entrySet()) {
+            String folder = root.getKey();
+            if (!capacityPaths.containsKey(folder) && !"/".equals(folder)) continue;
+            LinearLayout row = new LinearLayout(context);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setMinimumHeight(dp(56));
+            row.setPadding(dp(12), dp(6), dp(12), dp(6));
+            row.setBackground(ripple(theme.surface));
+            row.setFocusable(true);
+            row.setOnClickListener(v -> request(folder, "", true));
+            TextView label = text(root.getValue(), 14);
+            label.setTypeface(context.getResources().getFont(R.font.inter_medium));
+            android.graphics.drawable.Drawable arrow = context.getDrawable(R.drawable.ic_chevron_right).mutate();
+            arrow.setTint(theme.muted);
+            arrow.setBounds(0, 0, dp(16), dp(16));
+            label.setCompoundDrawablesRelative(null, null, arrow, null);
+            row.addView(label, new LinearLayout.LayoutParams(-1, -2));
+            String capacity = capacityPaths.get(folder);
+            if (capacity != null) {
+                TextView details = text("Checking space…", 12);
+                details.setTextColor(theme.muted);
+                row.addView(details, new LinearLayout.LayoutParams(-1, -2));
+                capacityRows.put(details, capacity);
+            }
+            LinearLayout.LayoutParams margin = new LinearLayout.LayoutParams(-1, -2);
+            margin.topMargin = dp(6);
+            locationRows.addView(row, margin);
+        }
+        if (locationRows.getChildCount() == 0)
+            locationRows.addView(text("No readable storage locations", 13));
+    }
+
+    private void measureLocations() {
+        worker.execute(() -> {
+            for (Map.Entry<TextView,String> row : capacityRows.entrySet()) {
+                if (Thread.currentThread().isInterrupted()) return;
+                String value = "Space unavailable";
+                try {
+                    StatFs stat = new StatFs(row.getValue());
+                    long total = stat.getTotalBytes();
+                    if (total > 0) {
+                        long free = Math.max(0, Math.min(total, stat.getFreeBytes()));
+                        long available = Math.max(0, Math.min(free, stat.getAvailableBytes()));
+                        value = android.text.format.Formatter.formatShortFileSize(context, total - free) + " used · "
+                               + android.text.format.Formatter.formatShortFileSize(context, available) + " available";
+                    }
+                } catch (RuntimeException unavailable) { /* A removable volume can disappear. */ }
+                String measured = value;
+                TextView details = row.getKey();
+                ui.post(() -> { if (!closed) details.setText(measured); });
+            }
+        });
     }
 
     private void browseTyped(String folder) {
@@ -322,14 +596,14 @@ final class FolderPathDialog {
                 ui.post(() -> {
                     if (closed || !treeReads.remove(node, reading)) return;
                     node.read(folders);
-                    if (!typed) renderTree();
+                    if (!typed && !choosingLocation) renderTree();
                 });
             } catch (OperationCanceledException ignored) {
             } catch (IOException | SecurityException error) {
                 ui.post(() -> {
                     if (closed || !treeReads.remove(node, reading)) return;
                     node.loading = false; node.failed = true;
-                    if (!typed) renderTree();
+                    if (!typed && !choosingLocation) renderTree();
                 });
             }
         }, 0, TimeUnit.MILLISECONDS);
@@ -347,7 +621,7 @@ final class FolderPathDialog {
     }
 
     private void renderTree() {
-        if (typed) return;
+        if (typed || choosingLocation) return;
         treeRows = tree.rows();
         if (!committing) setStatus(!openError.isEmpty() ? openError : treeRows.size() >= FolderTree.MAX_ROWS
                 ? "Collapse a branch to show more folders."
@@ -401,7 +675,7 @@ final class FolderPathDialog {
             cancelTreeReads();
             path.setEnabled(false);
             setStatus("Opening folder…");
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            positive().setEnabled(false);
         }
         int ticket = revision;
         CancellationSignal reading = new CancellationSignal();
@@ -426,11 +700,11 @@ final class FolderPathDialog {
                     listedFolder = null;
                     if (open) {
                         committing = false; openError = "Could not open this folder. Choose another location.";
-                        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
+                        positive().setEnabled(true);
                         path.setEnabled(true);
                         if (typed) path.setError("Could not open this folder");
                         setStatus(openError);
-                        if (!typed) restartTreeReads();
+                        if (!typed && !choosingLocation) restartTreeReads();
                     } else showDirectories(Collections.emptyList(), "Could not read this folder");
                 });
             }
@@ -498,6 +772,8 @@ final class FolderPathDialog {
             }
             FolderTree.Row item = typed ? null : treeRows.get(position);
             FolderTree.Node node = item == null ? null : item.node;
+            if(compact)GroupedSurface.bind(row,theme,GroupedSurface.position(position,getCount()),
+                    node!=null&&node.path.equals(current));
             row.setPaddingRelative(dp(item == null ? 0 : Math.min(5, item.depth) * 12), 0, 0, 0);
             caret.setVisibility(node != null && node.canExpand() ? View.VISIBLE : View.INVISIBLE);
             label.setFocusable(true);

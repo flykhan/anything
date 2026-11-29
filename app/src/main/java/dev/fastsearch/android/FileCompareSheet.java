@@ -29,7 +29,9 @@ final class FileCompareSheet {
 
     static AppSheet open(Activity activity,FileEntry before,FileEntry after,boolean root,
                          FileComparison.Mode mode,Consumer<AppSheet> closed){
-        AppSheet sheet=new AppSheet(activity,mode==FileComparison.Mode.APK?"Compare APKs":
+        final boolean bytes=mode==FileComparison.Mode.BYTES;
+        AppSheet sheet=new AppSheet(activity,bytes?activity.getString(R.string.compare_bytes_title):
+                mode==FileComparison.Mode.APK?"Compare APKs":
                 mode==FileComparison.Mode.DEX?"Compare DEX files":"Compare text files",true);
         LinearLayout header=new LinearLayout(activity);
         header.setOrientation(LinearLayout.VERTICAL);
@@ -39,10 +41,11 @@ final class FileCompareSheet {
         files.setPadding(sheet.dp(12),sheet.dp(8),sheet.dp(12),sheet.dp(8));
         header.addView(files,new LinearLayout.LayoutParams(-1,-2));
 
-        TextView summary=sheet.text("Reading comparison…",14,sheet.theme.ink);
+        TextView summary=sheet.text(bytes?activity.getString(R.string.compare_bytes_reading):"Reading comparison…",14,sheet.theme.ink);
+        summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         summary.setPadding(sheet.dp(4),sheet.dp(12),sheet.dp(4),sheet.dp(4));
         header.addView(summary,new LinearLayout.LayoutParams(-1,-2));
-        TextView scope=sheet.text(scope(mode),12,sheet.theme.muted);
+        TextView scope=sheet.text(bytes?activity.getString(R.string.compare_bytes_scope):scope(mode),12,sheet.theme.muted);
         scope.setPadding(sheet.dp(4),0,sheet.dp(4),sheet.dp(8));
         header.addView(scope,new LinearLayout.LayoutParams(-1,-2));
 
@@ -58,7 +61,7 @@ final class FileCompareSheet {
         // AppSheet actions normally dismiss. Comparisons swap the already read result in place.
         swap.setOnClickListener(null);
         swap.setEnabled(false);
-        sheet.action("Done",true,false,null);
+        Button close=sheet.action(bytes?activity.getString(R.string.compare_bytes_cancel):"Done",true,false,null);
 
         Context context=activity.getApplicationContext();
         ExecutorService worker=Executors.newSingleThreadExecutor(task->new Thread(task,"file-compare"));
@@ -68,6 +71,7 @@ final class FileCompareSheet {
                 activity.runOnUiThread(()->{
                     if(!sheet.isShowing())return;
                     progress.setVisibility(View.GONE);
+                    if(bytes)close.setText(R.string.compare_bytes_done);
                     render(sheet,files,summary,changes,before,after,result,false);
                     boolean[] reversed={false};
                     swap.setEnabled(true);
@@ -80,7 +84,9 @@ final class FileCompareSheet {
                 if(!Thread.currentThread().isInterrupted())activity.runOnUiThread(()->{
                     if(!sheet.isShowing())return;
                     progress.setVisibility(View.GONE);
-                    summary.setText(failure instanceof IOException&&failure.getMessage()!=null
+                    if(bytes)close.setText(R.string.compare_bytes_done);
+                    summary.setText(bytes?byteFailure(activity,failure):
+                            failure instanceof IOException&&failure.getMessage()!=null
                             ?failure.getMessage():"One of the selected files could not be opened.");
                 });
             }
@@ -95,8 +101,8 @@ final class FileCompareSheet {
 
     private static FileComparison.Result read(Context context,FileEntry before,FileEntry after,
                                               boolean root,FileComparison.Mode mode)throws Exception{
-        try(ParcelFileDescriptor left=SafeFileAccess.open(context,before.path(),root);
-            ParcelFileDescriptor right=SafeFileAccess.open(context,after.path(),root)){
+        try(ParcelFileDescriptor left=openInput(context,before,root,mode);
+            ParcelFileDescriptor right=openInput(context,after,root,mode)){
             String a=RootFileProvider.identity(Os.fstat(left.getFileDescriptor()));
             String b=RootFileProvider.identity(Os.fstat(right.getFileDescriptor()));
             try(ParcelFileDescriptor.AutoCloseInputStream leftData=new ParcelFileDescriptor.AutoCloseInputStream(
@@ -106,10 +112,24 @@ final class FileCompareSheet {
                 FileComparison.Result result=FileComparison.compare(mode,leftData.getChannel(),rightData.getChannel());
                 if(!a.equals(RootFileProvider.identity(Os.fstat(left.getFileDescriptor())))
                         ||!b.equals(RootFileProvider.identity(Os.fstat(right.getFileDescriptor()))))
-                    throw new IOException("One of these files changed. Refresh your results and compare again.");
+                    throw new FileComparison.ChangedInput();
                 return result;
             }
         }
+    }
+
+    private static ParcelFileDescriptor openInput(Context context,FileEntry entry,boolean root,
+                                                 FileComparison.Mode mode)throws Exception{
+        if(mode!=FileComparison.Mode.BYTES)return SafeFileAccess.open(context,entry.path(),root);
+        // Binary comparisons never use the root opener, even if the app has root enabled.
+        return SafeFileAccess.openLocal(entry.path());
+    }
+
+    private static String byteFailure(Context context,Exception failure){
+        if(failure instanceof FileComparison.ByteLimit)return context.getString(R.string.compare_bytes_limit);
+        if(failure instanceof java.io.EOFException||failure instanceof FileComparison.ChangedInput)
+            return context.getString(R.string.compare_bytes_changed);
+        return context.getString(R.string.compare_bytes_unavailable);
     }
 
     private static String scope(FileComparison.Mode mode){
@@ -144,6 +164,25 @@ final class FileCompareSheet {
     private static void render(AppSheet sheet,LinearLayout files,TextView summary,ListView changes,
                                FileEntry before,FileEntry after,FileComparison.Result result,boolean reverse){
         names(sheet,files,before,after,result,reverse);
+        if(result.mode==FileComparison.Mode.BYTES){
+            Context context=sheet.getContext();
+            String comparison;
+            if(result.firstDifferentByte<0)comparison=context.getString(R.string.compare_bytes_identical);
+            else{
+                String number=java.text.NumberFormat.getIntegerInstance(context.getResources().getConfiguration().
+                        getLocales().get(0)).format(result.firstDifferentByte);
+                String hex="0x"+Long.toHexString(result.firstDifferentByte);
+                if(result.firstDifferentByte==Math.min(result.beforeBytes,result.afterBytes)){
+                    boolean firstShorter=reverse?result.afterBytes<result.beforeBytes:result.beforeBytes<result.afterBytes;
+                    comparison=context.getString(R.string.compare_bytes_ended,firstShorter?"A":"B",number,hex);
+                }else comparison=context.getString(R.string.compare_bytes_difference,number,hex);
+            }
+            summary.setText(comparison+"\n\n"+context.getString(R.string.compare_bytes_fingerprints,
+                    reverse?result.afterDetail:result.beforeDetail,reverse?result.beforeDetail:result.afterDetail));
+            summary.setTextIsSelectable(true);
+            changes.setAdapter(null);
+            return;
+        }
         int a=reverse?result.afterItems:result.beforeItems,b=reverse?result.beforeItems:result.afterItems;
         int added=reverse?result.removed:result.added,removed=reverse?result.added:result.removed;
         String heading;

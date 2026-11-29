@@ -1,5 +1,7 @@
 package dev.fastsearch.android;
 
+import android.content.ContentResolver;
+import android.net.Uri;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.system.ErrnoException;
@@ -14,6 +16,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** Normal-permission shared storage only. Never reopens through root or a provider fallback. */
 final class CleanerDuplicates {
@@ -22,6 +25,9 @@ final class CleanerDuplicates {
         final String primary=Environment.getExternalStorageDirectory().getAbsolutePath();
         final String backing=primary.startsWith("/storage/emulated/")
                 ? "/data/media/"+new File(primary).getName() : null;
+        final boolean confirmIndexedTime;
+        LocalAccess(){this(false);}
+        LocalAccess(boolean confirmIndexedTime){this.confirmIndexedTime=confirmIndexedTime;}
         private boolean within(String path,String root){return path.equals(root)||path.startsWith(root+"/");}
         @Override public boolean eligible(FileEntry entry){
             String path=entry.parent;
@@ -56,19 +62,21 @@ final class CleanerDuplicates {
             return end<=path.length()&&path.regionMatches(true,start,token,0,token.length())
                     &&(end==path.length()||path.charAt(end)=='/');
         }
-        @Override public DuplicateFinder.ReadFile open(FileEntry entry)throws IOException{
+        String path(FileEntry entry)throws IOException{
             if(!eligible(entry))throw new IOException("Outside shared storage.");
             String indexed=entry.path();
-            // Root indexing names the shared tree by its backing path. Read only via the current
-            // Android user's ordinary FUSE mount. A denied open remains denied; never try the backing file.
-            String path=backing!=null&&within(indexed,backing)
-                    ? primary+indexed.substring(backing.length()) : indexed;
+            // Even a root index names shared media through the app's ordinary FUSE path.
+            // Never reopen a denied file via its backing path or via a root helper.
+            return backing!=null&&within(indexed,backing)?primary+indexed.substring(backing.length()):indexed;
+        }
+        @Override public DuplicateFinder.ReadFile open(FileEntry entry)throws IOException{
+            String path=path(entry);
             try{
                 // Reject symlink ancestors and non-regular paths before opening anything.
                 if(!path.equals(new File(path).getCanonicalPath())||!OsConstants.S_ISREG(Os.lstat(path).st_mode))
                     throw new IOException("Not a regular direct path.");
                 // openLocal adds NOFOLLOW, NONBLOCK and checks the descriptor's direct pathname.
-                return new DirectFile(path,SafeFileAccess.openLocal(path));
+                return new DirectFile(path,SafeFileAccess.openLocal(path),confirmIndexedTime?entry.modified:-1);
             }catch(IOException unavailable){throw unavailable;}
             catch(Exception unavailable){throw new IOException("File is not readable as a regular shared-storage file.",unavailable);}
         }
@@ -80,6 +88,10 @@ final class CleanerDuplicates {
     static DuplicateFinder.Result scan(Iterable<FileEntry> entries,DuplicateFinder.Limits limits,
                                        BooleanSupplier cancel)throws IOException{
         return DuplicateFinder.scan(entries,new LocalAccess(),limits,cancel);
+    }
+
+    static DuplicateFinder.Result scanIndexed(Iterable<FileEntry> entries,BooleanSupplier cancel)throws IOException{
+        return DuplicateFinder.scan(entries,new LocalAccess(true),DuplicateFinder.Limits.DEFAULT,cancel);
     }
 
     static boolean revalidate(DuplicateFinder.Group group,DuplicateFinder.Member target,
@@ -95,16 +107,114 @@ final class CleanerDuplicates {
                 DuplicateFinder.revalidate(choice.proof,choice.target,choice.keeper,access,stop),cancel);
     }
 
+    static String ordinaryPath(FileEntry entry)throws IOException{return new LocalAccess().path(entry);}
+
+    static boolean stillMatches(DuplicateFinder.Member member)throws IOException{
+        try(DuplicateFinder.ReadFile file=new LocalAccess().open(member.entry)){
+            return file.stillSame(member.evidence);
+        }
+    }
+
+    static DuplicateFinder.Stamp descriptorStamp(ParcelFileDescriptor descriptor)throws IOException{
+        try{return of(Os.fstat(descriptor.getFileDescriptor()));}
+        catch(ErrnoException error){throw new IOException("Media descriptor identity is unavailable.",error);}
+    }
+
+    /**
+     * Keep a verified ordinary shared-storage FD open while MediaStore resolves its typed URI.
+     * Accept only the exact scan object from both handles, not a matching name or file content.
+     */
+    static boolean matchesProviderDescriptor(ContentResolver resolver,Uri uri,DuplicateFinder.Member member,
+                                             Consumer<String> trace)throws IOException{
+        try(DuplicateFinder.ReadFile direct=new LocalAccess().open(member.entry)){
+            if(!direct.stillSame(member.evidence))return mismatch(trace,"direct_before_open");
+            try(ParcelFileDescriptor provider=resolver.openFileDescriptor(uri,"r")){
+                if(provider==null)return mismatch(trace,"provider_missing");
+                DuplicateFinder.Stamp current=descriptorStamp(provider);
+                if(!member.evidence.same(current)){
+                    if(trace!=null){
+                        DuplicateFinder.Stamp before=member.evidence;
+                        trace.accept("provider_first_stamp_object_"+before.objectKey.equals(current.objectKey)
+                                +"_size_"+(before.size==current.size)+"_links_"+(before.linkCount==current.linkCount)
+                                +"_revision_"+before.revision.equals(current.revision));
+                    }
+                    return false;
+                }
+                if(!direct.stillSame(member.evidence))return mismatch(trace,"direct_after_open");
+                if(!member.evidence.same(descriptorStamp(provider)))return mismatch(trace,"provider_final_stamp");
+                return true;
+            }
+        }
+    }
+
+    private static boolean mismatch(Consumer<String> trace,String reason){
+        if(trace!=null)trace.accept(reason);
+        return false;
+    }
+
+    /**
+     * Recheck the exact same-parent Trash name before accessing the ordinary no-root path.
+     * Caller must have proved the supplied URI and values belong to the bound MediaStore row.
+     */
+    static boolean matchesMovedProviderDescriptor(ContentResolver resolver,Uri uri,DuplicateFinder.Member member,
+                                                   String volumeRoot,String oldPath,String movedPath,
+                                                   String movedName,long expires,String reviewedSha256,
+                                                   long receiptBudget){
+        DuplicateFinder.Stamp original=member.evidence;
+        try{
+            if(!CleanerMediaRules.generatedTrashPath(volumeRoot,oldPath,member.entry.name,movedPath,movedName,expires)
+                    ||!oldPath.equals(ordinaryPath(member.entry))||!ordinaryAbsent(oldPath)
+                    ||!oldPath.equals(new File(oldPath).getCanonicalPath())
+                    ||!movedPath.equals(new File(movedPath).getCanonicalPath()))return false;
+            // Refuse symlinks, recycled names and unrelated inodes before opening the moved path.
+            DuplicateFinder.Stamp named=of(Os.lstat(movedPath));
+            if(!sameMovedObject(original,named))return false;
+            try(DirectFile direct=new DirectFile(movedPath,SafeFileAccess.openLocal(movedPath))){
+                DuplicateFinder.Stamp pinned=direct.stamp();
+                if(!named.same(pinned)||!direct.stillSame(pinned))return false;
+                // The active ordinary descriptor makes MediaProvider select the same shared FUSE
+                // view where supported. Any device/inode or revision mismatch remains unverified.
+                try(ParcelFileDescriptor provider=resolver.openFileDescriptor(uri,"r")){
+                    if(provider==null||!pinned.same(descriptorStamp(provider)))return false;
+                    // Rename may change revision. Verify bytes from the same pinned descriptor
+                    // before reporting the reviewed duplicate, not just an equal-size inode.
+                    return CleanerTrashReceiptProof.matches(direct,pinned,reviewedSha256,receiptBudget)
+                            &&direct.stillSame(pinned)&&pinned.same(descriptorStamp(provider))
+                            &&ordinaryAbsent(oldPath);
+                }
+            }
+        }catch(Exception unavailable){return false;}
+    }
+
+    private static boolean ordinaryAbsent(String path){
+        try{Os.lstat(path);return false;}
+        catch(ErrnoException error){return error.errno==OsConstants.ENOENT;}
+    }
+
+    private static boolean sameMovedObject(DuplicateFinder.Stamp original,DuplicateFinder.Stamp current){
+        // Rename can legitimately change ctime but never the original device, inode, file
+        // size, or link count. Full current revision must match between the two pinned handles.
+        return original.objectKey.equals(current.objectKey)&&original.size==current.size
+                &&original.linkCount==1&&current.linkCount==1;
+    }
+
     private static final class DirectFile implements DuplicateFinder.ReadFile{
         final String path;
         final ParcelFileDescriptor descriptor;
         final ParcelFileDescriptor.AutoCloseInputStream input;
-        DirectFile(String path,ParcelFileDescriptor descriptor){
-            this.path=path;this.descriptor=descriptor;
+        final long indexedTime;
+        DirectFile(String path,ParcelFileDescriptor descriptor){this(path,descriptor,-1);}
+        DirectFile(String path,ParcelFileDescriptor descriptor,long indexedTime){
+            this.path=path;this.descriptor=descriptor;this.indexedTime=indexedTime;
             input=new ParcelFileDescriptor.AutoCloseInputStream(descriptor);
         }
         @Override public DuplicateFinder.Stamp stamp()throws IOException{
-            try{return of(Os.fstat(descriptor.getFileDescriptor()));}
+            try{
+                StructStat stat=Os.fstat(descriptor.getFileDescriptor());
+                if(indexedTime>=0&&NativeDiscovery.modified(stat)!=indexedTime)
+                    throw new IOException("Indexed metadata changed. Rescan before reviewing this copy.");
+                return of(stat);
+            }
             catch(ErrnoException unavailable){throw new IOException("File descriptor metadata is unavailable.",unavailable);}
         }
         @Override public InputStream stream(){return input;}

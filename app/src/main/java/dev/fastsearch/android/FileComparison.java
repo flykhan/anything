@@ -22,9 +22,11 @@ import java.util.TreeSet;
 final class FileComparison {
     static final int MAX_ROWS=220, MAX_TEXT_BYTES=128*1024, MAX_TEXT_LINES=2_000, MAX_DEX_BYTES=16*1024*1024;
     private static final long MAX_APK_BYTES=768L*1024*1024;
+    static final long MAX_BYTE_COMPARISON=128L*1024*1024;
+    static final int BYTE_BLOCK=64*1024;
     private static final int MAX_DISPLAY_CHARS=480;
 
-    enum Mode { APK, DEX, TEXT }
+    enum Mode { APK, DEX, TEXT, BYTES }
     enum Kind { ADDED, REMOVED, CHANGED }
 
     static final class Row {
@@ -37,14 +39,20 @@ final class FileComparison {
 
     static final class Result {
         final Mode mode;
-        final long beforeBytes,afterBytes;
+        final long beforeBytes,afterBytes,firstDifferentByte;
         final int beforeItems,afterItems,added,removed,changed;
         final List<Row> rows;
         final String beforeDetail,afterDetail;
 
         private Result(Mode mode,long beforeBytes,long afterBytes,int beforeItems,int afterItems,
                        Rows result,String beforeDetail,String afterDetail){
+            this(mode,beforeBytes,afterBytes,beforeItems,afterItems,result,beforeDetail,afterDetail,-1);
+        }
+
+        private Result(Mode mode,long beforeBytes,long afterBytes,int beforeItems,int afterItems,
+                       Rows result,String beforeDetail,String afterDetail,long firstDifferentByte){
             this.mode=mode;this.beforeBytes=beforeBytes;this.afterBytes=afterBytes;
+            this.firstDifferentByte=firstDifferentByte;
             this.beforeItems=beforeItems;this.afterItems=afterItems;
             added=result.added;removed=result.removed;changed=result.changed;
             rows=Collections.unmodifiableList(result.rows);
@@ -61,6 +69,16 @@ final class FileComparison {
             switch(kind){case ADDED: added++;break;case REMOVED: removed++;break;case CHANGED: changed++;break;}
             return rows.size()<MAX_ROWS;
         }
+    }
+
+    static final class ByteLimit extends IOException {
+        private static final long serialVersionUID=1;
+        ByteLimit(){super("Byte comparison supports up to 128 MiB per file.");}
+    }
+
+    static final class ChangedInput extends IOException {
+        private static final long serialVersionUID=1;
+        ChangedInput(){super("A file changed during comparison. Try again.");}
     }
 
     private FileComparison(){}
@@ -84,11 +102,34 @@ final class FileComparison {
         switch(mode){
             case APK: result=apk(before,after,a,b);break;
             case DEX: result=dex(before,after,a,b);break;
+            case BYTES: result=bytes(before,after,a,b);break;
             default: result=text(before,after,a,b);break;
         }
         PreviewText.cancelled();
-        if(before.size()!=a||after.size()!=b)throw new IOException("A file changed during comparison. Try again.");
+        if(before.size()!=a||after.size()!=b)throw new ChangedInput();
         return result;
+    }
+
+    private static Result bytes(FileChannel before,FileChannel after,long a,long b)throws IOException{
+        if(a>MAX_BYTE_COMPARISON||b>MAX_BYTE_COMPARISON)throw new ByteLimit();
+        byte[] left=new byte[BYTE_BLOCK],right=new byte[BYTE_BLOCK];
+        MessageDigest hashA=sha256(),hashB=sha256();
+        long first=-1,end=Math.max(a,b);
+        for(long at=0;at<end;at+=BYTE_BLOCK){
+            PreviewText.cancelled();
+            int ca=(int)Math.min(BYTE_BLOCK,Math.max(0,a-at));
+            int cb=(int)Math.min(BYTE_BLOCK,Math.max(0,b-at));
+            if(ca>0){readFully(before,left,at,ca);hashA.update(left,0,ca);}
+            if(cb>0){readFully(after,right,at,cb);hashB.update(right,0,cb);}
+            if(first<0){
+                int shared=Math.min(ca,cb),i=0;
+                while(i<shared&&left[i]==right[i])i++;
+                if(i<shared||ca!=cb)first=at+i;
+            }
+        }
+        Rows rows=new Rows();
+        if(first>=0)rows.count(Kind.CHANGED);
+        return new Result(Mode.BYTES,a,b,0,0,rows,hex(hashA.digest()),hex(hashB.digest()),first);
     }
 
     private static Result apk(FileChannel before,FileChannel after,long a,long b)throws IOException{
@@ -255,10 +296,7 @@ final class FileComparison {
         long classes=u32(header,96),table=u32(header,100);
         if(classes>65_536||classes==0&&table!=0||classes>0&&(table<112||(table&3)!=0||table+32*classes>size))
             throw new IOException("The DEX class table is incomplete or invalid.");
-        MessageDigest digest;
-        try{digest=MessageDigest.getInstance("SHA-256");}catch(NoSuchAlgorithmException unavailable){
-            throw new IOException("SHA-256 is unavailable.",unavailable);
-        }
+        MessageDigest digest=sha256();
         byte[] buffer=new byte[64*1024];
         for(long start=0;start<size;){
             int count=(int)Math.min(buffer.length,size-start);
@@ -267,11 +305,16 @@ final class FileComparison {
         return new DexInfo(version,hex(digest.digest()),(int)classes);
     }
 
+    private static MessageDigest sha256()throws IOException{
+        try{return MessageDigest.getInstance("SHA-256");}
+        catch(NoSuchAlgorithmException unavailable){throw new IOException("SHA-256 is unavailable.",unavailable);}
+    }
+
     private static void readFully(FileChannel channel,byte[] bytes,long offset,int length)throws IOException{
         ByteBuffer buffer=ByteBuffer.wrap(bytes,0,length);
         while(buffer.hasRemaining()){
             PreviewText.cancelled();
-            if(channel.read(buffer,offset+buffer.position())<=0)throw new IOException("A file ended during comparison. Try again.");
+            if(channel.read(buffer,offset+buffer.position())<=0)throw new java.io.EOFException("A file ended during comparison. Try again.");
         }
     }
 

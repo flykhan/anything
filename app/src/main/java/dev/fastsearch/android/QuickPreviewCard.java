@@ -76,7 +76,9 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         app=context.getApplicationContext();
         format=FileViewerActivity.quickKind(entry.name);
         setOrientation(VERTICAL);
-        setBackground(AppSheet.shape(theme.chrome,dp(24)));
+        android.graphics.drawable.GradientDrawable frame=AppSheet.shape(theme.chrome,dp(24));
+        frame.setStroke(dp(1),theme.line);
+        setBackground(frame);
         setClipToOutline(true);
         setPaddingRelative(dp(12),dp(4),dp(12),dp(4));
         previewHeight=Math.max(dp(76),Math.min(dp(format==FileViewerActivity.QuickKind.AUDIO?120:422),height-dp(174)));
@@ -94,13 +96,9 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         addView(heading,new LayoutParams(-1,dp(48)));
 
         FrameLayout pages=new FrameLayout(context);
-        previewScroll=new ScrollView(context);
-        previewScroll.setFillViewport(true);
         LinearLayout document=new LinearLayout(context);
         document.setOrientation(VERTICAL);
         document.setGravity(Gravity.BOTTOM);
-        previewScroll.addView(document,new ScrollView.LayoutParams(-1,-2));
-
 
         area=new FrameLayout(context);
         area.setBackground(AppSheet.shape(theme.surface,dp(12)));
@@ -114,6 +112,20 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         status.setGravity(text?Gravity.TOP|Gravity.START:Gravity.CENTER);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         area.addView(status,new FrameLayout.LayoutParams(-1,text||format==FileViewerActivity.QuickKind.UNSUPPORTED?-2:-1));
+        if (format==FileViewerActivity.QuickKind.TEXT) {
+            android.content.SharedPreferences preferences=context.getSharedPreferences("ui",0);
+            int initial=Math.max((int)TextZoomScroll.MIN_SP,Math.min((int)TextZoomScroll.MAX_SP,preferences.getInt("readerSize",16)));
+            status.setTextSize(initial);
+            final int[] readerSize={initial};
+            previewScroll=new TextZoomScroll(context,initial,size->{
+                readerSize[0]=size;
+                status.setTextSize(size);
+            },()->preferences.edit().putInt("readerSize",readerSize[0]).apply(),status);
+        } else {
+            previewScroll=new ScrollView(context);
+        }
+        previewScroll.setFillViewport(true);
+        previewScroll.addView(document,new ScrollView.LayoutParams(-1,-2));
 
         fallbacks=row();
         addTextAction(fallbacks,model,"Open",action);
@@ -148,15 +160,16 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
 
         LinearLayout commands=row();
         commands.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
-        if(width>=dp(216))addAction(commands,model,R.drawable.ic_document,"Open",action);
-        addAction(commands,model,R.drawable.ic_copy,"Copy",action);
-        addAction(commands,model,R.drawable.ic_copy,"Copy to other pane",action);
-        if(width>=dp(320)){
-            addAction(commands,model,R.drawable.ic_cut,"Move",action);
-            addAction(commands,model,R.drawable.ic_cut,"Move to other pane",action);
-        }
-        if(width>=dp(376))addAction(commands,model,R.drawable.ic_share,"Share",action);
+        int reserved = 1 + (confirmPaste!=null ? 1 : 0) + (hasAction(model,"Delete") ? 1 : 0);
+        int optional = Math.max(0,(width-dp(24))/dp(48)-reserved);
+        if(optional>0&&addAction(commands,model,R.drawable.ic_document,"Open",action))optional--;
+        if(optional>0&&addAction(commands,model,R.drawable.ic_copy,"Copy",action))optional--;
+        if(optional>0&&addAction(commands,model,R.drawable.ic_copy,"Copy to other pane",action))optional--;
+        if(optional>0&&addAction(commands,model,R.drawable.ic_cut,"Move",action))optional--;
+        if(optional>0&&addAction(commands,model,R.drawable.ic_cut,"Move to other pane",action))optional--;
+        if(optional>0)addAction(commands,model,R.drawable.ic_share,"Share",action);
         if(confirmPaste!=null)commands.addView(icon(R.drawable.ic_paste,"Paste to "+pasteDestination,confirmPaste));
+        addAction(commands,model,R.drawable.ic_delete,"Delete",action);
         more=icon(R.drawable.ic_more,"Show all file actions",this::toggleActions);
         commands.addView(more);
         View separator=new View(context);separator.setBackgroundColor(theme.line);
@@ -463,14 +476,22 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         }
     }
 
-    private void addAction(LinearLayout row,Menu menu,int resource,String label,Consumer<String> run) {
+    private MenuItem findAction(Menu menu,String label) {
         for(int i=0;i<menu.size();i++) {
             MenuItem item=menu.getItem(i);
-            if(!label.contentEquals(item.getTitle())||!item.isVisible())continue;
-            ImageButton button=icon(resource,label,()->run.accept(label));
-            button.setEnabled(item.isEnabled());button.setAlpha(item.isEnabled()?1:.45f);
-            row.addView(button);return;
+            if(label.contentEquals(item.getTitle())&&item.isVisible())return item;
         }
+        return null;
+    }
+    private boolean hasAction(Menu menu,String label) {return findAction(menu,label)!=null;}
+
+    private boolean addAction(LinearLayout row,Menu menu,int resource,String label,Consumer<String> run) {
+        MenuItem item=findAction(menu,label);
+        if(item==null)return false;
+        ImageButton button=icon(resource,label,()->run.accept(label));
+        button.setEnabled(item.isEnabled());button.setAlpha(item.isEnabled()?1:.45f);
+        if(resource==R.drawable.ic_delete)button.setImageTintList(ColorStateList.valueOf(theme.dark?0xFFFFA5A5:0xFF9C2424));
+        row.addView(button);return true;
     }
 
     private LinearLayout row() {

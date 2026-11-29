@@ -22,7 +22,7 @@ public final class FileComparisonTest {
     public static void main(String[] args)throws Exception{
         temp=Files.createTempDirectory("anything-compare-");
         try{
-            apkCases(); dexCases(); textCases(); rulesAndLimits();
+            apkCases(); dexCases(); textCases(); byteCases(); rulesAndLimits();
         }finally{
             Files.deleteIfExists(temp.resolve("a"));Files.deleteIfExists(temp.resolve("b"));
             Files.deleteIfExists(temp);
@@ -98,6 +98,56 @@ public final class FileComparisonTest {
                 "display cap never understates whole-document totals");
         check(compare(FileComparison.Mode.TEXT,utf("a"),utf("long\tline")).rows.get(1).after.equals("long\\tline"),
                 "control notation is safe and explicit");
+    }
+
+    private static void byteCases()throws Exception{
+        byte[] first=new byte[2*FileComparison.BYTE_BLOCK+7];
+        new java.util.Random(19).nextBytes(first);
+        byte[] changed=first.clone();
+        int boundary=FileComparison.BYTE_BLOCK;
+        changed[boundary]^=(byte)0xff;
+        changed[boundary+25]^=(byte)0xff;
+        FileComparison.Result r=compare(FileComparison.Mode.BYTES,first,changed);
+        check(r.beforeBytes==r.afterBytes&&r.firstDifferentByte==boundary&&r.changed==1,
+                "same-size binary inputs report the first differing byte at the block boundary");
+        check(r.beforeDetail.equals(hash(first))&&r.afterDetail.equals(hash(changed)),"both fingerprints match independent whole-file SHA-256");
+        check(Arrays.equals(Files.readAllBytes(temp.resolve("a")),first)&&Arrays.equals(Files.readAllBytes(temp.resolve("b")),changed),
+                "both originals unchanged after binary comparison");
+        check(compare(FileComparison.Mode.BYTES,changed,first).firstDifferentByte==boundary,"reversing sides preserves the offset");
+        r=compare(FileComparison.Mode.BYTES,first,first.clone());
+        check(r.firstDifferentByte==-1&&r.totalChanges()==0&&r.afterDetail.equals(r.beforeDetail),"identical random binary inputs");
+        r=compare(FileComparison.Mode.BYTES,new byte[0],new byte[0]);
+        check(r.firstDifferentByte==-1&&r.beforeDetail.equals(hash(new byte[0])),"empty files are valid and identical");
+        r=compare(FileComparison.Mode.BYTES,new byte[0],first);
+        check(r.firstDifferentByte==0&&r.afterDetail.equals(hash(first)),"shortest file can end before any byte");
+        for(int same:new int[]{boundary-1,boundary,boundary+1}){
+            r=compare(FileComparison.Mode.BYTES,first,Arrays.copyOf(first,same));
+            check(r.firstDifferentByte==same&&r.afterBytes==same,"strict prefix with end around a block boundary: "+same);
+        }
+        r=compare(FileComparison.Mode.BYTES,new byte[]{0,1},new byte[]{0,2,3});
+        check(r.firstDifferentByte==1&&r.beforeBytes!=r.afterBytes,"mismatch before the shorter file ends is reported instead of EOF");
+        r=compare(FileComparison.Mode.BYTES,utf("test\r\n"),utf("test\n"));
+        check(r.firstDifferentByte==4,"byte comparison never normalizes newline sequences");
+        Path left=temp.resolve("a"),right=temp.resolve("b");
+        Files.write(left,new byte[]{0});
+        Files.write(right,new byte[]{1});
+        // Create a sparse synthetic fixture; the oversized path is rejected before any payload read.
+        try(FileChannel big=FileChannel.open(right,StandardOpenOption.WRITE)){
+            big.write(ByteBuffer.wrap(new byte[]{1}),FileComparison.MAX_BYTE_COMPARISON);
+        }
+        try(FileChannel a=FileChannel.open(left,StandardOpenOption.READ);
+            FileChannel b=FileChannel.open(right,StandardOpenOption.READ)){
+            try{
+                FileComparison.compare(FileComparison.Mode.BYTES,a,b);
+                throw new AssertionError("byte cap");
+            }catch(FileComparison.ByteLimit expected){check(true,"128 MiB cap is a distinct, recoverable failure");}
+            check(a.position()==0&&b.position()==0,"oversize comparison leaves both channels untouched");
+            Thread.currentThread().interrupt();
+            try{
+                invalid(()->FileComparison.compare(FileComparison.Mode.BYTES,a,b),"byte comparison observes cancellation before work");
+                check(Thread.currentThread().isInterrupted(),"byte cancellation preserves interrupted state");
+            }finally{Thread.interrupted();}
+        }
     }
 
     private static void rulesAndLimits()throws Exception{

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_reveal_controls">%1$s · নিয়ন্ত্রণ দেখান</string>
+    <string name="browser_reveal_controls_accessibility">%1$s এর জন্য ব্রাউজারের নিয়ন্ত্রণ দেখান</string>
+    <string name="browser_fullscreen_origin">HTTPS · %1$s</string>
+    <string name="browser_fullscreen_exit">পূর্ণ স্ক্রিন থেকে বের হন</string>
+    <string name="browser_fullscreen_assist">পূর্ণ স্ক্রিন সহায়তা</string>
+    <string name="browser_fullscreen_assist_hint">অনুরোধ যাচাই করতে ১৫ সেকেন্ডের মধ্যে প্লেয়ারে পূর্ণ স্ক্রিন চালু করুন।</string>
+    <string name="browser_fullscreen_assist_cancel">সহায়তা বাতিল করুন</string>
+    <string name="browser_fullscreen_review_title">পূর্ণ স্ক্রিন চালু করবেন?</string>
+    <string name="browser_fullscreen_review_text">এই পৃষ্ঠাটি পূর্ণ স্ক্রিন চালু করতে চায়। বের হওয়ার বোতাম এবং ওয়েবসাইটের নাম দেখা যাবে।</string>
+    <string name="browser_fullscreen_review_allow">পূর্ণ স্ক্রিন চালু করুন</string>
+</resources>

@@ -1,4 +1,27 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        if (providers.gradleProperty('fastsearchOfflineOcr').getOrElse('true') == 'true'
+                && !providers.gradleProperty('fastsearchPinnedOcrAar').isPresent()) {
+            exclusiveContent {
+                forRepository {
+                    maven {
+                        name = 'Tesseract4AndroidPinned'
+                        url = uri('https://jitpack.io')
+                        metadataSources { artifact() }
+                    }
+                }
+                filter { includeModule('cz.adaptech.tesseract4android', 'tesseract4android') }
+            }
+        }
+    }
+}
 rootProject.name = 'Anything'
 include ':app'
+if (providers.gradleProperty('fastsearchEnableModernAnki').getOrElse('false') == 'true'
+        || providers.gradleProperty('fastsearchModernAnkiLab').getOrElse('false') == 'true') {
+    include ':study-anki-manifest'
+}

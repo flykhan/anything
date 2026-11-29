@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="html_preview_preview">Preview</string>
+    <string name="html_preview_show_preview">Show HTML preview</string>
+    <string name="html_preview_code">Code</string>
+    <string name="html_preview_show_code">Show HTML code</string>
+    <string name="html_preview_options">Options</string>
+    <string name="html_preview_options_title">Preview options</string>
+    <string name="html_preview_show_options">HTML preview options</string>
+    <string name="html_preview_copy">Copy</string>
+    <string name="html_preview_copy_desc">Copy displayed HTML code</string>
+    <string name="html_preview_viewport">Viewport</string>
+    <string name="html_preview_mobile">Mobile</string>
+    <string name="html_preview_mobile_desc">Mobile HTML layout</string>
+    <string name="html_preview_desktop">Desktop</string>
+    <string name="html_preview_desktop_desc">Desktop HTML layout</string>
+    <string name="html_preview_assets_enabled">Folder assets are on for this preview.</string>
+    <string name="html_preview_assets_explain">Allow local styles, images, fonts and small media from this folder and its subfolders.</string>
+    <string name="html_preview_assets_off">Turn folder assets off</string>
+    <string name="html_preview_assets_on">Use folder assets</string>
+    <string name="html_preview_assets_desc">Choose whether preview can use assets from this folder</string>
+    <string name="html_preview_boundary">Network, external links and scripts stay off in the static preview.</string>
+    <string name="html_preview_source_read_only">Read-only HTML source</string>
+    <string name="html_preview_source_limited">Limited source preview</string>
+    <string name="html_preview_assets_count">%1$d folder assets loaded</string>
+    <string name="html_preview_offline">Offline preview</string>
+    <string name="html_preview_scripts_off">Scripts off</string>
+    <string name="html_preview_limited">Preview limited</string>
+    <string name="html_preview_done">Done</string>
+</resources>

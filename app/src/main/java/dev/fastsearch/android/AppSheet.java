@@ -21,22 +21,28 @@ import android.widget.TextView;
 final class AppSheet extends Dialog {
     final UiTheme theme;
     final LinearLayout content, actions;
+    private final LinearLayout panel;
     private final LinearLayout heading;
+    private final TextView titleLabel;
+    private final ImageButton closeButton;
     private final boolean reader;
     FileHoldActions fileHoldActions;
     private java.util.function.BooleanSupplier navigateBack;
+    private Runnable userClose;
     private android.window.OnBackInvokedCallback backCallback;
     AppSheet(Activity activity,String title){this(activity,title,false);}
     AppSheet(Activity activity,String title,boolean reader){
         super(activity);this.reader=reader;requestWindowFeature(Window.FEATURE_NO_TITLE);theme=UiTheme.resolve(activity);
-        LinearLayout panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(8),dp(20),dp(16));
-        panel.setBackground(shape(theme.chrome,dp(24)));
+        panel=new LinearLayout(activity);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(20),dp(8),dp(20),dp(16));
+        GradientDrawable frame=shape(theme.chrome,dp(24));
+        frame.setStroke(dp(1),theme.line);
+        panel.setBackground(frame);
         heading=new LinearLayout(activity);heading.setGravity(Gravity.CENTER_VERTICAL);
-        TextView label=text(title,18,theme.ink);label.setTypeface(activity.getResources().getFont(R.font.inter_medium));
+        TextView label=titleLabel=text(title,18,theme.ink);label.setTypeface(activity.getResources().getFont(R.font.inter_medium));
         label.setMaxLines(2);label.setEllipsize(TextUtils.TruncateAt.END);
         heading.addView(label,new LinearLayout.LayoutParams(0,dp(52),1));
-        ImageButton close=new ImageButton(activity);close.setImageResource(R.drawable.ic_close);close.setContentDescription("Close");
-        close.setImageTintList(ColorStateList.valueOf(theme.muted));close.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line),null,shape(Color.WHITE,dp(24))));close.setPadding(dp(14),dp(14),dp(14),dp(14));close.setOnClickListener(v->dismiss());
+        ImageButton close=closeButton=new ImageButton(activity);close.setImageResource(R.drawable.ic_close);close.setContentDescription("Close");
+        close.setImageTintList(ColorStateList.valueOf(theme.muted));close.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line),null,shape(Color.WHITE,dp(24))));close.setPadding(dp(14),dp(14),dp(14),dp(14));close.setOnClickListener(v->{if(userClose==null)dismiss();else userClose.run();});
         heading.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));panel.addView(heading);
         content=new LinearLayout(activity);content.setOrientation(LinearLayout.VERTICAL);content.setPadding(0,dp(4),0,dp(16));
         if(reader){
@@ -54,6 +60,7 @@ final class AppSheet extends Dialog {
     @Override public boolean dispatchTouchEvent(android.view.MotionEvent event){
         return fileHoldActions!=null&&fileHoldActions.dispatch(event,super::dispatchTouchEvent)||super.dispatchTouchEvent(event);
     }
+    void setUserCloseAction(Runnable action){userClose=action;}
     void setBackNavigation(java.util.function.BooleanSupplier action){navigateBack=action;}
     private void handleBack(){
         if(navigateBack==null||!navigateBack.getAsBoolean())super.onBackPressed();
@@ -76,10 +83,24 @@ final class AppSheet extends Dialog {
         super.onStop();
     }
 
+    void allowWrappingTitle(int closeDescription){
+        titleLabel.setMaxLines(Integer.MAX_VALUE);
+        titleLabel.setEllipsize(null);
+        titleLabel.setTypeface(android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL));
+        titleLabel.setMinimumHeight(dp(DesignSystem.TOUCH_MIN_DP));
+        titleLabel.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        closeButton.setContentDescription(getContext().getText(closeDescription));
+        if(android.os.Build.VERSION.SDK_INT>=28)titleLabel.setAccessibilityHeading(true);
+    }
+
+    void fixedFooter(View footer){
+        panel.addView(footer,panel.indexOfChild(actions),new LinearLayout.LayoutParams(-1,-2));
+    }
+
     void headerAction(View action){heading.addView(action,heading.getChildCount()-1);}
     TextView text(String value,int size,int color){TextView text=new TextView(getContext());text.setText(value);text.setTextSize(size);text.setTextColor(color);text.setGravity(Gravity.CENTER_VERTICAL);text.setTypeface(getContext().getResources().getFont(R.font.inter));return text;}
     Button action(String label,boolean primary,boolean destructive,Runnable action){Button button=new Button(getContext());button.setText(label);button.setAllCaps(false);button.setTextSize(14);button.setTypeface(getContext().getResources().getFont(R.font.inter_medium));
-        int fill=destructive?0xFFBD3046:theme.accent;button.setTextColor(primary?(destructive||!theme.dark?Color.WHITE:theme.surface):theme.ink);
+        int fill=destructive?0xFFBD3046:theme.primaryFill();button.setTextColor(primary?(destructive?Color.WHITE:theme.primaryInk()):theme.ink);
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line),(primary&&!destructive?theme.primaryAction(dp(14)):shape(primary?fill:Color.TRANSPARENT,dp(14))),null));
         LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(0,dp(48),1);if(actions.getChildCount()>0)layout.leftMargin=dp(10);actions.addView(button,layout);
         button.setOnClickListener(v->{dismiss();if(action!=null)action.run();});return button;}

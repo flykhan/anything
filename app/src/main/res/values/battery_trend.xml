@@ -1,0 +1,5 @@
+<resources>
+    <string name="battery_trend_waiting">Waiting for live current readings</string>
+    <string name="battery_trend_unknown">Android has not reported a current reading in this session</string>
+    <string name="battery_trend_range">Live current: %1$s to %2$s (last %3$d readings)</string>
+</resources>

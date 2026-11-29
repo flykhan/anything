@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Inspect signatures, actual permissions, bundle structure and 16 KiB ELF alignment."""
+import argparse
 from pathlib import Path
 import json
 import os
@@ -10,20 +11,24 @@ import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
 
+from release_manifest import BROWSER_FLAG, INSTALLER, PUBLIC_PACKAGE, parse_aapt_manifest, release_version, verify_manifest
+from signing_identity import PUBLISHED_CERT
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(BROWSER_FLAG, action='store_true', help='require the sole reviewed Internet grant for build 5')
+parser.add_argument('--require-published-signer', action='store_true', help='reject local/PR fallback signatures')
+args = parser.parse_args()
+browser_network = args.allow_reviewed_browser_network
+
 root = Path(__file__).resolve().parent.parent
 os.chdir(root)
 out = root / 'dist'
 sdk = Path(os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT', ''))
 bundletool = Path(os.environ.get('BUNDLETOOL_JAR', Path.home() / '.cache/anything-android/bundletool-all-1.18.3.jar'))
 
-def release_version_code():
-    # Keep the expected version independent of the APKs without duplicating it.
-    gradle = (root / 'app/build.gradle').read_text(encoding='utf-8')
-    codes = re.findall(r'(?m)^[ \t]*versionCode[ \t]+([1-9][0-9]*)[ \t]*$', gradle)
-    if len(codes) != 1:
-        raise SystemExit('Expected one literal versionCode in app/build.gradle.')
-    return codes[0]
-
+version_code, version_name = release_version(root)
+expected_identity = (PUBLIC_PACKAGE, version_code, version_name)
+debug_name = f'anything-android-{version_name}-debug.apk'
 def run(args):
     return subprocess.run([str(arg) for arg in args], check=True, stdout=subprocess.PIPE,
                           stderr=subprocess.STDOUT, text=True, env={**os.environ, 'LC_ALL': 'C'}).stdout
@@ -78,33 +83,34 @@ def native_layout(archive, prefix):
 
 signatures = {}
 for name in ['anything-with-sms.apk', 'anything.apk',
-             'anything-android-1.0.2-debug.apk', 'anything-android-tests.apk']:
+             debug_name, 'anything-android-tests.apk']:
     report = run([sdk_tool('apksigner'), 'verify', '--verbose', '--print-certs', out / name])
     (out / (name + '.signature.txt')).write_text(report)
-    match = re.search(r'Signer #1 certificate SHA-256 digest: ([0-9a-fA-F]+)', report)
-    if not match:
-        raise SystemExit('Missing signer certificate digest: ' + name)
-    digest = match.group(1).lower()
+    matches = re.findall(r'^Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]{64})\s*$', report, re.MULTILINE)
+    if len(matches) != 1:
+        raise SystemExit('Expected one verified signer certificate digest: ' + name)
+    digest = matches[0].lower()
     signatures[name] = digest
 certificate = signatures['anything.apk']
-debug_certificate = signatures['anything-android-1.0.2-debug.apk']
+if args.require_published_signer and certificate != PUBLISHED_CERT:
+    raise SystemExit('Release artifacts do not use the exact published signer.')
+debug_certificate = signatures[debug_name]
 if signatures['anything-with-sms.apk'] != certificate:
     raise SystemExit('Release APK signing certificates differ.')
 if signatures['anything-android-tests.apk'] != debug_certificate or debug_certificate == certificate:
     raise SystemExit('Debug and test signing must match each other and be separate from release signing.')
-debug_badging = run([sdk_tool('aapt2'), 'dump', 'badging', out / 'anything-android-1.0.2-debug.apk'])
-if not re.search(r"^package: name='com[.]callcraftstudio[.]anything[.]debug'", debug_badging, re.MULTILINE):
-    raise SystemExit('Published debug artifact is not isolated from the production package.')
+debug_badging = run([sdk_tool('aapt2'), 'dump', 'badging', out / debug_name])
+debug_identity = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", debug_badging, re.MULTILINE)
+if not debug_identity or debug_identity.groups() != (PUBLIC_PACKAGE + '.debug', version_code, version_name):
+    raise SystemExit('Published debug artifact is not isolated and version-matched.')
 test_badging = run([sdk_tool('aapt2'), 'dump', 'badging', out / 'anything-android-tests.apk'])
 if not re.search(r"^package: name='com[.]callcraftstudio[.]anything[.]debug[.]test'", test_badging, re.MULTILINE):
     raise SystemExit('Published test harness is not isolated from the production package.')
 
 permissions = {}
 versions = {}
-installer_permission = 'android.permission.REQUEST_INSTALL_PACKAGES'
 funding_assets = {'support-on-patreon.svg', 'anything-usdt-tron-qr.svg'}
-expected_identity = ('com.callcraftstudio.anything', release_version_code(), '1.0.2')
-for name, sms in [('anything-with-sms.apk', True), ('anything.apk', False)]:
+for name, edition in [('anything-with-sms.apk', 'sms'), ('anything.apk', 'standard')]:
     badging = run([sdk_tool('aapt2'), 'dump', 'badging', out / name])
     identity = re.search(r"package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging)
     if not identity or identity.groups() != expected_identity:
@@ -113,43 +119,31 @@ for name, sms in [('anything-with-sms.apk', True), ('anything.apk', False)]:
     versions[name] = {'package': identity[1], 'version_code': int(identity[2]), 'version_name': identity[3]}
     text = run([sdk_tool('aapt2'), 'dump', 'permissions', out / name])
     (out / (name + '.permissions.txt')).write_text(text)
-    values = set(re.findall(r"uses-permission: name='([^']+)'", text))
-    if ('android.permission.READ_SMS' in values) != sms:
-        raise SystemExit('Wrong SMS permission distribution: ' + name)
-    if not {'android.permission.READ_CONTACTS', 'android.permission.MANAGE_EXTERNAL_STORAGE'} <= values:
-        raise SystemExit('Required core permission missing: ' + name)
-    if {'android.permission.QUERY_ALL_PACKAGES', 'android.permission.INTERNET', 'android.permission.INSTALL_PACKAGES'} & values:
-        raise SystemExit('Unexpected broad package or network permission: ' + name)
-    if installer_permission not in values:
-        raise SystemExit('Missing user-confirmed APK installer permission: ' + name)
-    permissions[name] = sorted(values)
+    values = set(re.findall(r"^uses-permission: name='([^']+)'", text, re.MULTILINE))
+    xmltree = run([sdk_tool('aapt2'), 'dump', 'xmltree', out / name, '--file', 'AndroidManifest.xml'])
+    permissions[name] = sorted(verify_manifest(parse_aapt_manifest(xmltree), expected_identity,
+                                               edition, browser_network, values))
     with zipfile.ZipFile(out / name) as apk:
         if 'assets/licenses/Inter-OFL.txt' not in apk.namelist():
             raise SystemExit('Inter license missing: ' + name)
         if not {'assets/' + item for item in funding_assets} <= set(apk.namelist()):
             raise SystemExit('Missing GitHub funding assets: ' + name)
 
-aab = out / 'anything-play-1.0.2.aab'
+aab = out / f'anything-play-{version_name}.aab'
 with zipfile.ZipFile(aab) as bundle:
-    if {'base/assets/' + item for item in funding_assets} & set(bundle.namelist()):
+    entries = bundle.namelist()
+    if [item for item in entries if re.fullmatch(r'[^/]+/manifest/AndroidManifest[.]xml', item)] != ['base/manifest/AndroidManifest.xml']:
+        raise SystemExit('Expected only the approved base Android manifest in the Play bundle.')
+    if {'base/assets/' + item for item in funding_assets} & set(entries):
         raise SystemExit('Funding assets must be absent from the Play bundle.')
 validation = run(['java', '-jar', bundletool, 'validate', '--bundle=' + str(aab)])
 (out / 'AAB-VALIDATION.txt').write_text(validation)
 manifest = run(['java', '-jar', bundletool, 'dump', 'manifest', '--bundle=' + str(aab), '--module=base'])
 (out / 'PLAY-MANIFEST.xml').write_text(manifest)
 parsed = ET.fromstring(manifest)
-android = '{http://schemas.android.com/apk/res/android}'
-bundle_identity = (parsed.get('package'), parsed.get(android + 'versionCode'), parsed.get(android + 'versionName'))
-if bundle_identity != expected_identity:
-    raise SystemExit(f'Wrong Play bundle package/version: expected {expected_identity}, got {bundle_identity}')
-aab_permissions = {item.get(android + 'name') for item in parsed.findall('uses-permission')}
-if aab_permissions != (set(permissions['anything.apk']) - {installer_permission}):
+aab_permissions = verify_manifest(parsed, expected_identity, 'play', browser_network)
+if aab_permissions != (set(permissions['anything.apk']) - {INSTALLER}):
     raise SystemExit('Play bundle and standard GitHub APK differ beyond the excluded installer permission.')
-if any(item.get(android + 'name', '').endswith('.ApkInstallProvider')
-       for item in parsed.findall('application/provider')):
-    raise SystemExit('Play bundle must not expose the GitHub installer provider.')
-if parsed.find('uses-sdk').get(android + 'targetSdkVersion') != '36':
-    raise SystemExit('Play bundle must target API 36.')
 report = run(['jarsigner', '-verify', str(aab)])
 if 'jar verified.' not in report:
     raise SystemExit('Bundle JAR signature did not verify.')
@@ -165,6 +159,8 @@ for name in ['anything-with-sms.apk', 'anything.apk']:
 native[aab.name] = native_layout(aab, 'base/lib')
 (out / 'DISTRIBUTION-CHECKS.json').write_text(json.dumps({
     'target_sdk': 36, 'versions': versions, 'signatures': signatures, 'aab_certificate_sha256': certificate,
+    'published_signer_matches': certificate == PUBLISHED_CERT, 'reviewed_browser_network': browser_network,
     'permissions': permissions, 'play_aab_permissions': sorted(aab_permissions), 'native': native,
 }, indent=2) + '\n')
 print('Verified APK/AAB signatures, full/Play permissions, API 36 and four 16 KiB-aligned native ABIs.')
+print('Browser permission:' + (' reviewed HTTPS-only private browser manifest policy.' if browser_network else ' offline policy.'))

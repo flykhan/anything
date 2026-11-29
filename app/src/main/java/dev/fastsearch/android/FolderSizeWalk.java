@@ -1,6 +1,7 @@
 package dev.fastsearch.android;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.DirectoryIteratorException;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -15,7 +16,7 @@ final class FolderSizeWalk {
     static final int ENTRY_LIMIT = 120_000;
     private static final int MAX_DEPTH = 48;
     long bytes;
-    boolean readable, partial;
+    boolean readable, partial, denied;
     private boolean stopped;
     private int remaining;
     private final BooleanSupplier shouldStop;
@@ -26,11 +27,40 @@ final class FolderSizeWalk {
     }
 
     static FolderSizeWalk measure(Path folder, int limit, BooleanSupplier shouldStop) {
+        return measureWithin(null,folder,limit,shouldStop);
+    }
+
+    /** Use only the public alias for an ordinary folder under this Android user's backing storage. */
+    static String sharedFolderAlias(String path, String backing, String alias) {
+        String prefix=backing+"/", publicPrefix=alias+"/";
+        String relative=path.startsWith(prefix)?path.substring(prefix.length())
+                :path.startsWith(publicPrefix)?path.substring(publicPrefix.length()):null;
+        if(relative==null||relative.isEmpty()||relative.length()>4096||relative.indexOf('\0')>=0)return null;
+        String[] parts=relative.split("/",-1);
+        // Android restricts app data/obb and sometimes other Android subdirectories in the public
+        // alias. A filtered view must not be treated as an exact total of the backing folder.
+        if(parts[0].equals("Android"))return null;
+        for(String part:parts)if(part.isEmpty()||part.equals(".")||part.equals(".."))return null;
+        return publicPrefix+relative;
+    }
+
+    static FolderSizeWalk measureWithin(Path anchor, Path folder, int limit, BooleanSupplier shouldStop) {
         FolderSizeWalk result = new FolderSizeWalk(limit, shouldStop);
         try {
+            if(result.stopRequested())return result;
+            if(anchor!=null){
+                if(!folder.startsWith(anchor)||folder.equals(anchor))return result;
+                Path component=anchor;
+                for(Path name:anchor.relativize(folder)){
+                    if(result.stopRequested())return result;
+                    component=component.resolve(name);
+                    if(!attributes(component).isDirectory())return result;
+                }
+            }
             BasicFileAttributes top=attributes(folder);
             if(top.isDirectory())result.visit(folder,top,0);
-        } catch(IOException|SecurityException unavailable){result.partial=true;}
+        } catch(AccessDeniedException|SecurityException denied){result.denied=result.partial=true;}
+        catch(IOException unavailable){result.partial=true;}
         return result;
     }
 
@@ -54,7 +84,8 @@ final class FolderSizeWalk {
                 if(stopped)return;
             }
             if(!sameDirectory(before,attributes(folder)))partial=true;
-        } catch(IOException|DirectoryIteratorException|SecurityException unavailable){partial=true;}
+        } catch(AccessDeniedException|SecurityException blocked){if(depth==0&&!readable)denied=true;partial=true;}
+        catch(IOException|DirectoryIteratorException unavailable){partial=true;}
     }
 
     private boolean stopRequested() {

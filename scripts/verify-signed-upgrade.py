@@ -7,11 +7,12 @@ import re
 import subprocess
 
 from signing_identity import PUBLISHED_CERT
-
-PUBLIC_PACKAGE = 'com.callcraftstudio.anything'
+from release_manifest import BROWSER_FLAG, PUBLIC_PACKAGE, parse_aapt_manifest, verify_manifest
+BASE_CODE = 4
+BASE_NAME = '1.0.2'
 BASE = {
-    'standard': '38f0ab3a90f64e73a6fdca7b7f600c3e2dcd32d674cc46f7b68ededf1639ac26',
-    'sms': '5e962b5cad335a05e31e56838d207754d2ed0702826afbd27ae39d47120eb44c',
+    'standard': 'f29430c9597bdc1f6bacb22229e6624ad2ff5c2d27bbbd228c6ca9ea825ba4a0',
+    'sms': 'bce52fbf3d969d416d2e5584b7fb69084be62f236119509aa48ff913d5593c53',
 }
 
 def run(tool, *args):
@@ -47,36 +48,34 @@ def permissions(file):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument(BROWSER_FLAG, action='store_true', help='require the sole reviewed Internet grant for build 5')
     p.add_argument('edition', choices=BASE)
     p.add_argument('old', type=Path)
     p.add_argument('candidate', type=Path)
     args = p.parse_args()
     import hashlib
     if hashlib.sha256(args.old.read_bytes()).hexdigest() != BASE[args.edition]:
-        raise SystemExit('Old APK is not the exact published build 3 for this edition.')
+        raise SystemExit(f'Old APK is not the exact published build {BASE_CODE} for this edition.')
     old_id, old_code, old_name = identity(args.old)
     new_id, new_code, new_name = identity(args.candidate)
     if old_id != PUBLIC_PACKAGE or new_id != PUBLIC_PACKAGE:
         raise SystemExit('Candidate package differs from the public app. A side-by-side test build is not an upgrade.')
-    if old_code != '3' or int(new_code) <= int(old_code) or new_name == old_name:
-        raise SystemExit('Version is not a forward upgrade from public build 3.')
+    if int(old_code) != BASE_CODE or old_name != BASE_NAME or int(new_code) <= BASE_CODE or new_name == old_name:
+        raise SystemExit(f'Version is not a forward upgrade from public build {BASE_CODE}.')
     old_cert, new_cert = certificate(args.old), certificate(args.candidate)
     if old_cert != PUBLISHED_CERT or new_cert != PUBLISHED_CERT:
         raise SystemExit('Published signer differs. Do not send this APK as an in-place upgrade.')
-    old_permissions, new_permissions = permissions(args.old), permissions(args.candidate)
-    sms = 'android.permission.READ_SMS'
-    if (sms in new_permissions) != (args.edition == 'sms') or (sms in old_permissions) != (sms in new_permissions):
-        raise SystemExit('SMS edition mismatch. Keep variants separate.')
-    if {'android.permission.INTERNET', 'android.permission.INSTALL_PACKAGES', 'android.permission.QUERY_ALL_PACKAGES'} & new_permissions:
-        raise SystemExit('Unexpected network, broad package query, or silent-install permission.')
-    installer = 'android.permission.REQUEST_INSTALL_PACKAGES'
-    if installer not in new_permissions:
-        raise SystemExit('GitHub edition must keep the user-confirmed APK installer.')
-    added_permissions = new_permissions - old_permissions - {installer}
-    if added_permissions:
-        raise SystemExit('Upgrade requests permissions absent in the previous edition: ' + ', '.join(sorted(added_permissions)))
+    old_permissions = permissions(args.old)
+    new_permissions = permissions(args.candidate)
+    old_manifest = parse_aapt_manifest(run('aapt2', 'dump', 'xmltree', args.old, '--file', 'AndroidManifest.xml'))
+    new_manifest = parse_aapt_manifest(run('aapt2', 'dump', 'xmltree', args.candidate, '--file', 'AndroidManifest.xml'))
+    verify_manifest(old_manifest, (old_id, old_code, old_name), args.edition, False, old_permissions)
+    verify_manifest(new_manifest, (new_id, new_code, new_name), args.edition,
+                    args.allow_reviewed_browser_network, new_permissions)
     print(f'Signature, package, version and edition match: {args.edition} {old_name} ({old_code}) → {new_name} ({new_code}).')
-    print('Still required: install over build 3 on a test device and verify that state survives.')
+    if args.allow_reviewed_browser_network:
+        print('Reviewed permission delta: android.permission.INTERNET (private browser; cleartext disabled).')
+    print(f'Still required: install over build {BASE_CODE} on a test device and verify that state survives.')
 
 if __name__ == '__main__':
     main()

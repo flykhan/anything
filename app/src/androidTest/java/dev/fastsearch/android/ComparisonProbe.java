@@ -38,7 +38,12 @@ public final class ComparisonProbe extends Instrumentation {
     private int assertions;
     private final StringBuilder report=new StringBuilder();
 
-    @Override public void onCreate(Bundle arguments){super.onCreate(arguments);start();}
+    private boolean bytes;
+    @Override public void onCreate(Bundle arguments){
+        super.onCreate(arguments);
+        bytes=arguments!=null&&"bytes".equals(arguments.getString("phase"));
+        start();
+    }
     @Override public void onStart(){
         boolean passed=false;
         Bundle result=new Bundle();
@@ -56,15 +61,18 @@ public final class ComparisonProbe extends Instrumentation {
     }
 
     private void exercise()throws Exception{
+        if(bytes)check(target.getPackageName().endsWith(".fresh"),"byte test uses an isolated debug package");
         SharedPreferences prefs=target.getSharedPreferences("ui",0);previousUi=prefs.getAll();
         check(prefs.edit().clear().putInt("sort",0).putBoolean("descendingDefault4",true).commit(),"isolated fixture preferences");
         id="IndexProbeCompare"+SystemClock.elapsedRealtimeNanos();
         fixture=new File(target.getCacheDir(),"IndexProbe-Compare-"+id).getCanonicalFile();
         check(fixture.mkdir(),"isolated owned fixture");
-        first=new File(fixture,"Before.txt");second=new File(fixture,"After.txt");
-        String a="Original\nShared",b="Updated\nShared\nAdded note";
-        Files.write(first.toPath(),a.getBytes(StandardCharsets.UTF_8));
-        Files.write(second.toPath(),b.getBytes(StandardCharsets.UTF_8));
+        first=new File(fixture,bytes?"Before.bin":"Before.txt");
+        second=new File(fixture,bytes?"After.bin":"After.txt");
+        byte[] a=bytes?new byte[]{0,(byte)255,23,90}:"Original\nShared".getBytes(StandardCharsets.UTF_8);
+        byte[] b=bytes?new byte[]{0,(byte)255,97,90}:"Updated\nShared\nAdded note".getBytes(StandardCharsets.UTF_8);
+        Files.write(first.toPath(),a);
+        Files.write(second.toPath(),b);
         index=FileIndex.forProbe(target,fixture,id);index.setRootEnabled(false);index.startScan();
         await(()->index.getState().loaded&&!index.getState().scanning&&index.getState().lastScanMillis>0
                 &&index.getState().entries.stream().filter(row->row.pathEquals(first.getPath())||row.pathEquals(second.getPath())).count()==2,
@@ -72,7 +80,7 @@ public final class ComparisonProbe extends Instrumentation {
         runOnMainSync(()->MainActivity.setProbeIndex(index));
         activity=(MainActivity)startActivitySync(new Intent(target,MainActivity.class)
                 .putExtra("permissionProbe",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-        runOnMainSync(()->((android.widget.EditText)activity.findViewById(R.id.query)).setText("ext:txt"));
+        runOnMainSync(()->((android.widget.EditText)activity.findViewById(R.id.query)).setText(bytes?"ext:bin":"ext:txt"));
         await(()->onMain(()->list().getCount()==2),"two fixture entries displayed");
 
         Method toggle=MainActivity.class.getDeclaredMethod("toggle",FileEntry.class,View.class);
@@ -92,14 +100,17 @@ public final class ComparisonProbe extends Instrumentation {
             int compare=-1;
             for(int i=0;i<adapter.getCount();i++){
                 Object item=adapter.getItem(i);
-                if(item instanceof MenuItem&&"Compare files".contentEquals(((MenuItem)item).getTitle())){compare=i;break;}
+                if(item instanceof MenuItem&&(bytes?"Compare bytes":"Compare files").contentEquals(((MenuItem)item).getTitle())){compare=i;break;}
             }
             check(compare>=0&&adapter.isEnabled(compare),"compare enabled for two selections");
             check(entries.performItemClick(adapter.getView(compare,null,entries),compare,adapter.getItemId(compare)),
                     "invoke actual compare menu action");
         });
-        await(()->onMain(()->sheet()!=null&&labeled(sheet().getWindow().getDecorView(),"Compare text files",false)!=null),"actual comparison sheet opens");
-        await(()->onMain(()->labeled(sheet().getWindow().getDecorView(),"added",true)!=null
+        await(()->onMain(()->sheet()!=null&&labeled(sheet().getWindow().getDecorView(),
+                bytes?"Compare bytes":"Compare text files",false)!=null),"actual comparison sheet opens");
+        if(bytes)await(()->onMain(()->labeled(sheet().getWindow().getDecorView(),"First difference at byte offset 2 (0x2).",true)!=null
+                &&labeled(sheet().getWindow().getDecorView(),"SHA-256",true)!=null),"binary mismatch and both hashes rendered");
+        else await(()->onMain(()->labeled(sheet().getWindow().getDecorView(),"added",true)!=null
                 &&labeled(sheet().getWindow().getDecorView(),"removed",true)!=null),"text differences rendered");
         String[] previousSide={""};
         runOnMainSync(()->{
@@ -110,8 +121,8 @@ public final class ComparisonProbe extends Instrumentation {
         });
         await(()->onMain(()->{TextView side=labeled(sheet().getWindow().getDecorView(),"A  ",true);
             return side!=null&&!previousSide[0].contentEquals(side.getText());}),"swap result in place");
-        check(a.equals(new String(Files.readAllBytes(first.toPath()),StandardCharsets.UTF_8))
-                &&b.equals(new String(Files.readAllBytes(second.toPath()),StandardCharsets.UTF_8)),"both originals unchanged");
+        check(java.util.Arrays.equals(a,Files.readAllBytes(first.toPath()))
+                &&java.util.Arrays.equals(b,Files.readAllBytes(second.toPath())),"both originals unchanged");
     }
 
     private AbsListView list(){return activity.findViewById(R.id.results);}

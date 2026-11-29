@@ -1,0 +1,41 @@
+<resources>
+    <string name="cleaner_review_cleanup">পরিষ্কার করার আগে যাচাই করুন</string>
+    <string name="cleaner_review_move">ট্র্যাশে সরান</string>
+    <string name="cleaner_review_close">যাচাই বন্ধ করুন</string>
+    <string name="cleaner_review_cancel">বাতিল করুন</string>
+    <plurals name="cleaner_review_selected">
+        <item quantity="one">%1$sটি কপি বাছাই করা হয়েছে · যাচাইয়ের জন্য %2$s। কোনো ফাইল মোছা হয়নি।</item>
+        <item quantity="other">%1$sটি কপি বাছাই করা হয়েছে · যাচাইয়ের জন্য %2$s। কোনো ফাইল মোছা হয়নি।</item>
+    </plurals>
+    <string name="cleaner_review_hidden">ফিল্টারে %1$sটি লুকানো আছে।</string>
+    <string name="cleaner_review_limit">একবারে সর্বোচ্চ %1$sটি কপি বাছাই করুন।</string>
+    <string name="cleaner_review_checking">যে ফাইলগুলো রাখবেন, সেগুলোর সঙ্গে বাছাই করা কপিগুলো মেলানো হচ্ছে…</string>
+    <string name="cleaner_review_match">যে ফাইলটি রাখবেন, তার সঙ্গে এখনও মেলে</string>
+    <string name="cleaner_review_changed">ফাইলটি বদলেছে বা খোলা যায়নি</string>
+    <string name="cleaner_review_conflict">বাছাই করা কপিগুলোর মধ্যে দ্বন্দ্ব আছে</string>
+    <string name="cleaner_review_read_skip">পড়ার সীমা অতিক্রম করায় বাদ দেওয়া হয়েছে</string>
+    <string name="cleaner_review_eligible">Android ট্র্যাশে সরানো যাবে</string>
+    <string name="cleaner_review_ineligible">Android ট্র্যাশে পাঠানো হবে না</string>
+    <string name="cleaner_review_selected_path">বাছাই করা কপি: %1$s</string>
+    <string name="cleaner_review_keeper_path">রাখুন: %1$s</string>
+    <string name="cleaner_review_summary">%1$sটি এখনও মেলে · %2$sটি যাচাই করতে হবে। কোনো ফাইল বদলায়নি।</string>
+    <string name="cleaner_review_read_limit">১২৮ MiB পড়ার সীমায় পৌঁছেছে।</string>
+    <string name="cleaner_review_old_android">শুধু যাচাই করা যাবে। Android ট্র্যাশ ব্যবহার করতে Android 11 বা পরের সংস্করণ দরকার।</string>
+    <string name="cleaner_review_no_eligible">কোনো ফাইল Android ট্র্যাশে সরানো যাবে না। Android-এর তালিকায় থাকা উপযুক্ত ছবি, ভিডিও ও অডিও শুধু সরানো যায়। কোনো ফাইল বদলায়নি।</string>
+    <plurals name="cleaner_review_trash_authorization">
+        <item quantity="one">ট্র্যাশে সরানো হবে %1$sটি কপি (%2$sটি বাদ)। Android অনুমতি চাইতে পারে। জায়গা খালি হবে না।</item>
+        <item quantity="other">ট্র্যাশে সরানো হবে %1$sটি কপি (%2$sটি বাদ)। Android অনুমতি চাইতে পারে। জায়গা খালি হবে না।</item>
+    </plurals>
+    <string name="cleaner_review_failed">এই কপিগুলো যাচাই করা যায়নি। কোনো ফাইল বদলায়নি।</string>
+    <string name="cleaner_review_checking_before_android">ফাইলগুলো আবার যাচাই করা হচ্ছে। Android-এ অনুরোধ পাঠানোর আগে বাতিল করতে পারেন।</string>
+    <string name="cleaner_review_android_canceled">Android ট্র্যাশে সরানো বাতিল হয়েছে। এই অনুরোধে কোনো ফাইল সরানো হয়নি।</string>
+    <string name="cleaner_review_trash_requested">অনুরোধ Android-এ পাঠানো হয়েছে। অনুমতি চাইলে সেখানেই সিদ্ধান্ত নিন।</string>
+    <string name="cleaner_review_none_verified">Android ট্র্যাশে কোনো ফাইল সরানো হয়েছে বলে নিশ্চিত হওয়া যায়নি।</string>
+    <string name="cleaner_review_verified">Android ট্র্যাশে পাওয়া গেছে: %1$sটি।</string>
+    <string name="cleaner_review_trashed_bytes">%1$s ট্র্যাশে সরানো হয়েছে। এতে এখনও জায়গা খালি হয়নি।</string>
+    <string name="cleaner_review_unknown">%1$sটি যাচাই করা যায়নি।</string>
+    <string name="cleaner_review_keeper_changed">Android খোলা থাকার সময় রাখার জন্য বাছাই করা একটি ফাইল বদলেছে। বাকি ফাইলগুলো যাচাই করুন।</string>
+    <string name="cleaner_review_unchanged">কোনো ফাইল বদলায়নি।</string>
+    <string name="cleaner_review_system_error">Android ট্র্যাশ খোলা যায়নি। কোনো ফাইল বদলায়নি।</string>
+    <string name="cleaner_review_busy">ক্লিনার এখন ব্যস্ত। কোনো ফাইল বদলায়নি।</string>
+</resources>

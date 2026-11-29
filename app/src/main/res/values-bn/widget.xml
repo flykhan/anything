@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_search_name">Anything অনুসন্ধান</string>
+    <string name="widget_files_name">Anything ফাইল</string>
+    <string name="widget_search_label">খুঁজুন</string>
+    <string name="widget_files_label">ফাইল</string>
+    <string name="widget_search_description">Anything খুলে সরাসরি খুঁজতে শুরু করুন।</string>
+    <string name="widget_files_description">Anything ফাইলে অভ্যন্তরীণ স্টোরেজ খুলুন।</string>
+    <string name="widget_tools_name">Anything টুলস</string>
+    <string name="widget_tools_description">ফোল্ডার, স্টোরেজ, ক্লিনার বা স্টাডি খুলুন। চাইলে খালি জায়গা বা বাকি কার্ডের সংখ্যা দেখান।</string>
+    <string name="widget_tools_folder_label">ফোল্ডার</string>
+    <string name="widget_tools_storage_label">স্টোরেজ</string>
+    <string name="widget_tools_cleaner_label">পরিষ্কার করুন</string>
+    <string name="widget_tools_open_folder">ফোল্ডারের শর্টকাট খুলুন</string>
+    <string name="widget_tools_open_storage">স্টোরেজের সারাংশ খুলুন</string>
+    <string name="widget_tools_open_cleaner">পরিষ্কার করার জন্য প্রস্তাবিত ফাইলের তালিকা খুলুন</string>
+    <string name="widget_tools_study_label">স্টাডি</string>
+    <string name="widget_tools_open_study">স্টাডি খুলুন</string>
+    <string name="widget_tools_study_due">%1$s বাকি</string>
+    <string name="widget_tools_study_spoken">স্টাডি খুলুন। সর্বশেষ হিসাবে %1$sটি কার্ড বাকি।</string>
+    <string name="widget_tools_settings_label">Anything টুলস সেট করুন</string>
+    <string name="widget_tools_storage_free">%1$s খালি</string>
+    <string name="widget_tools_storage_spoken">স্টোরেজের সারাংশ খুলুন। প্রায় %1$s খালি, %2$s ব্যবহৃত।</string>
+    <string name="widget_tools_storage_unavailable">তথ্য পাওয়া যায়নি</string>
+    <string name="widget_tools_storage_unavailable_spoken">স্টোরেজের সারাংশ খুলুন। খালি জায়গার তথ্য পাওয়া যায়নি।</string>
+    <string name="widget_tools_config_intro">ফোল্ডারের শর্টকাট ঠিক করুন আর হোম স্ক্রিনে কী দেখাবেন তা বেছে নিন। উইজেটে ফাইলের নাম বা ইতিহাস দেখা যাবে না।</string>
+    <string name="widget_tools_config_shortcut">ফোল্ডার: %1$s</string>
+    <string name="widget_tools_config_show_storage">খালি জায়গা দেখান</string>
+    <string name="widget_tools_config_storage_help">অভ্যন্তরীণ স্টোরেজে আনুমানিক কতটা জায়গা খালি আছে তা দেখায়। বর্তমান পরিমাণ জানতে স্টোরেজে ট্যাপ করুন।</string>
+    <string name="widget_tools_config_show_study_count">স্টাডির বাকি কার্ডের সংখ্যা দেখান</string>
+    <string name="widget_tools_config_study_help">সব ডেক মিলিয়ে সর্বশেষ সংখ্যা দেখায়। হোম স্ক্রিনে অন্যরাও সংখ্যাটি দেখতে পাবেন। ডেকের নাম ও কার্ডের লেখা শুধু স্টাডিতে থাকবে।</string>
+    <string name="widget_tools_config_choose">ফোল্ডার বেছে নিন</string>
+    <string name="widget_tools_config_save">উইজেট সংরক্ষণ করুন</string>
+    <string name="widget_tools_config_error">উইজেট সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।</string>
+    <string name="widget_tools_config_internal">অভ্যন্তরীণ স্টোরেজ</string>
+    <string name="widget_tools_config_folder_title">উইজেটের ফোল্ডার বেছে নিন</string>
+    <string name="widget_tools_pin_intro">অনুসন্ধানে খালি সার্চ বক্স খুলবে। ফাইল থেকে অভ্যন্তরীণ স্টোরেজে যেতে পারবেন। টুলস থেকে ফোল্ডার, স্টোরেজ, ক্লিনার বা স্টাডি খুলতে পারবেন। খালি জায়গা ও বাকি কার্ডের সংখ্যা চাইলে দেখাতে পারেন।</string>
+</resources>

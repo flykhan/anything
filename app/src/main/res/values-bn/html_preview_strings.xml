@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="html_preview_preview">প্রিভিউ</string>
+    <string name="html_preview_show_preview">HTML প্রিভিউ দেখুন</string>
+    <string name="html_preview_code">কোড</string>
+    <string name="html_preview_show_code">HTML কোড দেখুন</string>
+    <string name="html_preview_options">বিকল্প</string>
+    <string name="html_preview_options_title">প্রিভিউয়ের বিকল্প</string>
+    <string name="html_preview_show_options">HTML প্রিভিউয়ের বিকল্প</string>
+    <string name="html_preview_copy">কপি</string>
+    <string name="html_preview_copy_desc">প্রদর্শিত HTML কোড কপি করুন</string>
+    <string name="html_preview_viewport">পর্দার ধরন</string>
+    <string name="html_preview_mobile">মোবাইল</string>
+    <string name="html_preview_mobile_desc">মোবাইলের জন্য HTML বিন্যাস</string>
+    <string name="html_preview_desktop">ডেস্কটপ</string>
+    <string name="html_preview_desktop_desc">ডেস্কটপের জন্য HTML বিন্যাস</string>
+    <string name="html_preview_assets_enabled">এই প্রিভিউতে ফোল্ডারের ফাইল ব্যবহার হচ্ছে।</string>
+    <string name="html_preview_assets_explain">এই ফোল্ডার ও এর ভেতরের ফোল্ডার থেকে স্টাইল, ছবি, ফন্ট ও ছোট মিডিয়া ফাইল ব্যবহার করুন।</string>
+    <string name="html_preview_assets_off">ফোল্ডারের ফাইল বন্ধ করুন</string>
+    <string name="html_preview_assets_on">ফোল্ডারের ফাইল ব্যবহার করুন</string>
+    <string name="html_preview_assets_desc">প্রিভিউ এই ফোল্ডারের ফাইল ব্যবহার করবে কি না ঠিক করুন</string>
+    <string name="html_preview_boundary">স্থির প্রিভিউতে নেটওয়ার্ক, বাইরের লিংক ও স্ক্রিপ্ট বন্ধ থাকে।</string>
+    <string name="html_preview_source_read_only">শুধু পড়ার জন্য HTML সোর্স</string>
+    <string name="html_preview_source_limited">সোর্সের সীমিত প্রিভিউ</string>
+    <string name="html_preview_assets_count">ফোল্ডারের %1$dটি ফাইল লোড হয়েছে</string>
+    <string name="html_preview_offline">অফলাইন প্রিভিউ</string>
+    <string name="html_preview_scripts_off">স্ক্রিপ্ট বন্ধ</string>
+    <string name="html_preview_limited">সীমিত প্রিভিউ</string>
+    <string name="html_preview_done">সম্পন্ন</string>
+</resources>

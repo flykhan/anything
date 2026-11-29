@@ -3,6 +3,7 @@ package dev.fastsearch.android;
 import android.app.Activity;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.view.View;
 import android.view.ContextThemeWrapper;
@@ -13,22 +14,31 @@ final class UiTheme {
     final boolean dark;
     final int ink, muted, surface, chrome, line, accent, selected, warning, skeleton, highlight;
     static final int AMOLED_BLACK=0xFF000000;
-    static final int LIGHT_SURFACE=0xFFF2F6FD, LIGHT_CHROME=0xFFE6EEFB;
-    private UiTheme(boolean dark,boolean ambient,int tone){this.dark=dark;ink=dark?0xFFF0F2F5:0xFF14243B;muted=dark?0xFFB3B6BD:0xFF4C607C;
+    // Light uses paper, graphite ink and ash chrome; blue stays a semantic accent.
+    static final int LIGHT_SURFACE=0xFFFAFAFA, LIGHT_CHROME=0xFFEDEDED;
+    private UiTheme(boolean dark,boolean ambient,int tone){this.dark=dark;ink=dark?0xFFF0F2F5:0xFF181818;muted=dark?0xFFB3B6BD:0xFF515151;
         // Dark canvas and chrome are OLED-off black; wallpaper tint remains a Light-theme option.
         surface=dark?AMOLED_BLACK:ambient?AmbientPalette.surface(false,tone):LIGHT_SURFACE;
-        chrome=dark?AMOLED_BLACK:ambient?AmbientPalette.chrome(false,tone):LIGHT_CHROME;line=dark?0xFF343840:0xFFADC2E3;
-        accent=dark?0xFF64A9F6:0xFF155CCE;selected=dark?0xFF0D1A27:0xFFDBE9FE;warning=dark?0xFF262B3B:0xFFE9EDFB;
-        skeleton=dark?0xFF272B37:0xFFDDE7F6;highlight=dark?0xFF343A49:0xFFE7EFFC;}
+        chrome=dark?AMOLED_BLACK:ambient?AmbientPalette.chrome(false,tone):LIGHT_CHROME;line=dark?0xFF343840:0xFFB4B4B4;
+        accent=dark?0xFF64A9F6:0xFF155CCE;selected=dark?0xFF0D1A27:0xFFE2EBFA;warning=dark?0xFF262B3B:0xFFF1EEEA;
+        skeleton=dark?0xFF272B37:0xFFE5E5E5;highlight=dark?0xFF343A49:0xFFE9E9E9;}
+    // Search needs a distinct boundary against OLED black without brightening the rest of the chrome.
+    int searchOutline(){return dark?0xFF526477:0xFF818181;}
+    android.graphics.drawable.GradientDrawable searchFieldBackground(float radius,int strokeWidth){
+        android.graphics.drawable.GradientDrawable drawable=AppSheet.shape(dark?surface:android.graphics.Color.WHITE,radius);
+        if(dark){
+            // A single stateful stroke keeps all sides one color. Never tint the black fill.
+            drawable.setStroke(strokeWidth,new ColorStateList(
+                    new int[][]{new int[]{android.R.attr.state_enabled,android.R.attr.state_focused},new int[0]},
+                    new int[]{accent,searchOutline()}));
+        }else drawable.setStroke(strokeWidth,searchOutline());
+        return drawable;
+    }
     int selectionLine(){return dark?0xFF567DA5:accent;}
+    int primaryFill(){return dark?accent:ink;}
+    int primaryInk(){return dark?surface:android.graphics.Color.WHITE;}
     android.graphics.drawable.GradientDrawable primaryAction(float radius) {
-        android.graphics.drawable.GradientDrawable fill=dark
-                ? AppSheet.shape(accent,radius)
-                : new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                new int[]{0xFF344DC1,0xFF155CCE,0xFF14649E});
-        fill.setCornerRadius(radius);
-        return fill;
+        return AppSheet.shape(primaryFill(),radius);
     }
     private static boolean dark(Context context,int setting){
         return setting==2||(setting==0&&(context.getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES);

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_bytes_title">Compare bytes</string>
+    <string name="compare_bytes_reading">Comparing the two files…</string>
+    <string name="compare_bytes_scope">Read-only, locally accessible files up to 128 MiB each. The first byte is at offset 0.</string>
+    <string name="compare_bytes_cancel">Cancel</string>
+    <string name="compare_bytes_done">Done</string>
+    <string name="compare_bytes_limit">Each file must be 128 MiB or smaller. Neither file was changed.</string>
+    <string name="compare_bytes_changed">A file changed during comparison. Select both files again.</string>
+    <string name="compare_bytes_unavailable">Could not read both files. Choose two regular local files that Anything can open without root.</string>
+    <string name="compare_bytes_identical">Identical byte for byte.</string>
+    <string name="compare_bytes_difference">First difference at byte offset %1$s (%2$s).</string>
+    <string name="compare_bytes_ended">File %1$s ends at byte offset %2$s (%3$s). The bytes before that match.</string>
+    <string name="compare_bytes_fingerprints">A · SHA-256\n%1$s\n\nB · SHA-256\n%2$s</string>
+</resources>

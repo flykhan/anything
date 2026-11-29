@@ -25,10 +25,17 @@ final class SmaliDocumentExport {
     private SmaliDocumentExport() {}
 
     static Intent picker(Context context,String className) {
+        return localPicker(context,SmaliExportPlan.suggestedName(className));
+    }
+
+    static Intent localPicker(Context context,String suggestedName) {
         // Generic MIME preserves a .smali extension when the platform has no MIME mapping for it.
+        return localPicker(context,suggestedName,"application/octet-stream");
+    }
+    static Intent localPicker(Context context,String suggestedName,String mime) {
         Intent intent=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("application/octet-stream").putExtra(Intent.EXTRA_LOCAL_ONLY,true)
-                .putExtra(Intent.EXTRA_TITLE,SmaliExportPlan.suggestedName(className));
+                .setType(mime).putExtra(Intent.EXTRA_LOCAL_ONLY,true)
+                .putExtra(Intent.EXTRA_TITLE,suggestedName);
         PackageManager pm=context.getPackageManager();
         for(String packageName:PICKERS) {
             Intent restricted=new Intent(intent).setPackage(packageName);
@@ -40,7 +47,7 @@ final class SmaliDocumentExport {
         return null;
     }
 
-    static void write(Context context,Uri destination,byte[] snapshot) throws Exception {
+    static ContentResolver requireLocalDestination(Context context,Uri destination) throws IOException {
         if(destination==null || !"content".equals(destination.getScheme()) || destination.getQuery()!=null
                 || destination.getFragment()!=null || !SmaliExportPlan.localAuthority(destination.getAuthority())
                 || !DocumentsContract.isDocumentUri(context,destination))
@@ -51,7 +58,11 @@ final class SmaliDocumentExport {
         if(context.checkUriPermission(destination,android.os.Process.myPid(),android.os.Process.myUid(),
                 Intent.FLAG_GRANT_WRITE_URI_PERMISSION)!=PackageManager.PERMISSION_GRANTED)
             throw new IOException("Android did not grant access to the new file.");
-        ContentResolver resolver=context.getContentResolver();
+        return context.getContentResolver();
+    }
+
+    static void write(Context context,Uri destination,byte[] snapshot) throws Exception {
+        ContentResolver resolver=requireLocalDestination(context,destination);
         try(Cursor row=resolver.query(destination,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)) {
             if(row==null || !row.moveToFirst() || !SmaliExportPlan.smaliName(row.getString(0)))
                 throw new IOException("Choose a new file with a .smali name.");

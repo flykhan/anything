@@ -65,6 +65,9 @@ public final class PreviewUiProbe extends Instrumentation {
     private int assertions, rotations, screenshotCount, uncollected;
     private long lastGesture;
     private final List<String> tokens = new ArrayList<>();
+    private final List<File> subtitleFiles = new ArrayList<>();
+    private File subtitleFolder;
+    private String subtitleSession;
     private final StringBuilder report = new StringBuilder();
 
     @Override public void onCreate(Bundle arguments) { super.onCreate(arguments); this.arguments = arguments; start(); }
@@ -73,8 +76,13 @@ public final class PreviewUiProbe extends Instrumentation {
         try {
             target = getTargetContext(); application = (Application) target.getApplicationContext();
             tracker = new Tracker(); application.registerActivityLifecycleCallbacks(tracker);
-            fixtures();if(arguments!=null&&"archive".equals(arguments.getString("phase"))){archive();collectActivities();passed=true;}
+            String phase=arguments==null?null:arguments.getString("phase");
+            if("gzipPayload".equals(phase))check(target.getPackageName().endsWith(".archiveview.fresh"),"isolated gzip preview package required");
+            if(!"localSubtitles".equals(phase))fixtures();
+            if("localSubtitles".equals(phase)){localSubtitlePlayback();passed=true;}
+            else if("archive".equals(phase)){archive();collectActivities();passed=true;}
             else if(arguments!=null&&"archiveNested".equals(arguments.getString("phase"))){nestedArchive();passed=true;}
+            else if("gzipPayload".equals(phase)){gzipPayloadPreview();passed=true;}
             else if(arguments!=null&&"archiveFolders".equals(arguments.getString("phase"))){archiveFolders();passed=true;}
             else if(arguments!=null&&"extract".equals(arguments.getString("phase"))){extractArchive();passed=true;}
             else if(arguments!=null&&"streamExtract".equals(arguments.getString("phase"))){extractStreamArchives();passed=true;}
@@ -84,6 +92,7 @@ public final class PreviewUiProbe extends Instrumentation {
             else if(arguments!=null&&"apkContents".equals(arguments.getString("phase"))){apkContents();passed=true;}
             else if(arguments!=null&&"unknownText".equals(arguments.getString("phase"))){unknownText();passed=true;}
             else if(arguments!=null&&"codeText".equals(arguments.getString("phase"))){codeText();passed=true;}
+            else if(arguments!=null&&"textPinch".equals(arguments.getString("phase"))){textPinch();passed=true;}
             else if(arguments!=null&&"office".equals(arguments.getString("phase"))){officeSummary();passed=true;}
             else if(arguments!=null&&"xlsx".equals(arguments.getString("phase"))){worksheetGrid();passed=true;}
             else if(arguments!=null&&"viewerDelete".equals(arguments.getString("phase"))){
@@ -446,6 +455,101 @@ public final class PreviewUiProbe extends Instrumentation {
         FileViewerActivity rotated = rotate(activity); assertStopped(activity);
         await(() -> Math.abs(snapshot(rotated).scroll - saved) < 40, 4000, "text scroll restores after layout"); close(rotated);
     }
+    private void textPinch() throws Exception {
+        SharedPreferences ui=target.getSharedPreferences("ui",0);
+        boolean hadPreference=ui.contains("readerSize");int saved=ui.getInt("readerSize",16);
+        ui.edit().putInt("readerSize",16).commit();
+        try {
+            File source=new File(fixture,"synthetic-log.txt");
+            StringBuilder lines=new StringBuilder();
+            for(int i=0;i<240;i++)lines.append("Line ").append(i).append(" has enough text to wrap at larger sizes.\n");
+            java.nio.file.Files.write(source.toPath(),lines.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            File image=new File(fixture,"synthetic.png");
+            List<FileEntry> entries=new ArrayList<>();
+            for(File file:new File[]{source,image})
+                entries.add(new FileEntry(file.getPath(),false,file.length(),file.lastModified()));
+            PreviewSession session=PreviewSession.create(entries,source.getPath(),false);
+            FileViewerActivity activity=(FileViewerActivity)startActivitySync(FileViewerActivity.intent(target,issue(source),source.getName(),source.getPath(),source.length())
+                    .putExtra(PreviewSession.EXTRA,session.id).putExtra(MARKER,true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            await(()->snapshot(activity).ready,15000,"provider-backed text reader ready");
+            waitForIdleSync();
+            main(()->{
+                TextZoomScroll scroll=(TextZoomScroll)field(activity,"textScroll");
+                check(scroll.isShown()&&scroll.canScrollVertically(1),"reader opens native scrolling text");
+                scroll.scrollTo(0,scroll.getHeight());
+            });
+            float baseline=readerTextPixels(activity);
+            int y=snapshot(activity).scroll;
+            check(y>0,"reader is scrolled into the document");
+            pinchTextStage(activity,true);
+            waitForIdleSync();
+            float zoomed=readerTextPixels(activity);
+            check(zoomed>baseline,"two fingers increase the actual font size");
+            check(session.position==0&&snapshot(activity).scroll>0,"pinching and trailing finger motion neither switches files nor jumps to the top");
+            pinchTextStage(activity,false);
+            waitForIdleSync();
+            check(readerTextPixels(activity)<zoomed,"pinch in reduces the actual font size");
+            float beforeButton=readerTextPixels(activity);
+            click(activity,"A+");waitForIdleSync();
+            check(readerTextPixels(activity)>beforeButton,"A+ still increases the same font size");
+            float afterButton=readerTextPixels(activity);
+            click(activity,"A−");waitForIdleSync();
+            check(readerTextPixels(activity)<afterButton,"A− still decreases the same font size");
+            int previousY=snapshot(activity).scroll;
+            main(()->{
+                TextZoomScroll scroll=(TextZoomScroll)field(activity,"textScroll");
+                FrameLayout stage=activity.findViewById(R.id.preview_stage);
+                int[] a=new int[2],b=new int[2];stage.getLocationOnScreen(a);scroll.getLocationOnScreen(b);
+                float x=stage.getWidth()*.55f,y1=b[1]-a[1]+scroll.getHeight()*.65f;
+                long t=gestureTime();
+                touch(stage,t,t,MotionEvent.ACTION_DOWN,x,y1);
+                touch(stage,t,t+60,MotionEvent.ACTION_MOVE,x,y1-scroll.getHeight()*.18f);
+                touch(stage,t,t+120,MotionEvent.ACTION_MOVE,x,y1-scroll.getHeight()*.35f);
+                touch(stage,t,t+160,MotionEvent.ACTION_UP,x,y1-scroll.getHeight()*.35f);
+            });
+            await(()->snapshot(activity).scroll>previousY,4000,"one-finger document scroll still works after a pinch");
+            swipeStage(activity,-1);
+            await(()->session.position==1&&snapshot(activity).ready,8000,"a fresh one-finger horizontal gesture still opens the next file");
+            check(snapshot(activity).image!=null,"neighbor retains its existing native image zoom renderer");
+            close(activity);PreviewSession.release(session.id);
+
+            File compactHtml=new File(fixture,"readable.html");
+            StringBuilder htmlText=new StringBuilder("<html><body><h1>Native HTML reader</h1>");
+            for(int i=0;i<65;i++)htmlText.append("<p>Synthetic zoomable HTML reading text ").append(i).append("</p>");
+            htmlText.append("</body></html>");
+            java.nio.file.Files.write(compactHtml.toPath(),htmlText.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            FileViewerActivity html=open(issue(compactHtml),compactHtml.getName());
+            clickAccessible("Show HTML code");waitForIdleSync();
+            float sourceInitial=readerTextPixels(html);pinchTextStage(html,true);waitForIdleSync();
+            check(readerTextPixels(html)>sourceInitial,"selectable HTML Code view pinches");
+            close(html);
+        } finally {
+            SharedPreferences.Editor editor=ui.edit();
+            if(hadPreference)editor.putInt("readerSize",saved);else editor.remove("readerSize");
+            editor.commit();
+        }
+    }
+    private float readerTextPixels(FileViewerActivity activity) {
+        AtomicReference<Float> size=new AtomicReference<>();
+        main(()->size.set(find((View)field(activity,"textScroll"),TextView.class).getTextSize()));
+        return size.get();
+    }
+    private void pinchTextStage(FileViewerActivity activity,boolean grow) {
+        main(()->dispatchTextPinch(activity.findViewById(R.id.preview_stage),
+                (View)field(activity,"textScroll"),gestureTime(),grow));
+    }
+    static void dispatchTextPinch(View container,View scroll,long t,boolean grow) {
+        int[] a=new int[2],b=new int[2];container.getLocationOnScreen(a);scroll.getLocationOnScreen(b);
+        float width=scroll.getWidth(),x=b[0]-a[0]+width*.5f,y=b[1]-a[1]+scroll.getHeight()*.52f;
+        float[] fractions=grow?new float[]{.15f,.215f,.28f,.365f,.43f}:new float[]{.43f,.36f,.28f,.205f,.145f};
+        touch(container,t,t,MotionEvent.ACTION_DOWN,x-width*fractions[0],y);
+        multi(container,t,t+30,MotionEvent.ACTION_POINTER_DOWN|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),x,y,width*fractions[0]);
+        for(int i=1;i<fractions.length;i++)multi(container,t,t+30+30L*i,MotionEvent.ACTION_MOVE,x,y,width*fractions[i]);
+        multi(container,t,t+190,MotionEvent.ACTION_POINTER_UP|(1<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),x,y,width*fractions[fractions.length-1]);
+        if(!grow)touch(container,t,t+210,MotionEvent.ACTION_MOVE,x-width*.48f,y);
+        touch(container,t,t+230,MotionEvent.ACTION_UP,x-width*(grow?.43f:.48f),y);
+    }
+
     private void dragToZipPdf(FileViewerActivity activity) {
         chooseArchiveRow(activity,"folder",true);
         await(()->archiveFolderPath(activity).equals("folder"),5000,"ZIP gesture folder opens");
@@ -578,6 +682,57 @@ public final class PreviewUiProbe extends Instrumentation {
         close(parent);
         check(outer.isFile()&&!new File(fixture,"inner-owned.zip").exists(),
                 "viewer never extracts an archive member to the user's folder");
+    }
+
+    private void gzipPayloadPreview()throws Exception{
+        String literal="Synthetic gzip payload বাংলা";
+        java.io.ByteArrayOutputStream wire=new java.io.ByteArrayOutputStream();
+        try(java.util.zip.GZIPOutputStream gz=new java.util.zip.GZIPOutputStream(wire)){
+            gz.write(literal.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        byte[] good=wire.toByteArray(),broken=good.clone();
+        broken[broken.length-8]^=1;
+        java.util.Map<String,byte[]> entries=new java.util.LinkedHashMap<>();
+        entries.put("inside/verified.txt.gz",good);entries.put("inside/broken.txt.gz",broken);
+        File source=new File(fixture,"synthetic-gzip-members.zip");
+        byte[] outer=archiveFixture(entries);
+        java.nio.file.Files.write(source.toPath(),outer);
+        FileViewerActivity parent=open(issue(source),source.getName());
+        FileViewerActivity compressed=openNestedEntry(parent,"inside/verified.txt.gz");
+        Uri gzUri=compressed.getIntent().getData();
+        ActivityMonitor monitor=addMonitor(FileViewerActivity.class.getName(),null,false);
+        try{
+            main(()->{
+                TextView button=exactText(content(compressed),"Preview compressed file");
+                check(button!=null&&button.performClick(),"open actual gzip payload preview");
+            });
+            FileViewerActivity inner=(FileViewerActivity)waitForMonitorWithTimeout(monitor,15000);
+            check(inner!=null&&inner!=compressed,"verified payload opens ordinary inner viewer");
+            await(()->snapshot(inner).ready,15000,"gzip payload viewer ready");
+            Uri decoded=inner.getIntent().getData();
+            check(ArchivePreviewSources.depth(decoded)==2,"payload advances private archive depth");
+            main(()->{
+                PreviewText.Result result=(PreviewText.Result)field(field(inner,"shown"),"text");
+                check(result!=null&&literal.equals(result.text),"ordinary text viewer receives exact verified payload");
+            });
+            close(inner);
+            check(!sourceStillOpen(decoded)&&sourceStillOpen(gzUri),"closing payload releases only its private lease");
+        }finally{removeMonitor(monitor);}
+        close(compressed);
+        FileViewerActivity bad=openNestedEntry(parent,"broken.txt.gz");
+        main(()->check(exactText(content(bad),"Preview compressed file").performClick(),"attempt damaged payload"));
+        await(()->{
+            AtomicBoolean visible=new AtomicBoolean();
+            main(()->{
+                AppSheet active=(AppSheet)field(bad,"activeSheet");
+                visible.set(active!=null&&active.isShowing()&&exactText(active.content,
+                        "The GZIP checksum did not match. No preview was opened.")!=null);
+            });
+            return visible.get();
+        },10000,"corrupt gzip gets a checksum-specific message and no payload viewer");
+        close(bad);close(parent);
+        check(java.util.Arrays.equals(outer,java.nio.file.Files.readAllBytes(source.toPath()))
+                &&!new File(fixture,"verified.txt").exists(),"source unchanged and payload never extracted");
     }
 
     private static byte[] archiveFixture(java.util.Map<String,byte[]> entries)throws java.io.IOException{
@@ -1429,13 +1584,182 @@ public final class PreviewUiProbe extends Instrumentation {
             check(true, "archive sharing grants are read-only");
         }
     }
+    private void localSubtitlePlayback() throws Exception {
+        check(Build.VERSION.SDK_INT<30||android.os.Environment.isExternalStorageManager(),
+                "grant All files access only to the isolated synthetic viewer test package before running this phase");
+        File primary=android.os.Environment.getExternalStorageDirectory().getCanonicalFile();
+        File downloads=new File(primary,android.os.Environment.DIRECTORY_DOWNLOADS);
+        check(downloads.isDirectory()&&downloads.getCanonicalFile().equals(downloads),
+                "isolated emulator has its ordinary Downloads folder");
+        String prefix="AnythingProbe"+java.util.UUID.randomUUID().toString().replace("-","");
+        File folder=new File(primary,prefix);
+        check(folder.mkdir(),"create owned shared fixture folder");
+        subtitleFolder=folder;
+        check(folder.getCanonicalFile().equals(folder),"probe folder is an ordinary shared directory");
+        String stem=prefix+" S01E02";
+        File clip=new File(folder,stem+".mp4");
+        try(java.io.InputStream bytes=getContext().getAssets().open("samples/PlaybackProbe.mp4");
+            java.io.OutputStream out=java.nio.file.Files.newOutputStream(clip.toPath(),
+                    java.nio.file.StandardOpenOption.CREATE_NEW,java.nio.file.StandardOpenOption.WRITE)){
+            subtitleFiles.add(clip);
+            byte[] scratch=new byte[16384];
+            for(int n;(n=bytes.read(scratch))!=-1;)out.write(scratch,0,n);
+        }
+        videoAvailable=true;
+        File sibling=new File(folder,stem+".srt");
+        String first="SRT বাংলা first",second="SRT second";
+        byte[] srt=("1\n00:00:01,000 --> 00:00:02,000\n"+first+"\n\n"
+                +"2\n00:00:03,000 --> 00:00:04,300\n"+second+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        createSubtitleFile(sibling,srt);
+        File equivalent=new File(folder,stem+".vtt");
+        byte[] identicalCaptions=("WEBVTT\n\n00:01.000 --> 00:02.000\n"+first+"\n\n"
+                +"00:03.000 --> 00:04.300\n"+second+"\n").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        createSubtitleFile(equivalent,identicalCaptions);
+        File wrong=new File(folder,prefix+" S01E03.srt");
+        createSubtitleFile(wrong,srt);
+        File downloaded=new File(downloads,stem+".vtt");
+        String downloadedCue="VTT Downloads only";
+        byte[] vtt=("WEBVTT\n\n00:01.000 --> 00:02.000\n"+downloadedCue+"\n")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        createSubtitleFile(downloaded,vtt);
+        FileEntry entry=new FileEntry(clip.getAbsolutePath(),false,clip.length(),clip.lastModified());
+        PreviewSession session=PreviewSession.create(java.util.Collections.singletonList(entry),entry.path(),false);
+        subtitleSession=session.id;
+        Intent intent=FileViewerActivity.intent(target,null,entry.name,entry.path(),entry.size)
+                .putExtra(PreviewSession.EXTRA,session.id).putExtra(MARKER,true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        FileViewerActivity activity=(FileViewerActivity)startActivitySync(intent);
+        await(()->snapshot(activity).prepared&&snapshot(activity).playing,15000,"ordinary local MP4 starts on native MediaPlayer");
+        check(snapshot(activity).duration>=10_000,"12-second synthetic H.264 fixture is usable");
+        nativeKey(activity,KeyEvent.KEYCODE_MEDIA_PAUSE);
+        await(()->!snapshot(activity).playing,3000,"pause native MP4 for exact cue boundary checks");
+        seekCaptions(activity,1110);
+        openSubtitleSheet(activity);
+        String siblingRow=sibling.getName()+" · Video folder",downloadsRow=downloaded.getName()+" · Downloads";
+        await(()->subtitleRow(activity,siblingRow)&&subtitleRow(activity,downloadsRow),5000,
+                "exact sibling SRT and Downloads VTT suggestions reach actual subtitle dialog");
+        check(!subtitleRow(activity,wrong.getName()+" · Video folder")
+                &&!subtitleRow(activity,wrong.getName()+" · Video folder · Same episode"),"different episode never suggested");
+        check(captionMatches(activity,"")&&subtitleRow(activity,"Off  ✓"),"suggestions do not auto-attach captions");
+        subtitleClick(activity,siblingRow);
+        await(()->captionMatches(activity,first),6000,"chosen SRT cue visible at paused MediaPlayer position");
+        openSubtitleSheet(activity);subtitleClick(activity,"Later 0.25 s");
+        await(()->captionMatches(activity,""),2000,"positive delay hides a cue that has not started yet");
+        subtitleClick(activity,"Close");
+        openSubtitleSheet(activity);subtitleClick(activity,"Find matching subtitles");
+        await(()->subtitleRow(activity,siblingRow+" · Attached"),5000,
+                "rescanned match recognizes the same already attached file");
+        subtitleClick(activity,siblingRow+" · Attached");
+        check(captionMatches(activity,""),"choosing the same match preserves timing rather than adding a zero-offset copy");
+        openSubtitleSheet(activity);
+        subtitleClick(activity,equivalent.getName()+" · Video folder");
+        await(()->{
+            java.util.concurrent.atomic.AtomicBoolean ready=new java.util.concurrent.atomic.AtomicBoolean();
+            main(()->ready.set(field(field(activity,"localSubtitles"),"pending")==null));
+            return ready.get();
+        },6000,"equivalent local WebVTT finishes attaching through the viewer");
+        check(captionMatches(activity,""),"equivalent file preserves the original track offset");
+        openSubtitleSheet(activity);
+        check(subtitleRow(activity,sibling.getName()+"  ✓"),"equivalent track keeps the first attachment label and selection");
+        main(()->check(((List<?>)field(field(activity,"localSubtitles"),"tracks")).size()==1,
+                "same path and equivalent subtitle contents both keep one track slot"));
+        subtitleClick(activity,"Reset timing");
+        await(()->captionMatches(activity,first),2000,"reset restores original timing in the same paused frame");
+        subtitleClick(activity,"Close");
+        seekCaptions(activity,860);
+        check(captionMatches(activity,""),"first cue is hidden before start at original timing");
+        openSubtitleSheet(activity);subtitleClick(activity,"Earlier 0.25 s");
+        await(()->captionMatches(activity,first),2000,"negative delay advances a cue into the paused frame");
+        subtitleClick(activity,"Reset timing");
+        subtitleClick(activity,"Close");
+        seekCaptions(activity,2430);
+        check(captionMatches(activity,""),"gap between SRT cues is blank while paused");
+        nativeKey(activity,KeyEvent.KEYCODE_MEDIA_PLAY);
+        await(()->snapshot(activity).playing&&captionMatches(activity,second),5000,"SRT transitions during real playback without a seek");
+        int shownAt=snapshot(activity).position;
+        check(shownAt>=2950&&shownAt<=3850,"playing subtitle appears near the 3000 ms cue start; sample "+shownAt);
+        await(()->snapshot(activity).position>=4400&&captionMatches(activity,""),5000,"SRT cue clears after its end while video continues");
+        int hiddenAt=snapshot(activity).position;
+        check(hiddenAt<=5150,"the cue is gone near its 4300 ms end; sample "+hiddenAt);
+        nativeKey(activity,KeyEvent.KEYCODE_MEDIA_PAUSE);
+        seekCaptions(activity,1550);
+        openSubtitleSheet(activity);subtitleClick(activity,downloadsRow);
+        await(()->captionMatches(activity,downloadedCue),6000,"chosen Downloads WebVTT replaces visible SRT at matching media time");
+        openSubtitleSheet(activity);subtitleClick(activity,"Off");
+        await(()->captionMatches(activity,""),2000,"Off removes the caption without interrupting paused video");
+        check(!snapshot(activity).playing&&java.util.Arrays.equals(srt,java.nio.file.Files.readAllBytes(sibling.toPath()))
+                &&java.util.Arrays.equals(vtt,java.nio.file.Files.readAllBytes(downloaded.toPath()))
+                &&java.util.Arrays.equals(identicalCaptions,java.nio.file.Files.readAllBytes(equivalent.toPath())),
+                "caption controls never rewrite the subtitle sources");
+        close(activity);
+        report.append("Local subtitle playback: exact sibling and Downloads, explicit SRT/VTT, real clock, delay and Off.\n");
+    }
+
+    private void createSubtitleFile(File file,byte[] content)throws IOException{
+        try(java.io.OutputStream out=java.nio.file.Files.newOutputStream(file.toPath(),
+                java.nio.file.StandardOpenOption.CREATE_NEW,java.nio.file.StandardOpenOption.WRITE)){
+            subtitleFiles.add(file);out.write(content);
+        }
+    }
+    private void seekCaptions(FileViewerActivity activity,int position){
+        main(()->{
+            SeekBar bar=activity.findViewById(R.id.media_seek);
+            check(bar!=null&&bar.isEnabled(),"actual player seek bar is enabled");
+            Bundle change=new Bundle();change.putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,position);
+            check(bar.performAccessibilityAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),change),
+                    "accessibility seek action requested media time "+position);
+        });
+        await(()->{Snapshot state=snapshot(activity);return !state.seeking&&!state.playing
+                &&Math.abs(state.position-position)<=100;},5000,"paused media position matches "+position+" ms");
+    }
+    private void openSubtitleSheet(FileViewerActivity activity){
+        main(()->{
+            ((MediaController)field(activity,"controller")).show(0);
+            View more=activity.findViewById(R.id.media_options);
+            check(more!=null&&more.performClick(),"open real video playback options");
+            AppSheet options=(AppSheet)field(activity,"activeSheet");
+            Button subtitles=options==null?null:button(options.content,"Subtitles");
+            check(subtitles!=null&&subtitles.performClick(),"activate local subtitles from playback options");
+        });
+    }
+    private AppSheet subtitleSheet(FileViewerActivity activity){
+        Object subtitles=field(activity,"localSubtitles");
+        return subtitles==null?null:(AppSheet)field(subtitles,"controls");
+    }
+    private void subtitleClick(FileViewerActivity activity,String label){
+        main(()->{
+            AppSheet sheet=subtitleSheet(activity);
+            Button answer=sheet==null?null:button(sheet.getWindow().getDecorView(),label);
+            check(answer!=null&&answer.isEnabled()&&answer.performClick(),"activate subtitle action: "+label);
+        });
+    }
+    private boolean subtitleRow(FileViewerActivity activity,String label){
+        AtomicBoolean exists=new AtomicBoolean();
+        main(()->{AppSheet sheet=subtitleSheet(activity);exists.set(sheet!=null&&button(sheet.content,label)!=null);});
+        return exists.get();
+    }
+    private boolean captionMatches(FileViewerActivity activity,String cue){
+        AtomicBoolean match=new AtomicBoolean();
+        main(()->{
+            Object subtitles=field(activity,"localSubtitles");
+            TextView caption=subtitles==null?null:(TextView)field(subtitles,"caption");
+            match.set(caption!=null&&cue.contentEquals(caption.getText())
+                    &&caption.getVisibility()==(cue.isEmpty()?View.GONE:View.VISIBLE));
+        });
+        return match.get();
+    }
+
     private void media(Uri uri, String name, boolean background) throws Exception {
         FileViewerActivity activity = open(uri, name); await(() -> snapshot(activity).prepared && snapshot(activity).playing, 15000, "native media preparation and playback");
         check(snapshot(activity).duration >= (background ? 29000 : 10000), "generated media duration");
         nativeKey(activity, KeyEvent.KEYCODE_MEDIA_PAUSE); await(() -> !snapshot(activity).playing, 3000, "native controller pauses");
         main(()->{check(activity.findViewById(R.id.media_volume)!=null,"audio and video expose volume controls");check((activity.findViewById(R.id.media_brightness)!=null)==!background,"brightness belongs only to video");
-            activity.findViewById(R.id.media_speed).performClick();AppSheet sheet=(AppSheet)field(activity,"activeSheet");Button option=button(sheet.content,"1.5×");check(option!=null,"playback speed choice available");option.performClick();
-            check(Math.abs((Float)field(activity,"playbackSpeed")-1.5f)<.01f&&!snapshot(activity).playing,"playback speed choice preserves paused media");});
+            activity.findViewById(R.id.media_speed).performClick();AppSheet sheet=(AppSheet)field(activity,"activeSheet");
+            SeekBar speed=sheet.findViewById(R.id.video_speed_slider);check(speed!=null,"accessible playback speed slider available");
+            Bundle change=new Bundle();change.putFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,20f);
+            check(speed.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId(),change),
+                    "screen-reader progress action adjusts speed");
+            check(Math.abs((Float)field(activity,"playbackSpeed")-1.5f)<.01f&&!snapshot(activity).playing,"playback speed choice preserves paused media");
+            Button done=button(sheet.actions,"Done");check(done!=null&&done.performClick(),"dismiss speed controls");});
 
         await(() -> {
             AtomicReference<Boolean> ready = new AtomicReference<>(false);
@@ -1840,6 +2164,11 @@ public final class PreviewUiProbe extends Instrumentation {
                 for (File file : files) if (!file.delete()) throw new IOException("Fixture file cleanup failed."); if (!fixture.delete()) throw new IOException("Fixture root cleanup failed.");
             }
         } catch (Throwable error) { if (failure == null) failure = error; }
+        try {
+            if(subtitleSession!=null)PreviewSession.release(subtitleSession);
+            for(File file:subtitleFiles)java.nio.file.Files.deleteIfExists(file.toPath());
+            if(subtitleFolder!=null)java.nio.file.Files.deleteIfExists(subtitleFolder.toPath());
+        } catch(Throwable error) { if(failure==null)failure=error; }
         if (failure != null) throw new IOException("Viewer cleanup incomplete.", failure);
     }
 }

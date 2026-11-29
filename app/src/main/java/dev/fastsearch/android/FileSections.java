@@ -18,16 +18,18 @@ final class FileSections {
     private FileSections(String[] labels,int[] starts){this.labels=labels;this.starts=starts;}
     static FileSections build(List<FileEntry> rows,int sort){
         ArrayList<String> labels=new ArrayList<>();ArrayList<Integer> starts=new ArrayList<>();
-        ZoneId zone=sort==3?ZoneId.systemDefault():null;
-        DateTimeFormatter dates=sort==3?DateTimeFormatter.ofPattern("d MMMM yyyy",Locale.getDefault()):null;
+        boolean added=sort==RecentFiles.SORT, datesSort=sort==3||added;
+        ZoneId zone=datesSort?ZoneId.systemDefault():null;
+        DateTimeFormatter dates=datesSort?DateTimeFormatter.ofPattern("d MMMM yyyy",Locale.getDefault()):null;
         long dayStart=Long.MIN_VALUE,dayEnd=Long.MIN_VALUE;String dayLabel=null;
         String previous=null,nameLabel=null;int previousFirst=-1;
         for(int i=0;i<rows.size();i++){
             if((i&511)==0&&Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
             FileEntry entry=rows.get(i);String label;
-            if(sort==3){
-                if(entry.modified<=0)label="Date unknown";
-                else{if(entry.modified<dayStart||entry.modified>=dayEnd){LocalDate day=Instant.ofEpochMilli(entry.modified).atZone(zone).toLocalDate();
+            if(datesSort){
+                long date=added?entry.firstSeen():entry.modified;
+                if(date<=0)label=added?"Added date unknown":"Date unknown";
+                else{if(date<dayStart||date>=dayEnd){LocalDate day=Instant.ofEpochMilli(date).atZone(zone).toLocalDate();
                         dayStart=day.atStartOfDay(zone).toInstant().toEpochMilli();dayEnd=day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();dayLabel=dates.format(day);}
                     label=dayLabel;}
             }

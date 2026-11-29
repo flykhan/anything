@@ -88,7 +88,11 @@ public final class RootFileProvider extends ContentProvider {
         return new Uri.Builder().scheme("content").authority(AUTHORITY).appendPath(token).appendPath(name).build();
     }
 
-    @Override public boolean onCreate() { return true; }
+    @Override public boolean onCreate() {
+        Context context=getContext();
+        if(context!=null)IncomingPreviewSpool.cleanupAfterRestart(context);
+        return true;
+    }
 
     private static JSONObject record(Context context, Uri uri) throws FileNotFoundException {
         try {

@@ -47,8 +47,10 @@ final class FolderSizes {
     private static final int MAX_CACHE=24;
     private static final int MAX_INDEXED_ROWS=350_000;
     private static final long SCAN_MS=6_000;
+    private static final long PASSIVE_ALIAS_MS=750;
+    static final int PASSIVE_ENTRY_LIMIT=4096;
 
-    private static final int EXACT=0,PARTIAL=1,INDEXED=2,UNAVAILABLE=3;
+    private static final int EXACT=0,PARTIAL=1,INDEXED=2,UNAVAILABLE=3,DENIED=4,TIMED_OUT=5;
     static final class Result {
         final long bytes;
         private final int quality;
@@ -56,7 +58,9 @@ final class FolderSizes {
         boolean isExact(){return quality==EXACT;}
         String label(Context context){
             if(quality==UNAVAILABLE)return "Size unavailable";
+            if(quality==DENIED)return "Size blocked by permissions";
             String amount=Formatter.formatFileSize(context,bytes);
+            if(quality==TIMED_OUT)return bytes==0?"Size check timed out":amount+" counted · timed out";
             if(quality==INDEXED)return amount+" indexed · not verified";
             if(quality==PARTIAL)return bytes==0?"Incomplete · some entries not checked":amount+" counted · incomplete";
             return amount;
@@ -70,6 +74,8 @@ final class FolderSizes {
     static Result exact(long bytes){return new Result(bytes,EXACT);}
     static Result partial(long bytes){return new Result(bytes,PARTIAL);}
     static Result unavailable(){return new Result(0,UNAVAILABLE);}
+    static Result denied(){return new Result(0,DENIED);}
+    static Result timedOut(long bytes){return new Result(bytes,TIMED_OUT);}
 
     private final FileIndex index;
     // State below is main-thread only. In-flight jobs don't hold Activity or View references.
@@ -89,7 +95,7 @@ final class FolderSizes {
         long now=SystemClock.elapsedRealtime();
         boolean fresh=saved!=null&&saved.root==root&&saved.snapshot.get()==snapshot.entries
                 &&saved.generation==generation&&now<saved.expiry;
-        if(fresh&&(saved.measured||!measure)){
+        if(fresh&&(saved.measured||!measure||saved.result.isExact())){
             callback.accept(saved.result);return ()->{};
         }
         String key=(root?"root:":"files:")+path+(measure?"":"|index-only");
@@ -115,13 +121,8 @@ final class FolderSizes {
         if(active.latest!=null)callback.accept(active.latest);
         return ()->{
             if(active.listeners.remove(callback)&&active.listeners.isEmpty()&&jobs.get(active.key)==active){
-                // A card followed immediately by Properties should share its active scan.
-                MAIN.postDelayed(()->{
-                    if(active.listeners.isEmpty()&&jobs.get(active.key)==active){
-                        jobs.remove(active.key);
-                        active.cancel();
-                    }
-                },260);
+                jobs.remove(active.key);
+                active.cancel();
             }
         };
     }
@@ -150,7 +151,8 @@ final class FolderSizes {
         void cancel(){listeners.clear();cancellation.cancel();WORK.remove(this);}
         @Override public void run(){
             if(!valid())return;
-            Result known=seed!=null?seed:index.safeFolderSizeSnapshot(snapshot,root)?indexed(snapshot,path,cancellation):null;
+            Result known=seed!=null?seed:index.safeFolderSizeSnapshot(snapshot,root)
+                    ?indexed(snapshot,index.folderSizeIndexPath(path),cancellation):null;
             if(!valid())return;
             if(known!=null&&measure)MAIN.post(()->publish(known,false));
             Result result=known==null?unavailable():known;
@@ -160,10 +162,17 @@ final class FolderSizes {
                 ScheduledFuture<?> expiry=root?DEADLINES.schedule(cancellation::cancel,SCAN_MS,TimeUnit.MILLISECONDS):null;
                 try{
                     Result actual=index.measureFolder(path,root,cancellation,deadline);
-                    if(actual.quality!=UNAVAILABLE||known==null)result=actual;
+                    if((actual.quality!=UNAVAILABLE&&actual.quality!=DENIED)||known==null)result=actual;
                 }catch(IOException|OperationCanceledException|java.util.concurrent.CancellationException|SecurityException ignored){
                     // If no direct measurement was proved, keep only the labeled index total.
+                    if(known==null&&SystemClock.elapsedRealtime()>=deadline)result=timedOut(0);
                 }finally{if(expiry!=null)expiry.cancel(false);}
+            }else if(known==null){
+                // The root context card is passive. A confirmed shared alias is the only place
+                // it may look beyond cached metadata, and never through the privileged helper.
+                String alias=index.passiveRootFolderAlias(path);
+                if(alias!=null)result=index.measurePassiveRootFolder(alias,cancellation,
+                        SystemClock.elapsedRealtime()+PASSIVE_ALIAS_MS);
             }
             Result completed=result;
             MAIN.post(()->publish(completed,true));

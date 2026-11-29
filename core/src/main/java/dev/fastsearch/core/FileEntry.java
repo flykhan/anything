@@ -12,6 +12,14 @@ public final class FileEntry {
     public final boolean hidden;
     public final long size;
     public final long modified;
+    /** Null for baseline/unknown paths; normal browsing does not allocate a discovery record for them. */
+    private final Discovery discovery;
+    private static final class Discovery {
+        final long wallTime, sequence;
+        Discovery(long wallTime, long sequence) { this.wallTime = wallTime; this.sequence = sequence; }
+    }
+    public long firstSeen() { return discovery == null ? 0 : discovery.wallTime; }
+    public long discoverySequence() { return discovery == null ? 0 : discovery.sequence; }
     final String foldedName;
     private final int pathHash;
     private final boolean extraRootSlash;
@@ -45,8 +53,31 @@ public final class FileEntry {
         hidden = hiddenPath;
         this.size = size;
         this.modified = modified;
+        discovery = null;
         pathHash = hashPath(fullPath);
         foldedName = name.toLowerCase(Locale.ROOT);
+    }
+
+    private FileEntry(FileEntry source, Discovery discovery) {
+        name = source.name;
+        parent = source.parent;
+        directory = source.directory;
+        hidden = source.hidden;
+        size = source.size;
+        modified = source.modified;
+        foldedName = source.foldedName;
+        pathHash = source.pathHash;
+        extraRootSlash = source.extraRootSlash;
+        this.discovery = discovery;
+    }
+
+    public FileEntry withDiscovery(long wallTime, long sequence) {
+        if (wallTime <= 0 || sequence <= 0 || (wallTime == firstSeen() && sequence == discoverySequence())) return this;
+        return new FileEntry(this, new Discovery(wallTime, sequence));
+    }
+
+    public FileEntry withDiscoveryFrom(FileEntry previous) {
+        return previous.discovery == discovery ? this : new FileEntry(this, previous.discovery);
     }
 
     public String path() {

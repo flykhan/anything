@@ -1,0 +1,90 @@
+package dev.fastsearch.android;
+
+public final class BrowserRulesTest {
+    private static int count;
+    public static void main(String[] args){
+        for(String url:new String[]{
+                "https://example.com", "https://example.com:443/a%20b", "HTTPS://EXAMPLE.COM",
+                "https://a.b.express.co.uk/folder/file.zip?file=archive%2Fsample",
+                "https://cdn.example.com:443/file?signature=x-y_z&expires=123",
+                "https://example.xn--p1ai/", "https://example.com/العربية",
+                "https://example.com#section"}){
+            check(BrowserRules.https(url)!=null,"accepted ordinary HTTPS URL: "+url);
+        }
+        for(String url:new String[]{
+                null, "", "http://example.com", "https://", "file:///sdcard/secret.txt",
+                "content://contacts/people", "intent://example.com/#Intent;scheme=https;end",
+                "javascript:alert(1)", "data:text/html,script", "blob:https://example.com/a",
+                "https://test@example.com/", "https://example.com@elsewhere.com",
+                "https://example.com:444/", "https://example.com:/", "https://example.com:0443/",
+                "https://example.com\\@elsewhere.com/", "https://exa%6dple.com", "https:// example.com",
+                "https://example.com/a\nb", "https://example.com/\u202eabc",
+                "https://[::1]/", "https://127.0.0.1/", "https://192.168.1.1/",
+                "https://2130706433/", "https://0x7f000001/", "https://localhost/",
+                "https://device.local/", "https://example.internal/", "https://example.invalid/",
+                "https://example.com./", "https://xn--.com/", "https://example.123/",
+                "https://foo..com/", "https://_host.example.com/", "https://example.com/%xx",
+                "https://example.com/"+new String(new char[8192]).replace('\0','a')}){
+            check(BrowserRules.https(url)==null,"rejected unsupported address");
+        }
+        submitted("  example.com  ","https://example.com");
+        submitted("example.com/a%20b?token=one#part","https://example.com/a%20b?token=one#part");
+        submitted("example.com/?return=https://other.com/","https://example.com/?return=https://other.com/");
+        submitted("example.com:443/page","https://example.com:443/page");
+        submitted("example.com:8443/page","https://example.com:8443/page");
+        submitted("HTTPS://EXAMPLE.COM:10443","HTTPS://EXAMPLE.COM:10443");
+        submitted("  বাংলা weather & C++?  ","https://www.google.com/search?q=%E0%A6%AC%E0%A6%BE%E0%A6%82%E0%A6%B2%E0%A6%BE+weather+%26+C%2B%2B%3F");
+        submitted("node.js tutorial","https://www.google.com/search?q=node.js+tutorial");
+        submitted("Android 15.1 release","https://www.google.com/search?q=Android+15.1+release");
+        submitted("what is .NET","https://www.google.com/search?q=what+is+.NET");
+        submitted(".NET learning","https://www.google.com/search?q=.NET+learning");
+        submitted("recipe 1.5 cups","https://www.google.com/search?q=recipe+1.5+cups");
+        submitted("coffee","https://www.google.com/search?q=coffee");
+        for(String refused:new String[]{null," ", "http://example.com/", "https:/example.com",
+                "file:///sdcard/private", "intent:myapp", "javascript:alert(1)", "example.com private path", "node.js tutorial https://private.example.com/token",
+                "how to open 192.168.1.20", "node.js use local-file.txt", "15.1", "node.js/some path",
+                ".net/private", "what is .net@localhost",
+                "look at example.com/secret", "user@example.com private", "example.com:abc", "[::1]:8443",
+                "example.com:08443", "example.com:65536", "example.com:80", "example.com:", "localhost",
+                "device.local:8443", "192.168.1.2:8443", "127.0.0.1", "2130706433:8443", "0x7f000001:8443",
+                "example.com/a%zz", "path\\private", "?key", "intranet?token", "2130706433", "0x7f000001", "token=value", "~hidden", "hello\u202eworld",
+                "https://example.com@elsewhere.com", "\u0000weather", "bad\nword"}){
+            check(BrowserRules.submittedAddress(refused)==null,"blocked without a Google fallback: "+refused);
+        }
+        check(BrowserRules.browsingHttps("https://example.com:8443")!=null
+                &&BrowserRules.https("https://example.com:8443")==null,"browsing port does not loosen downloads");
+        java.net.URI portOrigin=BrowserRules.browsingHttps("https://example.com:8443");
+        check(BrowserRules.browsingRequest("https://example.com:8443/top",true,null)!=null,"top-level public custom port");
+        check(BrowserRules.browsingRequest("https://example.com:8443/asset",false,portOrigin)!=null,
+                "custom port page may load its own assets");
+        check(BrowserRules.browsingRequest("https://other.com:8443/asset",false,portOrigin)==null
+                &&BrowserRules.browsingRequest("https://example.com:9443/asset",false,portOrigin)==null
+                &&BrowserRules.browsingRequest("https://example.com:8443/asset",false,null)==null,
+                "a regular page cannot make arbitrary custom-port subresource requests");
+        check(BrowserRules.publicFileLink("https://example.com/guide.pdf")!=null,"plain HTTPS anchor can open file review");
+        for(String anchor:new String[]{"https://example.com/a?token=x","https://example.com/a#fragment",
+                "https://example.com:8443/a","https://user@example.com/a","http://example.com/a","file:///a",
+                "https://127.0.0.1/a","https://site.local/a"}){
+            check(BrowserRules.publicFileLink(anchor)==null,"page link cannot carry credentials/tokens or unsafe origin: "+anchor);
+        }
+        String token="123456abcdef";
+        for(String name:new String[]{"../../../private.txt", "/absolute", "content://prefix/folder",
+                "hello\u202egnp.exe", "abc\r\nfoo.pdf", "\\folder\\file.zip", "foo.%20", " . . ", ".", "..",
+                "文件", new String(new char[520]).replace('\0','A'), null}){
+            String actual=BrowserRules.safeName(name,token);
+            check(actual.matches("[A-Za-z0-9][ A-Za-z0-9_.-]+")&&!actual.contains("/")&&actual.length()<120,
+                    "suggestion cannot break destination directory or add controls");
+        }
+        check("Report-123456abcdef.pdf".equals(BrowserRules.safeName("Report.pdf",token)),"keep extension and add collision suffix");
+        check("download-123456abcdef".equals(BrowserRules.safeName(null,token)),"unnamed response has stable title");
+        check(!BrowserRules.safeName("work.jpg",token).equals(BrowserRules.safeName("work.jpg","fedcba123456")),"duplicate suggestions do not reuse filename");
+        try{BrowserRules.safeName("doc","../");throw new AssertionError("unsafe token accepted");}
+        catch(IllegalArgumentException expected){count++;}
+        System.out.println("PASS "+count+" Browser URL and download-name rules");
+    }
+    private static void submitted(String input,String expected){
+        java.net.URI actual=BrowserRules.submittedAddress(input);
+        check(actual!=null&&expected.equals(actual.toASCIIString()),"submitted target for "+input+": "+actual);
+    }
+    private static void check(boolean result,String message){if(!result)throw new AssertionError(message);count++;}
+}

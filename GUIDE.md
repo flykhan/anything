@@ -10,13 +10,13 @@ Open **More → Guided tour → Topics** to revisit a feature without restarting
 
 A fresh install explains File access, then opens Android's storage permission screen when requested. Contacts and SMS ask separately when their category is used. Notifications are optional. App search requires no private-data permission. Root folders require a rooted phone and a separate root grant. Shared storage permission does not expose other apps' private files.
 
-Use the category control to filter files or hold it to combine file types. Combined types share the active Name, Path, Size or Modified sort. Choose Automatic, List, Compact list or Grid. Touch the right edge to reveal the draggable scrollbar and jump through every indexed file result; a slim bar identifies the current letter, day, size range or folder. Contacts and SMS load automatically near the bottom. Light, Dark, System, hidden-file visibility, haptics and the optional compact status badge are saved in the menu.
+Use the category control to filter files or hold it to combine file types. Combined types share the active sort. Modified uses the file’s own last-write time, which can be older on a new download. In indexed search, Recently added puts newly seen paths first. It records when Anything first saw that path after a successful baseline, not when the file was created or when a download finished. Changing the device clock does not change the order Anything observed those paths. In that view, file rows display their observed dates instead of the file’s modification dates. Existing and unverified dates show Unknown and sort last in both directions. A rename or move exposes a different path; Anything does not guess whether two paths represent the same file. Recent folders is navigation history. Choose Automatic, List, Compact list or Grid. Touch the right edge to reveal the draggable scrollbar and jump through every indexed file result; a slim bar identifies the current letter, day, size range or folder. Contacts and SMS load automatically near the bottom. Light, Dark, System, hidden-file visibility, haptics and the optional compact status badge are saved in the menu.
 
 Search options opens next to the sliders icon. Match case, Whole words, Include folder paths and Regular expressions apply immediately; the menu stays open so you can change more than one. Reset matching options restores the defaults without clearing your query or folder. The same switches are under More → Search.
 
 Descending is initially checked; later sort choices are retained. Within a file category, the extension button before Change view shows available formats and counts, most frequent first. The compact three-column picker expands with More. Its filter also applies to selection, export and preview browsing.
 
-Press and hold a file to open its actions, including Share, Copy, Move and Properties, without opening a preview. Keep your finger down and slide to another file to update the menu. Lifting leaves the menu open on the last file; tap a button to act. Tap the filename or path at the top to copy that text, not the file. Tap a list icon or choose Select items to start multi-select. Selection offers Select all, Invert, Copy, Move, Paste, Rename and confirmed Delete. One Back clears selection. Pinch results to move between list densities and grid sizes. Copy preserves existing destination names. Moves require the same filesystem. Deletion is permanent and asks for confirmation. Folder taps scope the search; file taps open native previews for images, vector SVG/SVGZ, video, audio, PDF, Markdown, HTML, text, OOXML Office summaries and ZIP. Video/audio have seek, play/pause, playback speed and volume controls; video also has per-window brightness. Rich documents offer source view and text size controls. Swipe or use the previous/next controls to browse; pinch and pan take priority when an image is zoomed. Hold a preview to add it to the selection strip. Tap its path to view and copy the complete path.
+Press and hold a file to open its actions, including Share, Copy, Move and Properties, without opening a preview. Keep your finger down and slide to another file to update the menu. In Search, Files, and two-pane lists, holding near the top or bottom scrolls to nearby rows; moving away stops the scroll. Lifting over a row leaves its menu open; tap a button to act. Tap the filename or path at the top to copy that text, not the file. Tap a list icon or choose Select items to start multi-select. Selection offers Select all, Invert, Copy, Move, Paste, Rename and confirmed Delete. One Back clears selection. Pinch results to move between list densities and grid sizes. Copy preserves existing destination names. Moves require the same filesystem. Deletion is permanent and asks for confirmation. Folder taps scope the search; file taps open native previews for images, vector SVG/SVGZ, video, audio, PDF, Markdown, HTML, text, OOXML Office summaries and ZIP. Video/audio have seek, play/pause, playback speed and volume controls; video also has per-window brightness. Rich documents offer source view and text size controls. Swipe or use the previous/next controls to browse; pinch and pan take priority when an image is zoomed. Hold a preview to add it to the selection strip. Tap its path to view and copy the complete path.
 
 CSV and TSV open in a scrollable, read-only table. **Source text** shows the original text preview. Full preview shows up to 80 rows and 16 columns; Quick Preview shows up to 12 rows and 6 columns. Quoted fields are read as data; formulas and links are never opened. Use **Open in another app** for the full file.
 
@@ -28,7 +28,7 @@ Folder names appear in ordinary results; `folder: music` searches folders specif
 
 The leading folder icon in Search switches between Internal storage, mounted SD cards and Root. In a root index, Internal storage uses its already indexed `/data/media/<user>` backing path. Selecting Root keeps the current root directory across relaunches until you explicitly switch storage. Root requires a root index. Storage > Start location offers Internal storage, Root and Last location. Last location also saves the query, result position and directory history. Storage > Index scope controls root and shared index access separately.
 
-To start from the Android home screen, press and hold an empty area, choose **Widgets**, and add **Anything Search** or **Anything Files**. Search opens with the keyboard ready; Files opens Internal storage. Neither widget shows your history or file names on the home screen.
+To add a widget, open **More actions → Home screen widgets**, choose **Add Search**, **Add Files**, or **Add Tools**, and confirm in your launcher. If your launcher does not offer in-app pinning, touch and hold an empty area of the home screen, choose **Widgets** (or **+**), and look under **Anything**. Search opens a blank query; Files opens Internal storage. Tools opens a folder, Storage overview, Cleaner review, or Study. Tap its gear, enable **Show storage space** or **Show Study due count**, and tap **Save widget**. Both readings are off by default and apply only to that widget. The Study total is from the last check across local decks, and Android may delay refreshes. Tap **Study** for the live deck list. Widgets never show file names, paths, deck names, card text, or history.
 
 Open **Folder tree** in the sidebar or tap the current path in Files. The tree shows where you are and keeps neighboring folders visible as you expand a branch. Tap a folder name to jump there. Use **Type path** if you already know the address. The clock button opens recent folders and bookmarks. Two-pane Files and Paste use the same tree; choosing a Paste destination does not start the transfer.
 
@@ -53,6 +53,12 @@ parent:"/storage/emulated/0/Download"
 ```
 
 OR binds before AND. Paths use `/`. Regex uses pinned RE2/J 1.8 with compilation and matching work limits; PCRE features such as lookaround and backreferences are unsupported. [Query syntax and limits](core/README.md) documents the bounded implementation.
+
+## Connected folders
+
+Open the sidebar and choose **Connected folders**. **Add folder** opens Android’s file picker. Choose Google Drive there if the installed Drive app and selected account offer folder access, or choose another Android document provider. If the provider only exposes individual documents, select **Pick one file** instead. Sign in through the provider’s official app, not Anything. Folder listings are separate from the local file index and are read-only. Android remembers the read grant only when the provider allows it, and **Disconnect** revokes that saved grant without changing any files.
+
+Tap a file for its details or **Open with…**. The chosen app gets read access to that file only. Provider-native Docs, Sheets and Slides may need to be opened in the provider’s own app. Anything doesn’t edit, export, sync, or download these files itself.
 
 ## Build
 
@@ -104,6 +110,15 @@ Rename supports one name or a batch of up to 512 items with replace, prefix/suff
 
 Thumbnail work follows visible cells. Requests are deduplicated and obsolete queued work is cancelled. A process-wide bitmap cache is capped at 24 MiB (lower on small heaps), with up to 96 MiB / 1,500 private disk thumbnails, pruned toward 80 MiB / 1,200 entries. Indexed path/size/modification metadata, access scope and normalized decode size identify reusable thumbnails. UI hiding does not evict this cache; real memory pressure does. Current-user shared-storage thumbnails can use the accessible storage alias in root mode, while protected files retain the checked root reader. Rename/Delete panels render before asynchronous identity preparation; confirmation stays disabled until preparation succeeds.
 
+### Preview a local HTML file
+
+Open an `.html` file and switch between **Preview** and **Code**. **Mobile**
+uses the phone width; **Desktop** opens a wider page you can pan sideways.
+Tap **Folder assets** to include supported local CSS, images, fonts and small
+media from the file's own folder. The preview is offline: scripts, forms and
+outside links are disabled. Some projects need a browser or development
+server to run.
+
 ### Read DEX bytecode
 
 Open a standalone `.dex` or an APK, then choose **Browse DEX classes**. Search by
@@ -118,6 +133,54 @@ The browser supports standard DEX versions 035–040 and root multi-DEX entries
 (`classes.dex`, `classes2.dex`, etc.) within configured device and file limits.
 A new DEX container format, uncommon DEX data, malformed APKs, or exceptionally
 large classes may need a desktop inspector.
+
+### Preview inside a GZIP file
+
+Open a standalone `.gz` with a supported inner filename, such as
+`notes.txt.gz`, then tap **Preview compressed file**. It works from a ZIP
+folder too: first open the `.gz`, then preview its payload. No file is
+extracted. Anything verifies the decoded size and checksum before it opens
+the inner viewer. Back closes only that temporary preview.
+
+This preview supports one GZIP member, up to 32 MiB both compressed and
+decoded. It does not use a filename embedded in the GZIP header. Unsupported
+payload types, Android packages and multi-member GZIP files aren’t opened by
+this preview. TAR.GZ still uses the usual folder browser. The existing
+nested-view limits apply.
+
+### Compare two files byte for byte
+
+Select two files in Files or search results. Open **Selection options → Compare
+bytes**. You’ll see whether the files match and the SHA-256 fingerprint of
+each one. If they differ, the result shows the first differing byte or where
+the shorter file ends. Offsets start at 0 and appear in decimal and hex.
+**Swap sides** reverses the labels and fingerprints without rereading. Use
+**Cancel** while the comparison is running.
+
+This compares raw contents of two locally accessible regular files, up to
+128 MiB each. It does not open folders, cloud documents, symbolic links or
+root-only paths, and it does not write or run anything. **Compare files** still
+offers format-aware views for eligible text, APK and DEX files. Text mode
+normalizes line endings; byte mode doesn’t.
+
+### Compare folders
+
+Select two subfolders in ordinary shared storage and choose **Selection
+options → Compare folders**. The result shows files and folders on side A
+versus side B. It matches each relative path exactly, including case. A common
+file is marked changed when its byte length or contents differ; modification
+time alone does not count. A file-to-folder change gets its own label. An
+added or removed folder counts once; its descendants are not opened.
+
+Compare folders doesn't change either side. It leaves symbolic links, special
+files, and cross-volume mount points out of the comparison and reports that
+they were skipped. Choose separate folders, not whole volumes or folders
+inside one another. Protected Android directories, root-only paths, and
+cloud folders are not supported. The result shows up to 200 rows and reports
+the complete difference count. A comparison is refused if an input changes,
+can't be read, or exceeds the limits: 4,096 inspected entries across both
+sides, 16 matching levels, 256 MiB of file bytes read across both sides, or a
+25-second work budget. Tap **Cancel** to stop reading before the result.
 
 ### Find a misspelled filename
 

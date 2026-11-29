@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_voice_front">Dictate front</string>
+    <string name="study_voice_back">Dictate back</string>
+    <string name="study_voice_done">Stop recording</string>
+    <string name="study_voice_cancel">Cancel dictation</string>
+    <string name="study_voice_allow_mic">Allow microphone</string>
+    <string name="study_voice_review_field">Review dictated text</string>
+    <string name="study_voice_append">Add to this side</string>
+    <string name="study_voice_discard">Discard draft</string>
+    <string name="study_voice_cannot_append">Enter a short draft that fits on this side.</string>
+    <string name="study_voice_appended">Added to the editor. Tap Save to keep the card.</string>
+    <string name="study_voice_checking">Checking the installed offline language. The mic is off.</string>
+    <string name="study_voice_permission_note">Allow the mic, then tap Dictate again. Granting access does not start recording.</string>
+    <string name="study_voice_mic_opening">Opening the microphone…</string>
+    <string name="study_voice_listening">Listening on this device…</string>
+    <string name="study_voice_finishing">Finishing dictation…</string>
+    <string name="study_voice_review">Review the draft. Nothing has been added or saved.</string>
+    <string name="study_voice_missing">This exact language isn’t installed for offline dictation. You can still type.</string>
+    <string name="study_voice_unavailable">Offline dictation is unavailable on this device. You can still type.</string>
+    <string name="study_voice_busy">Stop audio playback before dictating.</string>
+    <string name="study_voice_no_words">No words recognized. Try again or type.</string>
+    <string name="study_voice_bad_draft">No usable draft. Try a shorter phrase or type.</string>
+    <string name="study_voice_hint">Dictation uses an installed offline language. Review the draft before adding it.</string>
+    <string name="study_voice_language_title">Dictation language</string>
+    <string name="study_voice_language">Language: %1$s</string>
+    <string name="study_voice_english">English (U.S.)</string>
+    <string name="study_voice_bengali">Bengali (Bangladesh)</string>
+</resources>

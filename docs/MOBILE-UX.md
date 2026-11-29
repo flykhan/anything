@@ -33,7 +33,7 @@ The home screen is a file tool, not a dashboard. Keep the original search field 
 
 ## Evidence, not estimates
 
-Review actual screenshots with synthetic files at the narrowest supported layouts and on the Realme. Run device navigation, permission, preview, and operation probes before publishing. A compiled test is not a passed device test. Run signed in-place upgrade tests from the exact previous APK for both editions, preserving the fixture state. Record Android 8 and current-device results separately. Do not claim safety, speed, or compatibility beyond observed evidence.
+Review actual screenshots with synthetic files at the narrowest supported layouts and on the physical test device. Run device navigation, permission, preview, and operation probes before publishing. A compiled test is not a passed device test. Run signed in-place upgrade tests from the exact previous APK for both editions, preserving the fixture state. Record Android 8 and current-device results separately. Do not claim safety, speed, or compatibility beyond observed evidence.
 
 ## Storage map design references
 
@@ -42,7 +42,7 @@ Review actual screenshots with synthetic files at the narrowest supported layout
 
 ## Quiet finish
 
-Use a slight [Android system palette](https://developer.android.com/develop/ui/views/theming/dynamic-colors) tint on neutral surfaces (with a blue fallback and an opt-out). Do not read wallpaper images. Never draw a fixed short gradient rule beneath Search or any shared preview header; it looks like a stalled progress indicator. Reserve the gradient for the icon family, the selected workspace tab and brief, non-modal refresh feedback. Real progress, errors and playback indicators keep their own meaning.
+Light mode pairs near-white paper with graphite text and primary buttons, neutral gray chrome, and blue cues for focus and selection. Use a slight [Android system palette](https://developer.android.com/develop/ui/views/theming/dynamic-colors) tint on neutral surfaces (with a blue fallback and an opt-out). Do not read wallpaper images. Never draw a fixed short gradient rule beneath Search or any shared preview header; it looks like a stalled progress indicator. Reserve the gradient for the icon family, the selected workspace tab and brief, non-modal refresh feedback. Real progress, errors and playback indicators keep their own meaning.
 
 See [context-menu inventory and gesture behavior](CONTEXT-MENUS.md).
 

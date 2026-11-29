@@ -1,0 +1,5 @@
+<resources>
+    <string name="battery_trend_waiting">লাইভ কারেন্টের রিডিংয়ের অপেক্ষায়</string>
+    <string name="battery_trend_unknown">এই সেশনে Android এখনও কারেন্টের কোনো রিডিং দেয়নি</string>
+    <string name="battery_trend_range">লাইভ কারেন্ট: %1$s থেকে %2$s (শেষ %3$dটি রিডিং)</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_bytes_title">বাইট তুলনা করুন</string>
+    <string name="compare_bytes_reading">দুটি ফাইলের বাইট তুলনা করা হচ্ছে…</string>
+    <string name="compare_bytes_scope">শুধু পড়ার জন্য। ডিভাইসে থাকা এবং পড়া যায় এমন সর্বোচ্চ ১২৮ MiB আকারের ফাইল বেছে নিন। প্রথম বাইটের অবস্থান ০।</string>
+    <string name="compare_bytes_cancel">বাতিল</string>
+    <string name="compare_bytes_done">সম্পন্ন</string>
+    <string name="compare_bytes_limit">প্রতিটি ফাইলের আকার সর্বোচ্চ ১২৮ MiB হতে হবে। কোনো ফাইল বদলানো হয়নি।</string>
+    <string name="compare_bytes_changed">তুলনা চলাকালে একটি ফাইল বদলে গেছে। দুটি ফাইল আবার বেছে নিন।</string>
+    <string name="compare_bytes_unavailable">দুটি ফাইল পড়া যায়নি। ডিভাইসে থাকা এমন দুটি সাধারণ ফাইল বেছে নিন, যেগুলো রুট ছাড়াই Anything খুলতে পারে।</string>
+    <string name="compare_bytes_identical">সব বাইট মিলে গেছে।</string>
+    <string name="compare_bytes_difference">%1$s (%2$s) নম্বর বাইটে প্রথম অমিল।</string>
+    <string name="compare_bytes_ended">ফাইল %1$s-এর শেষ সীমা %2$s (%3$s)। এর আগের সব বাইট মিলে গেছে।</string>
+    <string name="compare_bytes_fingerprints">ফাইল A-এর SHA-256\n%1$s\n\nফাইল B-এর SHA-256\n%2$s</string>
+</resources>

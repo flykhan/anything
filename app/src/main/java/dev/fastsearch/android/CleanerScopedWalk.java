@@ -19,7 +19,7 @@ import java.util.function.Predicate;
 /** Bounded ordinary-permission walk, with no symlink traversal and no write operations. */
 final class CleanerScopedWalk extends SimpleFileVisitor<Path> {
     static final int MAX_NODES=120_000;
-    private static final int MAX_DEPTH=48;
+    static final int MAX_DEPTH=48;
 
     private final Path root;
     private final int limit;

@@ -1,17 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <instrumentation android:name="dev.fastsearch.android.IndexProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.OfflineOcrProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.HtmlProjectPreviewProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.RootScannerProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.ProviderProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.DeviceSearchProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.PreviewProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.EpubReaderProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.FileOperationProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.UiProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.LocationProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ZipWorkspaceProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ArchiveEditedCopyProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.MediaTimingGuardProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.BackgroundMediaProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.LocalScriptUiProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.LocalScriptAcceptanceProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.PreviewUiProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.PermissionProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.UpdateProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.DeleteIndexLatencyProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.OperationUpdateProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.RecentSortProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.PerformanceProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.RenamePreviewProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.ThumbnailEfficiencyProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
@@ -19,8 +30,18 @@
     <instrumentation android:name="dev.fastsearch.android.PeopleIconsProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.ApkInstallProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.DexViewerProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.DexCompatibilityProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.ExternalOpenProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.IncomingFileProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <application>
+        <provider android:name="dev.fastsearch.android.ConnectedEditFixtureProvider"
+            android:authorities="${testedApplicationId}.connected.edit.fixture" android:exported="true"
+            android:grantUriPermissions="true" android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter><action android:name="android.content.action.DOCUMENTS_PROVIDER" /></intent-filter>
+        </provider>
+        <activity android:name="dev.fastsearch.android.IncomingFileSyntheticSender" android:exported="true" />
+        <provider android:name="dev.fastsearch.android.IncomingFileSyntheticProvider"
+            android:authorities="${testedApplicationId}.syntheticincoming" android:exported="false" android:grantUriPermissions="true" />
         <activity android:name="dev.fastsearch.android.ExternalOpenReceiver" android:label="Anything Synthetic Receiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -37,5 +58,38 @@
     <instrumentation android:name="dev.fastsearch.android.SelectionMarksProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.AppOwnerBadgeProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.CleanerSheetProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.FolderComparisonProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
     <instrumentation android:name="dev.fastsearch.android.ComparisonProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.TextEditorProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.MediaAppendProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.MediaAppendUiProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PdfWordRangeFilesProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PdfWordOcrProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PdfToWordProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.AudioPeakEffectProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.StudyBackupProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.StudyProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.StudyAnkiFilesProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.StudyDictationEditorProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.DeviceInfoProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.TerminalWorkbenchProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ToolWorkbenchUiProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.LocalTerminalAcceptanceProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.LocalTerminalProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ScannerSmartCropProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ToolInputPickerGeometryProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ToolInputPickerProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.DocumentScanProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.BrowserOfflineProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.BrowserDownloadPublishProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ConnectedEditFilesProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.CloudDocumentsProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ImageEditorProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PcmWavEditorProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PcmWavAcceptanceProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PdfWorkbookProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.PdfWorkbookSaveCopyProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.NativeVideoControlsProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ScannerCameraOrientationProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
+    <instrumentation android:name="dev.fastsearch.android.ScannerPerspectiveProbe" android:targetPackage="${testedApplicationId}" android:functionalTest="true" />
 </manifest>

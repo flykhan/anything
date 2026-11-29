@@ -18,6 +18,9 @@ final class FileItemMenu {
         menu.add("Copy path");
         menu.add("Select items");
         if(!entry.directory)menu.add("Open with");
+        if(DocumentScanActivity.offers(anchor.getContext(),entry))
+            menu.add(DocumentScanActivity.SCAN_LABEL).setIcon(R.drawable.ic_document);
+        ConnectedToolRoutes.add(menu,anchor.getContext(),entry);
         menu.add("Rename");menu.add("Delete");
         return menu;
     }

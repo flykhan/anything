@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gzip_preview_contains">GZIP-compressed file · %1$s</string>
+    <string name="gzip_preview_hint">Preview the file without extracting it. This viewer supports one GZIP member.</string>
+    <string name="gzip_preview_open">Preview compressed file</string>
+    <string name="gzip_preview_limit">This preview supports up to 32 MiB before and after decompression.</string>
+    <string name="gzip_preview_header">The GZIP header is invalid or too large. No preview was opened.</string>
+    <string name="gzip_preview_checksum">The GZIP checksum did not match. No preview was opened.</string>
+    <string name="gzip_preview_trailer">This GZIP file is damaged, has more than one member, or has extra data. No preview was opened.</string>
+    <string name="gzip_preview_unsupported">This file type is not supported in compressed previews.</string>
+</resources>

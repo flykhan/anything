@@ -96,6 +96,7 @@ public final class FileIndex {
     private static final int EVENT_LIMIT = 2048;
     private static final int DISCOVERY_BATCH_LIMIT = 128;
     private static final long RECONCILE_INTERVAL = 30_000;
+    private static final int LARGE_SNAPSHOT_ROWS = 65_536;
     private static final Comparator<FileEntry> ORDER = (a, b) -> {
         int order = a.name.compareToIgnoreCase(b.name);
         return order != 0 ? order : a.comparePath(b);
@@ -159,6 +160,8 @@ public final class FileIndex {
     private volatile IndexRootScanner rootScanner;
     private volatile FileOperationProcess updateProcess;
     private volatile Runnable transactionProbe;
+    private volatile Runnable cacheLoadProbe;
+    private volatile Runnable foregroundDiscoveryProbe;
     private volatile boolean probeLiveWatching=true;
     private volatile List<String> rootPaths;
     private volatile State state = new State(Collections.emptyList(), false, false,
@@ -172,6 +175,9 @@ public final class FileIndex {
     private Set<String> deniedDirectories = new HashSet<>();
     private List<FileEntry> snapshot = Collections.emptyList();
     private boolean loaded;
+    private volatile boolean cacheLoadFailed;
+    // After a failed read, re-inventory without dates before trusting absence in the recovered cache.
+    private final Set<Boolean> uncertainDiscoveryScopes = new HashSet<>();
     private volatile boolean scannedThisProcess;
     private volatile boolean reconcileNeeded;
     private boolean eventTaskQueued;
@@ -179,12 +185,14 @@ public final class FileIndex {
     private int rootAccessErrors;
     private int rootExcludedPaths;
     private long lastScanMillis;
+    private long lastVerifiedSharedElapsed;
+    private long discoverySequence;
     private long scanDurationMillis;
     private long lastProgress;
     private long lastReconcileElapsed;
     private int fullScanStarts;
     private int wholeReconcileStarts;
-    private boolean probeFolderSnapshots;
+    private int lastFolderCatchUpRows;
     private String scanWarning = "";
 
     private FileIndex(Context context) {
@@ -205,6 +213,96 @@ public final class FileIndex {
     }
 
     public State getState() { return state; }
+
+    static final class CleanerSnapshot {
+        final List<FileEntry> entries;
+        final int version;
+        final List<String> warmDirectories;
+        final long[] warmStamps;
+        private CleanerSnapshot(List<FileEntry> entries,int version,List<String> warmDirectories,long[] warmStamps){
+            this.entries=entries;this.version=version;this.warmDirectories=warmDirectories;this.warmStamps=warmStamps;
+        }
+    }
+
+    /** A metadata lease only, acquired by Cleaner's background worker; do not start or wait on a scan. */
+    CleanerSnapshot cleanerSnapshot(List<String> scopes,java.util.function.Predicate<String> allowed,
+                                    java.util.function.BooleanSupplier cancelled)throws IOException {
+        int version=scopeVersion.get();
+        if(!cleanerScopeCurrent(version)||hasPendingWork())return null;
+        CompletableFuture<CleanerSnapshot> captured=new CompletableFuture<>();
+        try { worker.execute(()->{
+            if(captured.isDone())return;
+            synchronized(eventsLock){
+                if(eventGap||eventTaskQueued||!pendingEvents.isEmpty()){captured.complete(null);return;}
+            }
+            synchronized(catchUpLock){
+                if(pendingPathUpdates>0){captured.complete(null);return;}
+            }
+            State current=state;
+            boolean ready=cleanerScopeCurrent(version)&&!hasPendingWork()&&loaded&&!cacheLoadFailed
+                    &&!reconcileNeeded&&scannedThisProcess&&!initialObserversPending&&!current.scanning
+                    &&current.error.isEmpty()&&Boolean.FALSE.equals(activeRootMode)
+                    &&!uncertainDiscoveryScopes.contains(Boolean.FALSE)
+                    &&CleanerIndexedCandidates.covers(scopes,rootPaths,readableDirectories,deniedDirectories,allowed);
+            if(!ready){captured.complete(null);return;}
+            long now=SystemClock.elapsedRealtime();
+            if(CleanerIndexedCandidates.fresh(lastVerifiedSharedElapsed,now)){
+                captured.complete(new CleanerSnapshot(current.entries,version,Collections.emptyList(),new long[0]));return;
+            }
+            // A restart/automatic directory-only catch-up cannot establish file metadata
+            // freshness. Within this process, a short warm lease still requires every
+            // requested folder watched, and the Cleaner worker checks its real stamp.
+            if(!CleanerIndexedCandidates.warm(lastVerifiedSharedElapsed,now)){
+                captured.complete(null);return;
+            }
+            List<String> directories=new ArrayList<>();
+            long[] stamps=new long[CleanerIndexedCandidates.MAX_WARM_DIRECTORIES];
+            int inspected=0;
+            for(String folder:readableDirectories){
+                if((inspected++&255)==0&&captured.isDone())return;
+                if(!allowed.test(folder))continue;
+                boolean inScope=false;
+                for(String scope:scopes)if(CleanerIndexedCandidates.inside(folder,scope)){inScope=true;break;}
+                if(!inScope)continue;
+                FileEntry folderRow=entries.get(folder);
+                if(!observers.containsKey(folder)||folderRow==null||!folderRow.directory
+                        ||folderRow.modified<0||directories.size()>=stamps.length){
+                    captured.complete(null);return;
+                }
+                stamps[directories.size()]=folderRow.modified;
+                directories.add(folder);
+            }
+            captured.complete(directories.isEmpty()?null:new CleanerSnapshot(current.entries,version,
+                    directories,Arrays.copyOf(stamps,directories.size())));
+        }); }catch(RejectedExecutionException stopped){return null;}
+        try{
+            CleanerSnapshot ready=captured.get(100,TimeUnit.MILLISECONDS);
+            CleanerScopedWalk.checkpoint(cancelled);
+            return ready;
+        }catch(InterruptedException interrupted){
+            Thread.currentThread().interrupt();
+            throw new java.io.InterruptedIOException("Cleaner canceled.");
+        }catch(java.util.concurrent.TimeoutException|java.util.concurrent.ExecutionException unavailable){return null;}
+        finally{captured.cancel(false);}
+    }
+
+    /** Cleaner worker verifies the bounded warm lease without issuing a privileged read. */
+    boolean checkCleanerSnapshot(CleanerSnapshot captured){
+        if(!cleanerScopeCurrent(captured.version)||hasPendingWork()||state.entries!=captured.entries)return false;
+        if(!captured.warmDirectories.isEmpty()){
+            long[] actual=NativeDiscovery.modified(captured.warmDirectories);
+            if(!CleanerIndexedCandidates.sameWarmStamps(captured.warmStamps,actual))return false;
+        }
+        synchronized(eventsLock){if(eventGap||eventTaskQueued||!pendingEvents.isEmpty())return false;}
+        synchronized(catchUpLock){
+            return pendingPathUpdates==0&&cleanerScopeCurrent(captured.version)&&!hasPendingWork()
+                    &&state.entries==captured.entries;
+        }
+    }
+
+    boolean cleanerScopeCurrent(int expectedVersion){
+        return !closed&&!rootEnabled&&scopeVersion.get()==expectedVersion&&sharedAccess();
+    }
     private final FolderSizes folderSizes=new FolderSizes(this);
     FolderSizes folderSizes(){return folderSizes;}
     int folderSizeGeneration(){return scopeVersion.get();}
@@ -212,14 +310,31 @@ public final class FileIndex {
         return candidate.loaded&&Boolean.valueOf(root).equals(activeRootMode)&&rootEnabled==root;
     }
 
+    String passiveRootFolderAlias(String path){
+        if(boundedProbeRoot!=null)return null;
+        return FolderSizeWalk.sharedFolderAlias(path,backingPrefix(),sharedAlias());
+    }
+    String folderSizeIndexPath(String path){return indexPath(path);}
+
+    FolderSizes.Result measurePassiveRootFolder(String alias,android.os.CancellationSignal cancellation,long deadline){
+        return measureLocalFolder(alias,sharedAlias(),true,FolderSizes.PASSIVE_ENTRY_LIMIT,cancellation,deadline);
+    }
+
+    private FolderSizes.Result measureLocalFolder(String path,String anchor,boolean root,int limit,
+            android.os.CancellationSignal cancellation,long deadline){
+        FolderSizeWalk result=FolderSizeWalk.measureWithin(anchor==null?null:new File(anchor).toPath(),
+                new File(path).toPath(),limit,
+                ()->cancellation.isCanceled()||SystemClock.elapsedRealtime()>=deadline||rootEnabled!=root);
+        if(result.denied)return FolderSizes.denied();
+        if((!result.readable||result.partial)&&SystemClock.elapsedRealtime()>=deadline)
+            return FolderSizes.timedOut(result.bytes);
+        return !result.readable?FolderSizes.unavailable():result.partial?FolderSizes.partial(result.bytes):FolderSizes.exact(result.bytes);
+    }
+
     FolderSizes.Result measureFolder(String path,boolean root,android.os.CancellationSignal cancellation,long deadline)throws IOException{
         cancellation.throwIfCanceled();
         if(rootEnabled!=root)return FolderSizes.unavailable();
-        if(!root){
-            FolderSizeWalk result=FolderSizeWalk.measure(new File(path).toPath(),FolderSizeWalk.ENTRY_LIMIT,
-                    ()->cancellation.isCanceled()||SystemClock.elapsedRealtime()>=deadline||rootEnabled!=root);
-            return !result.readable?FolderSizes.unavailable():result.partial?FolderSizes.partial(result.bytes):FolderSizes.exact(result.bytes);
-        }
+        if(!root)return measureLocalFolder(path,null,false,FolderSizeWalk.ENTRY_LIMIT,cancellation,deadline);
         // Only the explicit Properties route may start this existing scoped metadata helper.
         if(!IndexRootScanner.mapAvailable(path))return FolderSizes.unavailable();
         IndexRootScanner scanner=new IndexRootScanner(context.getCacheDir(),
@@ -239,15 +354,14 @@ public final class FileIndex {
                 total[0]+=bytes;
             },path,true);
             boolean partial=scan.accessErrors!=0||scan.otherErrors!=0||scan.excludedPaths!=0||overflow[0];
-            if(!top[0]||!hadRows[0]&&partial)return FolderSizes.unavailable();
+            if(!top[0]||!hadRows[0]&&partial)return scan.accessErrors!=0?FolderSizes.denied():FolderSizes.unavailable();
             return partial?FolderSizes.partial(total[0]):FolderSizes.exact(total[0]);
         }finally{cancellation.setOnCancelListener(null);}
     }
 
     /** One catch-up per loaded scope/process; returning from a preview never repeats it. */
-    public boolean needsCatchUp() { return !closed && (!scannedThisProcess || reconcileNeeded); }
+    public boolean needsCatchUp() { return !closed && !cacheLoadFailed && (!scannedThisProcess || reconcileNeeded); }
     boolean hasPendingWork() { return discoveryQueued.get() || scanQueued.get() || loadQueued.get() || catchUpQueued.get() || scopeScanPending.get(); }
-    void setProbeFolderSnapshots(boolean enabled){if(boundedProbeRoot==null)throw new IllegalStateException("Isolated index only.");probeFolderSnapshots=enabled;}
     public boolean isRootEnabled() { return rootEnabled; }
     public List<String> roots() { return rootPaths; }
 
@@ -350,9 +464,22 @@ public final class FileIndex {
         if (boundedProbeRoot == null) throw new IllegalStateException("Not a bounded probe instance.");
         transactionProbe = action;
     }
+    void setCacheLoadProbe(Runnable action) {
+        if (boundedProbeRoot == null) throw new IllegalStateException("Not a bounded probe instance.");
+        cacheLoadProbe = action;
+    }
+    void setForegroundDiscoveryProbe(Runnable action) {
+        if (boundedProbeRoot == null) throw new IllegalStateException("Not a bounded probe instance.");
+        foregroundDiscoveryProbe = action;
+    }
+    boolean hasPendingOperationForProbe() {
+        if (boundedProbeRoot == null) throw new IllegalStateException("Not a bounded probe instance.");
+        return pendingOperationUpdates > 0;
+    }
     void setProbeLiveWatching(boolean enabled){if(boundedProbeRoot==null)throw new IllegalStateException("Not a bounded probe instance.");probeLiveWatching=enabled;}
     int fullScanStartsForProbe(){if(boundedProbeRoot==null)throw new IllegalStateException("Not a bounded probe instance.");return fullScanStarts;}
     int wholeReconcileStartsForProbe(){if(boundedProbeRoot==null)throw new IllegalStateException("Not a bounded probe instance.");return wholeReconcileStarts;}
+    int folderCatchUpRowsForProbe(){if(boundedProbeRoot==null)throw new IllegalStateException("Not a bounded probe instance.");return lastFolderCatchUpRows;}
     static synchronized void installForProbe(FileIndex value){
         if(!BuildConfig.DEBUG||value.boundedProbeRoot==null||!value.context.getPackageName().endsWith(".fresh"))throw new IllegalStateException("Not an isolated debug probe.");
         if(instance!=null&&instance!=value)throw new IllegalStateException("An index is already installed.");instance=value;
@@ -421,8 +548,7 @@ public final class FileIndex {
         cancelRequested.set(false);
         execute(() -> {
             try {
-                ensureLoaded();
-                scan();
+                if (ensureLoaded(true)) scan();
             } finally {
                 rootScanner = null;
                 scanQueued.set(false);
@@ -464,8 +590,7 @@ public final class FileIndex {
         try{worker.execute(()->{try{
             if(scanQueued.get())return;
             cancelRequested.set(false);
-            ensureLoaded();
-            if(lastScanMillis==0)return;
+            if(!ensureLoaded()||lastScanMillis==0)return;
             if (!requested && initialObserversPending) {
                 initialCatchUpDeferred = true;
                 return;
@@ -514,7 +639,10 @@ public final class FileIndex {
         List<String> bases=boundedProbeRoot!=null?Collections.singletonList(boundedProbeRoot):sharedRoots(context);
         for(String base:bases){
             String path=indexPath(base);chosen.add(path);
-            for(String name:new String[]{"Download","DCIM","DCIM/Camera","Pictures","Pictures/Screenshots","Movies","Music","Documents"})
+            // OEM captures can land in DCIM/Screenshots rather than Pictures/Screenshots.
+            // List explicitly: writing a file to an existing subfolder does not change DCIM.
+            for(String name:new String[]{"Download","DCIM","DCIM/Camera","DCIM/Screenshots",
+                    "Pictures","Pictures/Screenshots","Movies","Music","Documents"})
                 chosen.add(path+"/"+name);
         }
         return chosen;
@@ -566,8 +694,12 @@ public final class FileIndex {
         try{worker.execute(()->{boolean complete=false;try{
             if(scanQueued.get())return;
             checkDiscovery(version);
-            ensureLoaded();
-            if(lastScanMillis==0||!sharedAccess())return;
+            if(!ensureLoaded()||lastScanMillis==0||!sharedAccess())return;
+            Runnable probe = foregroundDiscoveryProbe;
+            if (probe != null) {
+                probe.run();
+                checkDiscovery(version);
+            }
             List<String> logical=discoveryFolders(folder),physical=new ArrayList<>(logical.size());
             for(String path:logical)physical.add(ioPath(path));
             long[] stamps=NativeDiscovery.modified(physical);ScanData additions=new ScanData();
@@ -596,21 +728,19 @@ public final class FileIndex {
             checkDiscovery(version);
             if(!additions.entries.isEmpty()||!removed.isEmpty()){
                 int directoryCount=readableDirectories.size();
-                persistDelta(removed,additions,version);for(String path:removed)removeTree(path);entries.putAll(additions.entries);
+                persistDelta(removed,additions,version);
+                List<FileEntry> next=mergeKnownDelta(removed,additions.entries);
+                for(String path:removed)removeTree(path);entries.putAll(additions.entries);
                 boolean newDirectory=readableDirectories.addAll(additions.readable);
-                snapshot=mergeSnapshot(snapshot,removed,additions.entries);
+                snapshot=next;
                 if(newDirectory||directoryCount!=readableDirectories.size())syncObservers();
                 publishStable("");
             }
             complete=true;
         } catch (CancellationException stopped) {
-            synchronized (catchUpLock) {
-                if (!closed && pendingOperationUpdates > 0) {
-                    reconcileNeeded = true;
-                    lastReconcileElapsed = 0;
-                    resumeAutomaticCatchUp = true;
-                }
-            }
+            // A normal file operation can preempt this bounded sample. It did not create a
+            // whole-index coverage gap: retry the same foreground check, not a cache sweep.
+            // A previously running whole-cache pass owns its separate catch-up intent.
         } catch (RuntimeException | OutOfMemoryError failed) {
             reconcileNeeded = true;
         } finally {
@@ -648,12 +778,16 @@ public final class FileIndex {
 
     /** Only paths affected by an acknowledged or interrupted file operation, never a whole-cache check. */
     CompletableFuture<org.json.JSONObject> reconcilePaths(List<String> paths){
-        return reconcilePaths(paths,null,0,0);
+        return reconcilePaths(paths,null,0,0,false);
+    }
+    /** The delete worker acknowledged every leaf. Recheck only those names, not their siblings. */
+    CompletableFuture<org.json.JSONObject> reconcileDeletedFiles(List<String> paths){
+        return reconcilePaths(paths,null,0,0,true);
     }
     CompletableFuture<org.json.JSONObject> reconcileLiveRootPaths(String folder,IndexRootScanner.LiveChanges changes){
-        return reconcilePaths(changes.paths,folder,changes.device,changes.inode);
+        return reconcilePaths(changes.paths,folder,changes.device,changes.inode,false);
     }
-    private CompletableFuture<org.json.JSONObject> reconcilePaths(List<String> paths,String liveRootScope,long liveDevice,long liveInode){
+    private CompletableFuture<org.json.JSONObject> reconcilePaths(List<String> paths,String liveRootScope,long liveDevice,long liveInode,boolean confirmedLeafDeletion){
         int requestedVersion=scopeVersion.get();
         CompletableFuture<org.json.JSONObject> done=new CompletableFuture<>();List<String> requested=new ArrayList<>(paths);
         if(closed){done.completeExceptionally(new IOException("Index is closed."));return done;}
@@ -663,7 +797,8 @@ public final class FileIndex {
         try{worker.execute(()->{try{
             if(liveRootScope!=null&&(requestedVersion!=scopeVersion.get()||!supportsLiveRootFolder(liveRootScope)))
                 throw new CancellationException("Root folder changed.");
-            ensureLoaded();List<String> chosen=new ArrayList<>();
+            if(!ensureLoaded())throw new IOException("Saved index is unavailable. Refresh to retry opening it.");
+            List<String> chosen=new ArrayList<>();
             if(requested.size()>FileClipboard.MAX_ITEMS*2)throw new IOException("Too many changed paths.");
             for (String path : requested) {
                 FileOperationWorker.requirePath(path);
@@ -673,7 +808,10 @@ public final class FileIndex {
             Collections.sort(chosen);List<String> compact=new ArrayList<>();String previous=null;
             for(String path:chosen)if(previous==null||(!path.equals(previous)&&!path.startsWith(previous+"/"))){compact.add(path);previous=path;}
             if(compact.isEmpty()){done.complete(new org.json.JSONObject().put("checkedRows",0).put("snapshotRows",0));return;}
-            cancelRequested.set(false);org.json.JSONObject result=reconcileCache(true,compact,false,false,liveRootScope,liveDevice,liveInode);
+            cancelRequested.set(false);
+            org.json.JSONObject result=confirmedLeafDeletion&&requestedVersion==scopeVersion.get()
+                    ?evictDeletedLeaves(compact):null;
+            if(result==null)result=reconcileCache(true,compact,false,false,liveRootScope,liveDevice,liveInode);
             if(result==null)throw new IOException(state.error.isEmpty()?"Changed-file update stopped.":state.error);
             done.complete(result);
         }catch(Exception|OutOfMemoryError failure){done.completeExceptionally(failure);}
@@ -682,6 +820,67 @@ public final class FileIndex {
         catch(RejectedExecutionException stopped){pendingPathUpdates--;pendingOperationUpdates--;done.completeExceptionally(stopped);}
         }
         return done;
+    }
+
+    private org.json.JSONObject evictDeletedLeaves(List<String> paths)throws Exception{
+        int version=scopeVersion.get();
+        List<String> removals=new ArrayList<>(paths.size());
+        List<FileEntry> removedRows=new ArrayList<>(paths.size());
+        Set<String> parents=new HashSet<>();
+        for(String path:paths){
+            checkCancelled(version);
+            String physical=ioPath(path);
+            // Only verify root-backed names through an accessible shared-storage alias.
+            if((rootEnabled||Boolean.TRUE.equals(activeRootMode))&&physical.equals(path))return null;
+            FileEntry existing=entries.get(path);
+            // A recreated file, stale directory record or ambiguous access error must use normal reconciliation.
+            if(existing!=null&&existing.directory)return null;
+            try{Os.lstat(physical);return null;}
+            catch(ErrnoException failure){if(failure.errno!=OsConstants.ENOENT)return null;}
+            if(existing!=null){removals.add(path);removedRows.add(existing);}
+            String parent=new File(path).getParent();
+            if(parent!=null&&underRoots(parent))parents.add(parent);
+        }
+        for(String parent:parents){
+            checkCancelled(version);
+            FileEntry prior=entries.get(parent);
+            if(prior==null||!prior.directory)continue;
+            FileEntry now=indexedMetadata(new File(ioPath(parent)));
+            if(now==null||!now.directory)return null;
+            // This path verifies named leaves, not the directory listing. Its mtime is also
+            // the foreground discovery watermark. Updating it here can hide a concurrent
+            // screenshot/download when the shared-mount watcher did not deliver its event.
+        }
+        if(!removals.isEmpty()){
+            FileEntryTable noMetadataEdits = new FileEntryTable();
+            List<FileEntry> next=IndexLeafSnapshot.rewrite(snapshot,removedRows,noMetadataEdits,ORDER);
+            if(next==null)next=mergeSnapshot(snapshot,removals,noMetadataEdits);
+            persistDeletedLeaves(removals,version);
+            for(String path:removals)entries.remove(path);
+            snapshot=next;
+            publishStable("");
+        }
+        return new org.json.JSONObject().put("confirmedLeafDelta",true).put("checkedRows",paths.size())
+                .put("snapshotRows",0).put("listedDirectories",0);
+    }
+
+    private void persistDeletedLeaves(List<String> removals,int version){
+        SQLiteDatabase db=database.getWritableDatabase();
+        db.beginTransaction();
+        try{
+            try(SQLiteStatement remove=db.compileStatement("DELETE FROM entries WHERE path=? AND directory=0")){
+                for(String path:removals){
+                    remove.bindString(1,path);
+                    remove.executeUpdateDelete();
+                    FileEntry old = entries.get(path);
+                    if (old != null && old.discoverySequence() > 0) db.delete("path_discovery", "path=?", new String[]{path});
+                }
+            }
+            Runnable probe=transactionProbe;
+            if(probe!=null)probe.run();
+            checkCancelled(version);
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
     }
 
     // Called under catchUpLock. Explicit rebuilds and verification are separate.
@@ -707,11 +906,11 @@ public final class FileIndex {
         }
     }
     public void reconcile(boolean force) {
-        if(closed)return;
+        if(closed||(!force&&cacheLoadFailed))return;
         if(!force&&!needsCatchUp()){execute(()->publishStable(""));return;}
         if(!scanQueued.compareAndSet(false,true)){if(force){reconcileAfterScan.set(true);if(!scanQueued.get()&&reconcileAfterScan.getAndSet(false))reconcile(true);}return;}
         cancelRequested.set(false);
-        execute(()->{try{ensureLoaded();if(lastScanMillis==0)scan();else reconcileCache(force);}
+        execute(()->{try{if(ensureLoaded(force)){if(lastScanMillis==0)scan();else reconcileCache(force);}}
             finally{updateProcess=null;scanQueued.set(false);cancelRequested.set(false);if(!closed){State done=state;publish(false,done.scannedDirectories,done.deniedDirectories,done.totalDirectories,done.status,done.error);if(reconcileAfterScan.getAndSet(false))reconcile(true);}}});
     }
 
@@ -729,7 +928,11 @@ public final class FileIndex {
         if(targets==null){lastReconcileElapsed=started;wholeReconcileStarts++;}
         File snapshotFile=null;ScanData additions=new ScanData();Set<String> removed=new HashSet<>();
         Map<String,String> changedParents=new HashMap<>();
-        boolean foldersOnly=(rootEnabled||probeFolderSnapshots)&&!force&&targets==null;
+        // Both scopes use directory stamps for automatic catch-up. Do not populate a second
+        // hash table and child map with every cached leaf merely to check those directories.
+        // A changed directory emits a complete listing; untouched or unreadable ones retain
+        // their old leaves. Explicit verification still checks every cached file.
+        boolean foldersOnly=!force&&targets==null;
         Map<String,Set<String>> listings=new HashMap<>();Set<String> completeListings=new HashSet<>();
         try{
             rootPaths=selectedRoots(rootEnabled);checkCancelled(version);discoveredItems=0;
@@ -791,12 +994,22 @@ public final class FileIndex {
                     if(old!=null&&old.directory==fresh.directory&&old.size==fresh.size&&old.modified==fresh.modified&&!within(fresh.path(),deletedTrees))unchanged.remove();}}
             long completed=targets==null?System.currentTimeMillis():0,duration=SystemClock.elapsedRealtime()-started;
             persistDelta(collapsed,additions,version,completed,duration,targets!=null);
+            List<FileEntry> next=mergeKnownDelta(collapsed,additions.entries);
             boolean watchChanges=targets==null;
             for(String path:collapsed){FileEntry old=entries.get(path);watchChanges|=old!=null&&old.directory;removeTree(path);}
             for(String path:additions.readable)if(!readableDirectories.contains(path))watchChanges=true;
             entries.putAll(additions.entries);readableDirectories.addAll(additions.readable);
-            deniedDirectories.removeAll(additions.readable);snapshot=mergeSnapshot(snapshot,collapsed,additions.entries);
-            if(targets==null){lastScanMillis=completed;scanDurationMillis=duration;scannedThisProcess=true;reconcileNeeded=false;}
+            deniedDirectories.removeAll(additions.readable);snapshot=next;
+            if(targets==null){
+                if(foldersOnly)lastFolderCatchUpRows=source.size();
+                lastScanMillis=completed;scanDurationMillis=duration;scannedThisProcess=true;reconcileNeeded=false;
+                // A folder-stamp check can miss changes during failed-open recovery.
+                // Only explicit full verification (or a completed rebuild) re-enables dating.
+                if(force&&result.optInt("accessErrors")==0) {
+                    uncertainDiscoveryScopes.remove(activeRootMode);
+                    if(!rootEnabled)lastVerifiedSharedElapsed=SystemClock.elapsedRealtime();
+                }
+            }
             if(watchChanges)syncObservers();
             publishStable("","Updated "+(additions.entries.size()+collapsed.size())+" entries. Checked "+result.optInt("checkedRows")+(targets!=null?" affected paths; listed ":force?" cached rows; listed ":" cached folders; listed ")+result.optInt("listedDirectories")+" changed/new folders."
                 +(result.optInt("accessErrors")>0?" Inaccessible entries retained.":""));
@@ -828,9 +1041,12 @@ public final class FileIndex {
         try { worker.execute(operation); } catch (RejectedExecutionException ignored) { }
     }
 
-    private void ensureLoaded() {
+    private boolean ensureLoaded() { return ensureLoaded(false); }
+
+    private boolean ensureLoaded(boolean retry) {
         boolean requestedRoot = rootEnabled;
-        if (activeRootMode != null && activeRootMode == requestedRoot && loaded) return;
+        if (activeRootMode != null && activeRootMode == requestedRoot && loaded && (!cacheLoadFailed || !retry))
+            return !cacheLoadFailed;
         stopObservers();
         synchronized (eventsLock) { pendingEvents.clear(); eventGap = false; }
         if (database != null) database.close();
@@ -842,6 +1058,8 @@ public final class FileIndex {
         deniedDirectories = new HashSet<>();
         snapshot = Collections.emptyList();
         lastScanMillis = 0;
+        lastVerifiedSharedElapsed = 0;
+        discoverySequence = 0;
         scanDurationMillis = 0;
         rootAccessErrors = 0;
         rootExcludedPaths = 0;
@@ -851,10 +1069,15 @@ public final class FileIndex {
         initialObserversPending = false;
         initialCatchUpDeferred = false;
         loaded = false;
+        cacheLoadFailed = false;
         publish(false, 0, 0, 0, "Loading saved filenames…", "");
         try {
             SQLiteDatabase db = database.getWritableDatabase();
+            Runnable probe = cacheLoadProbe;
+            if (probe != null) probe.run();
             loadCachedEntries(db);
+            discoverySequence = readLong(db, "discovery_sequence");
+            if (discoverySequence > 0) loadCachedDiscovery(db);
             try (Cursor cursor = db.rawQuery("SELECT path,readable FROM directories", null)) {
                 while (cursor.moveToNext()) {
                     (cursor.getInt(1) != 0 ? readableDirectories : deniedDirectories).add(cursor.getString(0));
@@ -869,14 +1092,22 @@ public final class FileIndex {
             publishStable("");
             // Give foreground work the first turn after publishing the saved snapshot.
             scheduleInitialObservers(scopeVersion.get());
+            return true;
         } catch (RuntimeException | OutOfMemoryError failure) {
             entries.clear();
             readableDirectories.clear();
             deniedDirectories.clear();
             snapshot = Collections.emptyList();
+            lastScanMillis = 0;
+            scanDurationMillis = 0;
+            cacheLoadFailed = true;
+            uncertainDiscoveryScopes.add(requestedRoot);
             loaded = true;
             SupportLog.record(SupportLog.Event.CACHE_LOAD_FAILED, Boolean.TRUE.equals(activeRootMode), 0, 0);
-            publishStable("Saved index could not be loaded. Refresh to rebuild. " + failureMessage(failure));
+            // An unreadable database is not an empty one. Never run a replacement transaction
+            // on an unverified store merely because reading its completion timestamp failed.
+            publishStable("Saved index could not be loaded. Refresh to retry opening it. " + failureMessage(failure));
+            return false;
         }
     }
 
@@ -934,6 +1165,27 @@ public final class FileIndex {
         } while (rows == pageSize);
     }
 
+    private void loadCachedDiscovery(SQLiteDatabase db) {
+        // Seek by the sparse table's binary primary key, not by offset. The ordinary warm
+        // entry read above is unchanged even after a million-row legacy index is upgraded.
+        String after = "";
+        int count;
+        do {
+            count = 0;
+            try (Cursor cursor = db.rawQuery("SELECT path,first_seen,sequence FROM path_discovery"
+                    + " WHERE path>? ORDER BY path LIMIT 4096", new String[]{after})) {
+                while (cursor.moveToNext()) {
+                    after = cursor.getString(0);
+                    long observedAt = cursor.getLong(1), sequence = cursor.getLong(2);
+                    FileEntry row = entries.get(after);
+                    if (row != null && !row.directory && observedAt > 0 && sequence > 0 && sequence <= discoverySequence)
+                        entries.put(row.withDiscovery(observedAt, sequence));
+                    count++;
+                }
+            }
+        } while (count == 4096);
+    }
+
     private void scan() {
         fullScanStarts++;
         final int version = scopeVersion.get();
@@ -972,6 +1224,8 @@ public final class FileIndex {
             }
             checkCancelled(version);
             long walkFinished=SystemClock.elapsedRealtime();
+            // Rebuilds preserve the existing dates but never assume that a rebuilt row is an arrival.
+            if (discoverySequence > 0) applyDiscoveryDates(found, version, 0, 0, true);
             List<FileEntry> completed = sortedCache(found.entries);
             long completedAt = System.currentTimeMillis();
             long duration = SystemClock.elapsedRealtime() - started;
@@ -985,6 +1239,7 @@ public final class FileIndex {
             deniedDirectories = found.denied;
             snapshot = completed;
             lastScanMillis = completedAt;
+            if(!root)lastVerifiedSharedElapsed=SystemClock.elapsedRealtime();
             scanDurationMillis = duration;
             rootAccessErrors = found.rootAccessErrors;
             rootExcludedPaths = found.rootExcluded;
@@ -992,6 +1247,7 @@ public final class FileIndex {
             scannedThisProcess = true;
             reconcileNeeded = false;
             committed = true;
+            uncertainDiscoveryScopes.remove(activeRootMode);
             SupportLog.record(SupportLog.Event.INDEX_SAVED, root, completed.size(), duration);
             syncObservers();
             publishStable("");
@@ -1094,10 +1350,13 @@ public final class FileIndex {
 
     private void persistAll(ScanData found, List<FileEntry> orderedEntries, long completed, long duration, int version) {
         List<FileEntry> databaseOrder = orderedEntries;
-        if (Boolean.TRUE.equals(activeRootMode)) {
-            // The SQLite primary key is the path. Keep the UI's filename order independent.
-            databaseOrder = new ArrayList<>(orderedEntries);
-            databaseOrder.sort(FileEntry::comparePath);
+        if ((Boolean.TRUE.equals(activeRootMode) || orderedEntries.size() >= LARGE_SNAPSHOT_ROWS)
+                && availableHeapBytes() >= 16L * orderedEntries.size()) {
+            // Keep the UI's filename order independent of path-local writes to the
+            // SQLite primary-key B-tree. Skip the extra array under heap pressure.
+            FileEntry[] pathOrder = orderedEntries.toArray(new FileEntry[0]);
+            Arrays.sort(pathOrder, FileEntry::comparePath);
+            databaseOrder = Arrays.asList(pathOrder);
             checkCancelled(version);
         }
         SQLiteDatabase db = database.getWritableDatabase();
@@ -1134,6 +1393,11 @@ public final class FileIndex {
                     if ((checked++ & 255) == 0) checkCancelled(version);
                     insertDirectory(dirs, path, false);
                 }
+            }
+            if (discoverySequence > 0) {
+                // Only the sparse table is scanned. Keep dates for surviving same-path files.
+                db.execSQL("DELETE FROM path_discovery WHERE NOT EXISTS "
+                        + "(SELECT 1 FROM entries WHERE entries.path=path_discovery.path AND entries.directory=0)");
             }
             writeLong(db, "last_scan", completed);
             writeLong(db, "duration", duration);
@@ -1234,7 +1498,7 @@ public final class FileIndex {
             eventGap = false;
             eventTaskQueued = false;
         }
-        if (closed || !loaded) return;
+        if (closed || !loaded || cacheLoadFailed) return;
         reconcileNeeded |= gap;
         if (changes.isEmpty()) { publishStable(""); return; }
         int version = scopeVersion.get();
@@ -1271,11 +1535,12 @@ public final class FileIndex {
             if(removals.isEmpty()&&additions.entries.isEmpty()){publishStable("");return;}
             int directoryCount=readableDirectories.size()+deniedDirectories.size();
             persistDelta(removals, additions, version);
+            List<FileEntry> next=mergeKnownDelta(removals,additions.entries);
             for (String path : removals) removeTree(path);
             entries.putAll(additions.entries);
             readableDirectories.addAll(additions.readable);
             deniedDirectories.addAll(additions.denied);
-            snapshot = mergeSnapshot(snapshot,removals,additions.entries);
+            snapshot = next;
             if(!additions.readable.isEmpty()||!additions.denied.isEmpty()
                     ||directoryCount!=readableDirectories.size()+deniedDirectories.size())syncObservers();
             publishStable("");
@@ -1289,6 +1554,13 @@ public final class FileIndex {
         }
     }
 
+    private boolean applyDiscoveryDates(ScanData data, int version, long wallTime, long sequence, boolean cancellable) {
+        boolean partialRootBaseline = Boolean.TRUE.equals(activeRootMode) && rootAccessErrors > 0;
+        return IndexDiscoveryDates.apply(entries, readableDirectories, deniedDirectories, data.entries, data.readable,
+                wallTime, sequence, entry -> !partialRootBaseline || watchable(entry.parent),
+                () -> checkWork(version, cancellable));
+    }
+
     private void persistDelta(List<String> removals, ScanData additions, int version) {
         persistDelta(removals,additions,version,0,0);
     }
@@ -1296,6 +1568,15 @@ public final class FileIndex {
         persistDelta(removals,additions,version,completed,duration,false);
     }
     private void persistDelta(List<String> removals,ScanData additions,int version,long completed,long duration,boolean operation) {
+        // Update the private delta, not the visible generation. A failed commit cannot leak dates.
+        long observedAt = lastScanMillis > 0 && !uncertainDiscoveryScopes.contains(activeRootMode)
+                ? System.currentTimeMillis() : 0;
+        // A commit ordinal orders actual observations even when a user adjusts the clock.
+        // Keep the recorded wall time real; only commit the next ordinal if something was discovered.
+        long nextDiscovery = discoverySequence == Long.MAX_VALUE ? 0 : discoverySequence + 1;
+        boolean discovered = (observedAt > 0 || discoverySequence > 0)
+                && applyDiscoveryDates(additions, version, observedAt, nextDiscovery, operation || completed > 0);
+        boolean hasDatedRows = discovered || discoverySequence > 0;
         SQLiteDatabase db = database.getWritableDatabase();
         db.beginTransaction();
         try {
@@ -1306,6 +1587,7 @@ public final class FileIndex {
                 // Binary prefix range preserves case and literal %, _ and backslash names.
                 db.delete("entries", "path=? OR (path>=? AND path<?)", arguments);
                 db.delete("directories", "path=? OR (path>=? AND path<?)", arguments);
+                if(hasDatedRows) db.delete("path_discovery", "path=? OR (path>=? AND path<?)", arguments);
             }
             try (SQLiteStatement insert = db.compileStatement("INSERT OR REPLACE INTO entries(path,directory,size,modified) VALUES(?,?,?,?)");
                  SQLiteStatement dirs = db.compileStatement("INSERT OR REPLACE INTO directories(path,readable) VALUES(?,?)")) {
@@ -1313,11 +1595,23 @@ public final class FileIndex {
                 for (String path : additions.readable) insertDirectory(dirs, path, true);
                 for (String path : additions.denied) insertDirectory(dirs, path, false);
             }
+            if(hasDatedRows) try(SQLiteStatement insert = db.compileStatement(
+                    "INSERT OR REPLACE INTO path_discovery(path,first_seen,sequence) VALUES(?,?,?)")) {
+                for(FileEntry entry : additions.entries.values()) {
+                    if(entry.discoverySequence() == 0) continue;
+                    insert.bindString(1, entry.path());
+                    insert.bindLong(2, entry.firstSeen());
+                    insert.bindLong(3, entry.discoverySequence());
+                    insert.execute();
+                }
+            }
             checkWork(version, false);
+            if(discovered)writeLong(db,"discovery_sequence",nextDiscovery);
             if(completed>0){checkCancelled(version);writeLong(db,"last_scan",completed);writeLong(db,"duration",duration);}
             if(completed>0||operation){Runnable probe=transactionProbe;if(probe!=null)probe.run();checkCancelled(version);}
             db.setTransactionSuccessful();
         } finally { db.endTransaction(); }
+        if(discovered)discoverySequence=nextDiscovery;
     }
 
     private void removeTree(String path) {
@@ -1344,6 +1638,7 @@ public final class FileIndex {
     }
 
     private String stableStatus() {
+        if (cacheLoadFailed) return "Saved index unavailable. Refresh to try again.";
         if (lastScanMillis == 0) return rootEnabled ? "Root index is empty. Refresh to index /data, /system and other folders."
                 : "Shared-storage index is empty. Refresh to index accessible folders.";
         if (Boolean.TRUE.equals(activeRootMode)) {
@@ -1370,20 +1665,32 @@ public final class FileIndex {
         });
     }
 
-    private static List<FileEntry> sorted(FileEntryTable values) {
-        List<FileEntry> result = new ArrayList<>(values.values());
-        result.sort(ORDER);
-        return Collections.unmodifiableList(result);
+    private static long availableHeapBytes() {
+        Runtime memory = Runtime.getRuntime();
+        return memory.maxMemory() - memory.totalMemory() + memory.freeMemory();
     }
 
     private static List<FileEntry> sortedCache(FileEntryTable entries) {
-        Runtime memory = Runtime.getRuntime();
-        long available = memory.maxMemory() - memory.totalMemory() + memory.freeMemory();
-        if (entries.size() < 65_536 || available < 24L * entries.size()
-                || memory.availableProcessors() < 4) return sorted(entries);
         FileEntry[] ordered = entries.values().toArray(new FileEntry[0]);
-        Arrays.parallelSort(ordered, ORDER);
-        return Collections.unmodifiableList(Arrays.asList(ordered));
+        if (ordered.length >= LARGE_SNAPSHOT_ROWS && availableHeapBytes() >= 24L * ordered.length
+                && Runtime.getRuntime().availableProcessors() >= 4) Arrays.parallelSort(ordered, ORDER);
+        else Arrays.sort(ordered, ORDER);
+        return IndexLeafSnapshot.takeOrderedArray(ordered);
+    }
+
+    /** Must run before applying the delta to the worker-owned path table. */
+    private List<FileEntry> mergeKnownDelta(List<String> removals,FileEntryTable additions) {
+        if(removals.size()+additions.size()<=IndexLeafSnapshot.MAX_SPARSE_EDITS){
+            List<FileEntry> leaves = new ArrayList<>(removals.size());
+            for(String path:removals){
+                FileEntry old=entries.get(path);
+                if(old==null||old.directory)return mergeSnapshot(snapshot,removals,additions);
+                leaves.add(old);
+            }
+            List<FileEntry> next=IndexLeafSnapshot.patch(snapshot,leaves,additions,ORDER);
+            if(next!=null)return next;
+        }
+        return mergeSnapshot(snapshot,removals,additions);
     }
 
     /** Keep existing order and sort only the delta; published snapshots remain immutable. */
@@ -1479,14 +1786,22 @@ public final class FileIndex {
     }
 
     private static final class Database extends SQLiteOpenHelper {
-        Database(Context context, boolean root, String prefix) { super(context, prefix + (root ? "root-filenames.db" : "shared-filenames.db"), null, 1); }
+        Database(Context context, boolean root, String prefix) { super(context, prefix + (root ? "root-filenames.db" : "shared-filenames.db"), null, 2); }
         @Override public void onCreate(SQLiteDatabase db) {
             db.execSQL("CREATE TABLE entries(path TEXT PRIMARY KEY COLLATE BINARY,directory INTEGER NOT NULL,size INTEGER NOT NULL,modified INTEGER NOT NULL)");
             db.execSQL("CREATE TABLE directories(path TEXT PRIMARY KEY COLLATE BINARY,readable INTEGER NOT NULL)");
             db.execSQL("CREATE TABLE metadata(name TEXT PRIMARY KEY,value INTEGER NOT NULL)");
+            createDiscoveryTable(db);
         }
         @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-            throw new IllegalStateException("Unsupported index database version " + oldVersion + " to " + newVersion);
+            if (oldVersion == 1 && newVersion == 2) {
+                // Android wraps onUpgrade in a transaction. No copying, backfill or scan.
+                createDiscoveryTable(db);
+            } else throw new IllegalStateException("Unsupported index database version " + oldVersion + " to " + newVersion);
+        }
+        private static void createDiscoveryTable(SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE path_discovery(path TEXT PRIMARY KEY COLLATE BINARY,"
+                    + "first_seen INTEGER NOT NULL,sequence INTEGER NOT NULL) WITHOUT ROWID");
         }
     }
 }

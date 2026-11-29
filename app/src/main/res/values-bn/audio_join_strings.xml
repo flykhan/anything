@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_join_title">অডিও ক্লিপ জোড়া দিন</string>
+    <string name="audio_join_intro">নতুন M4A ফাইলে একটি ক্লিপের পর আরেকটি চলবে। মূল ফাইল দুটো অপরিবর্তিত থাকবে।</string>
+    <string name="audio_join_searching">M4A ফাইল খোঁজা হচ্ছে…</string>
+    <string name="audio_join_empty">এই ফোল্ডারে আরেকটি M4A ফাইল সরিয়ে আনুন বা কপি করুন, তারপর আবার অডিও ক্লিপ জোড়া দেওয়ার অপশন খুলুন।</string>
+    <string name="audio_join_choose">দ্বিতীয় যে M4A ফাইলটি চলবে, সেটি বেছে নিন।</string>
+    <string name="audio_join_selected">দ্বিতীয় ক্লিপ: %1$s</string>
+    <string name="audio_join_cancel">বাতিল</string>
+    <string name="audio_join_review">জোড়া দেওয়ার ক্রম দেখুন</string>
+    <string name="audio_join_change">ক্লিপ বদলান</string>
+    <string name="audio_join_save">কপি সংরক্ষণ করুন</string>
+    <string name="audio_join_done">হয়েছে</string>
+    <string name="audio_join_checking">দুটি অডিও ক্লিপ যাচাই করা হচ্ছে…</string>
+    <string name="audio_join_order">১. %1$s\n২. %2$s\n\nমোট সময় %3$s। আবার এনকোড না করে মূল ফাইলের পাশে কপি সংরক্ষণ করুন। ট্যাগ ও কভার ছবি কপি হবে না।</string>
+    <string name="audio_join_copying">এনকোড করা অডিও কপি ও যাচাই করা হচ্ছে…</string>
+    <string name="audio_join_saved">আবার এনকোড না করেই সংরক্ষণ করা হয়েছে।\n%1$s</string>
+    <string name="audio_join_canceling">বাতিল করা হচ্ছে…</string>
+    <string name="audio_join_finishing">সংরক্ষণ শেষ হচ্ছে…</string>
+    <string name="audio_join_canceled">জোড়া দেওয়া বাতিল হয়েছে। কোনো কপি সংরক্ষিত হয়নি।</string>
+    <string name="audio_join_folder_error">এই অডিও ফোল্ডারটি পড়া যায়নি।</string>
+    <string name="audio_join_verify_error">এই AAC ক্লিপগুলো যাচাই করা যায়নি। কোনো ফাইল পরিবর্তন হয়নি।</string>
+    <string name="audio_join_save_error">জোড়া দেওয়া কপি সংরক্ষণ করা যায়নি। মূল ফাইল দুটো আগের মতোই আছে।</string>
+    <string name="audio_join_busy">ফাইল ব্যবহারে ব্যস্ত। আবার চেষ্টা করুন।</string>
+    <string name="audio_join_mismatch">একই সেটিংসের দুটি এক-ট্র্যাক AAC-LC M4A বেছে নিন: 44.1 বা 48 kHz, মনো বা স্টেরিও। সময় সম্পাদনা বা এনকোডিং বিলম্ব থাকলে আবার এনকোড না করে জোড়া দেওয়া যাবে না।</string>
+    <string name="audio_join_packet_count">জোড়া দিতে ১ থেকে ২,০০,০০০টি AAC প্যাকেট প্রয়োজন।</string>
+    <string name="audio_join_timing">কোনো অডিও ক্লিপে বিরতি আছে, শুরুর সময় শূন্য নয়, অথবা শেষ AAC প্যাকেটটি অসম্পূর্ণ।</string>
+    <string name="audio_join_unverified">জোড়া দেওয়া অডিও যাচাই করা যায়নি। কোনো কপি সংরক্ষিত হয়নি।</string>
+</resources>

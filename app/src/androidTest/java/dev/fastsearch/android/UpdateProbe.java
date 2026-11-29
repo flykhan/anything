@@ -17,10 +17,10 @@ import java.util.function.BooleanSupplier;
 
 /** Offline add/change/delete, no-op reuse and cancelled transaction tests on isolated caches. */
 public final class UpdateProbe extends Instrumentation {
-    private boolean includeRoot=true,folderSnapshots,liveOnly;private Activity foreground;private Context target;private File fixture;private String id;private FileIndex index;private int assertions;
+    private boolean includeRoot=true,liveOnly;private Activity foreground;private Context target;private File fixture;private String id;private FileIndex index;private int assertions;
     private final List<String> ids=new ArrayList<>();private final StringBuilder report=new StringBuilder();
     @Override public void onCreate(Bundle args){super.onCreate(args);includeRoot=args==null||!"false".equals(args.getString("root"));liveOnly=args!=null&&"live".equals(args.getString("phase"));start();}
-    @Override public void onStart(){boolean passed=false;try{target=getTargetContext();foreground=startActivitySync(new android.content.Intent(target,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("permissionProbe",true));if(!liveOnly){exercise(false);folderSnapshots=true;exercise(false);folderSafety();folderSnapshots=false;if(includeRoot)exercise(true);}discovery(false);if(includeRoot)discovery(true);passed=true;}
+    @Override public void onStart(){boolean passed=false;try{target=getTargetContext();foreground=startActivitySync(new android.content.Intent(target,MainActivity.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("permissionProbe",true));if(!liveOnly){exercise(false);folderSafety();loadRecovery();if(includeRoot)exercise(true);}discovery(false);if(includeRoot)discovery(true);passed=true;}
         catch(Throwable failure){java.io.StringWriter trace=new java.io.StringWriter();failure.printStackTrace(new java.io.PrintWriter(trace));report.append(trace);}
         finally{try{cleanup();}catch(Exception failure){passed=false;report.append("Cleanup: ").append(failure);}}
         Bundle result=new Bundle();result.putBoolean("passed",passed);result.putInt("assertions",assertions);
@@ -54,8 +54,9 @@ public final class UpdateProbe extends Instrumentation {
         check(find(moved)!=null&&find(added)!=null&&find(addedFolder)!=null,"new renamed and nested paths indexed");
         check(find(changed)!=null&&find(changed).size==changed.length(),"changed file metadata updated");
         check(find(new File(docs,"loop"))==null,"reconcile does not index or traverse symlink loop");
-        check(find(replaced)==null,"cached file replaced by symlink is removed from both snapshot formats");
+        check(find(replaced)==null,"cached file replaced by symlink is removed from the folder-only snapshot");
         check(index.getState().status.contains("Checked 2 cached folders"),"automatic catch-up checks folders instead of every cached file");
+        check(index.folderCatchUpRowsForProbe()==2,"automatic catch-up passes only directory rows to the worker");
         check(!index.needsCatchUp(),"completed catch-up is not requested again on Activity return");
         long caughtUp=index.getState().lastScanMillis;List<FileEntry> same=index.getState().entries;
         int checks=index.wholeReconcileStartsForProbe();for(int n=0;n<8;n++)index.checkChanges();SystemClock.sleep(350);
@@ -101,11 +102,51 @@ public final class UpdateProbe extends Instrumentation {
             if(message.has("listing")){if(message.optBoolean("complete"))complete.set(true);if(message.getJSONArray("seen").length()==256){chunk.set(true);stop.set(true);}}});
         check(chunk.get()&&!complete.get()&&result.getInt("accessErrors")>0,"partial names chunk never marks a failed listing complete");delete(fixture);fixture=null;
     }
+    private void loadRecovery()throws Exception{
+        id="IndexProbeLoad"+SystemClock.elapsedRealtimeNanos();ids.add(id);
+        fixture=new File(target.getCacheDir(),"IndexProbe-Load-"+SystemClock.elapsedRealtimeNanos()).getCanonicalFile();
+        check(fixture.mkdir(),"create isolated cache failure fixture");
+        File saved=new File(fixture,"saved.txt"),added=new File(fixture,"added.txt");
+        write(saved,"committed");
+        index=open(false);index.startScan();
+        await(()->!index.hasPendingWork()&&index.getState().lastScanMillis>0,"seed an existing completed database");
+        long baseline=index.getState().lastScanMillis;int rows=index.getState().entries.size();close();
+        write(added,"after initial save");
+        index=open(false);
+        index.setCacheLoadProbe(()->{throw new android.database.sqlite.SQLiteException("Injected cache read failure");});
+        index.load();await(()->!index.hasPendingWork()&&!index.getState().error.isEmpty(),"load failure surfaced");
+        check(!index.needsCatchUp(),"unreadable store is not treated as an empty index");
+        index.refresh();await(()->!index.hasPendingWork(),"explicit refresh retries failed cache open");
+        check(index.fullScanStartsForProbe()==0&&index.wholeReconcileStartsForProbe()==0,
+                "failed retry never replaces saved rows");
+        try{index.reconcilePaths(java.util.Collections.singletonList(added.getPath())).get(10,TimeUnit.SECONDS);
+            throw new AssertionError("delta must not write to an unreadable saved index");}
+        catch(java.util.concurrent.ExecutionException expected){check(expected.getCause() instanceof java.io.IOException,"delta reports unavailable saved index");}
+        File dbFile=target.getDatabasePath(id+"-shared-filenames.db");
+        try(android.database.sqlite.SQLiteDatabase db=android.database.sqlite.SQLiteDatabase.openDatabase(dbFile.getPath(),null,
+                android.database.sqlite.SQLiteDatabase.OPEN_READONLY);
+                android.database.Cursor savedRows=db.rawQuery("SELECT count(*) FROM entries",null);
+                android.database.Cursor savedTime=db.rawQuery("SELECT value FROM metadata WHERE name='last_scan'",null)){
+            check(savedRows.moveToFirst()&&savedRows.getInt(0)==rows,"failed load plus refresh and delta preserve existing rows");
+            check(savedTime.moveToFirst()&&savedTime.getLong(0)==baseline,"failed load never advances completion stamp");
+        }
+        index.setCacheLoadProbe(null);index.refresh();
+        await(()->!index.hasPendingWork()&&index.getState().lastScanMillis>=baseline,"readable store reopens");
+        check(find(saved)!=null&&find(added)!=null&&index.fullScanStartsForProbe()==0,
+                "retry restores and incrementally reconciles instead of replacing the cache");
+        close();delete(fixture);fixture=null;
+    }
     private void discovery(boolean root)throws Exception{
         id="IndexProbeDiscover"+SystemClock.elapsedRealtimeNanos();ids.add(id);
         fixture=new File(target.getCacheDir(),"IndexProbe-Discover-"+SystemClock.elapsedRealtimeNanos()).getCanonicalFile();
         check(fixture.mkdir(),"create discovery fixture");File folder=new File(fixture,"Download");check(folder.mkdir(),"create download fixture");
+        File screenshots=new File(fixture,"DCIM/Screenshots");
+        check(screenshots.mkdirs(),"seed an existing alternate screenshot folder");
+        // Crowd the 128 stat candidates so this deep, fixed-path folder cannot be saved
+        // accidentally by the generic breadth-first shortlist. FileObserver is off here.
+        for(int i=0;i<135;i++)check(new File(fixture,"S"+i).mkdir(),"seed short folder");
         File deleted=new File(folder,"delete-offline.txt");write(deleted,"old");
+        File edited=new File(folder,"app-edits-existing.txt");write(edited,"original");
         index=open(root);index.startScan();await(()->index.getState().lastScanMillis>0&&!index.hasPendingWork(),"discovery baseline");
         int whole=index.wholeReconcileStartsForProbe(),full=index.fullScanStartsForProbe();
         check(NativeDiscovery.availableForProbe(),"C++ discovery library is loaded");
@@ -127,6 +168,22 @@ public final class UpdateProbe extends Instrumentation {
         index.discoverOnOpen(fixture.getPath());
         await(()->!index.hasPendingWork()&&find(elsewhere)!=null,"index new move destination");
         check(index.getState().watchCount==0,"tests use foreground discovery without FileObserver");
+        long dcimStamp=screenshots.getParentFile().lastModified();
+        File capture=new File(screenshots,"Imported screenshot.png");
+        write(capture,"owned screenshot marker");
+        long sourceTime=(System.currentTimeMillis()-100_000)/1000*1000;
+        check(capture.setLastModified(sourceTime),"an external import may preserve an older source mtime");
+        check(screenshots.setLastModified(System.currentTimeMillis()+9000)&&screenshots.getParentFile().lastModified()==dcimStamp,
+                "only the pre-existing Screenshots directory changed, not DCIM");
+        awaitForeground(null,()->find(capture)!=null,"alternate screenshot folder in global Search");
+        check(find(capture).modified==sourceTime,"discovery preserves the real file mtime for Modified sort");
+        File downloaded=new File(folder,"Downloaded document.txt");
+        write(downloaded,"owned download marker");
+        long savedSourceTime=sourceTime-100_000;
+        check(downloaded.setLastModified(savedSourceTime)&&folder.setLastModified(System.currentTimeMillis()+11000),
+                "external downloader preserved the source mtime under Download");
+        awaitForeground(null,()->find(downloaded)!=null,"download appears in global Search even with old mtime");
+        check(find(downloaded).modified==savedSourceTime,"newly downloaded is not the same as recently modified");
         String foreground=folder.getPath();
         index.probeForegroundChanges(foreground);
         await(()->!index.hasPendingWork(),"foreground stamp baseline");
@@ -148,6 +205,13 @@ public final class UpdateProbe extends Instrumentation {
                 .append(createMs).append('/').append(renameMs).append('/').append(moveMs).append('/').append(deleteMs).append('\n');
         index.setProbeLiveWatching(true);index.refresh();await(()->!index.hasPendingWork(),"enable live watches");
         check(index.getState().watchCount>0,"shared and root mode request live watches");
+        long editedTime=(System.currentTimeMillis()+20_000)/1000*1000;
+        long unchangedParentStamp=folder.lastModified();
+        write(edited,"new contents, written in place");
+        check(edited.setLastModified(editedTime)&&folder.lastModified()==unchangedParentStamp,
+                "editing an existing file preserves the parent directory stamp");
+        await(()->find(edited)!=null&&find(edited).modified==editedTime&&find(edited).size==edited.length(),
+                "live watch catches content-only edits and preserves true mtime");
         File live=new File(folder,"live.txt");start=SystemClock.elapsedRealtime();write(live,"live");
         await(()->find(live)!=null,"live event reaches index without reopen or scan");long liveLatency=SystemClock.elapsedRealtime()-start;
         check(live.delete(),"delete live fixture");await(()->find(live)==null,"live deletion reaches index");
@@ -166,7 +230,7 @@ public final class UpdateProbe extends Instrumentation {
         }
         throw new AssertionError("Foreground check timed out: "+label);
     }
-    private FileIndex open(boolean root)throws Exception{FileIndex opened=FileIndex.forProbe(target,fixture,id);opened.setProbeLiveWatching(false);opened.setProbeFolderSnapshots(folderSnapshots);opened.setRootEnabled(root);return opened;}
+    private FileIndex open(boolean root)throws Exception{FileIndex opened=FileIndex.forProbe(target,fixture,id);opened.setProbeLiveWatching(false);opened.setRootEnabled(root);return opened;}
     private FileEntry find(File file){String path=file.getAbsolutePath();for(FileEntry entry:index.getState().entries)if(entry.path().equals(path))return entry;return null;}
     private void close()throws Exception{index.shutdown();check(index.awaitShutdown(15_000),"index workers and helper stop");index=null;}
     private void await(BooleanSupplier condition,String label){long deadline=SystemClock.elapsedRealtime()+30_000;while(SystemClock.elapsedRealtime()<deadline){if(condition.getAsBoolean())return;SystemClock.sleep(50);}FileIndex.State state=index.getState();throw new AssertionError("Timed out: "+label+"; root="+index.isRootEnabled()+"; scanning="+state.scanning+"; status="+state.status+"; error="+state.error);}

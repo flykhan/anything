@@ -28,42 +28,46 @@ final class QuickPreviewSwipe extends FrameLayout {
         setClickable(previous!=null||next!=null);
     }
 
-    @Override public boolean onInterceptTouchEvent(MotionEvent event){
-        switch(event.getActionMasked()){
-            case MotionEvent.ACTION_DOWN:
-                startX=event.getX();startY=event.getY();dragging=false;
-                armed=(previous!=null||next!=null)&&allowSwipe.getAsBoolean()&&allowPaging.getAsBoolean();
-                break;
-            case MotionEvent.ACTION_MOVE:
-                if(!armed||!allowPaging.getAsBoolean()||!allowSwipe.getAsBoolean())break;
-                float dx=event.getX()-startX,dy=event.getY()-startY;
-                if(Math.abs(dy)>slop&&Math.abs(dy)>=Math.abs(dx)){armed=false;break;}
-                if(Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.5f){
-                    if((dx<0?next:previous)==null){armed=false;break;}
-                    dragging=true;return true;
-                }
-                break;
-            case MotionEvent.ACTION_POINTER_DOWN: case MotionEvent.ACTION_CANCEL: case MotionEvent.ACTION_UP:
-                armed=false;break;
+    // A scrolling child may disallow parent interception for the next DOWN while
+    // its fling is settling. Observe the stream here, without bypassing child
+    // scroll/selection until a new, clearly horizontal gesture is established.
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            startX=event.getX();startY=event.getY();dragging=false;
+            armed=event.getPointerCount()==1&&(previous!=null||next!=null)
+                    &&allowSwipe.getAsBoolean()&&allowPaging.getAsBoolean();
+            return super.dispatchTouchEvent(event);
         }
-        return false;
-    }
-
-    @Override public boolean onTouchEvent(MotionEvent event){
         if(dragging){
-            switch(event.getActionMasked()){
-                case MotionEvent.ACTION_POINTER_DOWN: case MotionEvent.ACTION_CANCEL:
-                    armed=false;dragging=false;return true;
-                case MotionEvent.ACTION_UP:
-                    float dx=event.getX()-startX,dy=event.getY()-startY;
-                    Runnable go=dx<0?next:previous;
-                    if(armed&&allowPaging.getAsBoolean()&&go!=null&&Math.abs(dx)>=threshold
-                            &&Math.abs(dx)>Math.abs(dy)*1.5f)post(go);
-                    armed=false;dragging=false;return true;
+            if(action==MotionEvent.ACTION_POINTER_DOWN||action==MotionEvent.ACTION_POINTER_UP)armed=false;
+            if(action==MotionEvent.ACTION_UP){
+                float dx=event.getX()-startX,dy=event.getY()-startY;
+                Runnable go=dx<0?next:previous;
+                if(armed&&event.getPointerCount()==1&&allowPaging.getAsBoolean()
+                        &&go!=null&&Math.abs(dx)>=threshold&&Math.abs(dx)>Math.abs(dy)*1.5f)post(go);
             }
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)armed=dragging=false;
             return true;
         }
-        return super.onTouchEvent(event);
+        if(action==MotionEvent.ACTION_MOVE&&armed){
+            float dx=event.getX()-startX,dy=event.getY()-startY;
+            if(event.getPointerCount()!=1||!allowPaging.getAsBoolean()||!allowSwipe.getAsBoolean()
+                    ||Math.abs(dy)>slop&&Math.abs(dy)>=Math.abs(dx))armed=false;
+            else if(Math.abs(dx)>slop*2&&Math.abs(dx)>Math.abs(dy)*1.5f){
+                if((dx<0?next:previous)==null)armed=false;
+                else{
+                    dragging=true;
+                    MotionEvent cancel=MotionEvent.obtain(event);
+                    try{cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);}
+                    finally{cancel.recycle();}
+                    return true;
+                }
+            }
+        }
+        if(action==MotionEvent.ACTION_POINTER_DOWN||action==MotionEvent.ACTION_POINTER_UP
+                ||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP)armed=false;
+        return super.dispatchTouchEvent(event);
     }
 
     @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info){

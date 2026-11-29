@@ -26,6 +26,7 @@ final class ExternalFileActions {
         String ext = dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
         switch (ext) {
             case "apk": return ApkInstallAction.MIME;
+            case "epub": return "application/epub+zip";
             case "7z": return "application/x-7z-compressed";
             case "rar": return "application/vnd.rar";
             case "tar": return "application/x-tar";
@@ -34,9 +35,10 @@ final class ExternalFileActions {
             case "bz2": case "tbz": case "tbz2": return "application/x-bzip2";
             case "zst": case "zstd": return "application/zstd";
             case "md": case "log": case "ini": return "text/plain";
-            case "mkv": return "video/x-matroska";
             default:
                 String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+                String videoType = VideoFormats.outgoingMime(ext, type);
+                if (videoType != null) return videoType;
                 return type == null ? (CodeSyntax.known(name) ? "text/plain" : "application/octet-stream") : type;
         }
     }

@@ -21,7 +21,9 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
             .comparing((CleanerSheet.Row row)->!row.suggestedReview)
             .thenComparing(Comparator.comparingLong((CleanerSheet.Row row)->row.entry.size).reversed())
             .thenComparing((a,b)->a.entry.comparePath(b.entry));
-    static final CleanerReviewScanner INSTANCE=new CleanerReviewScanner();
+    private final FileIndex index;
+    static final CleanerReviewScanner INSTANCE=new CleanerReviewScanner(null);
+    static CleanerReviewScanner using(FileIndex index){return new CleanerReviewScanner(index);}
 
     @Override public CleanerSheet.Result scan(CleanerSheet.Request request,BooleanSupplier cancelled,
                                               CleanerSheet.Progress progress)throws IOException {
@@ -32,11 +34,21 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
         CleanerRules.Filter filter=new CleanerRules.Filter(request.sharedRoots,request.minimumAgeMillis,
                 request.minimumBytes,selected,request.extensions,request.excludedFolders);
         long now=System.currentTimeMillis();
+        List<String> scopes=selected==null?request.sharedRoots:java.util.Collections.singletonList(selected);
+        java.util.function.Predicate<String> allowed=path->{
+            if(!CleanerSheet.allowedScope(request.sharedRoots,path))return false;
+            for(String excluded:request.excludedFolders)
+                if(CleanerIndexedCandidates.inside(path,excluded))return false;
+            return true;
+        };
+        FileIndex.CleanerSnapshot saved=index==null?null:index.cleanerSnapshot(scopes,allowed,cancelled);
+        if(saved!=null&&(!CleanerIndexedCandidates.directScopes(scopes)||!index.checkCleanerSnapshot(saved)))saved=null;
+        final FileIndex.CleanerSnapshot candidateSource=saved;
         if(request.mode==CleanerSheet.Mode.DUPLICATES){
             ArrayList<FileEntry> candidates=new ArrayList<>();
             int[] characters={0};
             boolean[] clipped={false};
-            WalkTotals visited=walk(request,cancelled,progress,entry->{
+            WalkTotals visited=discover(candidateSource,scopes,allowed,cancelled,progress,entry->{
                 if(!filter.accepts(entry,now))return;
                 int retained=entry.parent.length()+2*entry.name.length();
                 if(candidates.size()>=DuplicateFinder.Limits.DEFAULT.maxRows
@@ -47,12 +59,22 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
             CleanerScopedWalk.checkpoint(cancelled);
             visited.limited|=clipped[0];
             progress.changed("Comparing file contents",visited.visited);
-            return duplicates(CleanerDuplicates.scan(candidates,cancelled),visited,cancelled);
+            DuplicateFinder.Result checked=candidateSource==null?CleanerDuplicates.scan(candidates,cancelled)
+                    :CleanerDuplicates.scanIndexed(candidates,cancelled);
+            requireCurrent(candidateSource);
+            return duplicates(checked,visited,cancelled);
         }
 
         PriorityQueue<CleanerSheet.Row> best=new PriorityQueue<>(64,INTEREST.reversed());
         long[] matched={0};
-        WalkTotals visited=walk(request,cancelled,progress,entry->{
+        WalkTotals visited=discover(candidateSource,scopes,allowed,cancelled,progress,entry->{
+            if(request.mode==CleanerSheet.Mode.LARGE||request.mode==CleanerSheet.Mode.SCREENSHOTS){
+                if(!filter.accepts(entry,now)||!inReviewCategory(request.mode,entry))return;
+                matched[0]++;
+                addCandidate(best,new CleanerSheet.Row(entry,request.mode==CleanerSheet.Mode.LARGE
+                        ?"Large file":"Image in a Screenshots folder",false));
+                return;
+            }
             CleanerRules.Match match=CleanerRules.classify(entry,now,filter);
             CleanerRecommendations.Item recommendation=CleanerRecommendations.classify(entry,now,filter,false);
             boolean junk=CleanerRecommendations.isLikelyJunk(recommendation);
@@ -67,37 +89,80 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
             matched[0]++;
             CleanerSheet.Row row=new CleanerSheet.Row(entry,recommendation==null?match.reason.label:recommendation.reason,
                     request.mode==CleanerSheet.Mode.TEMP_CACHE&&junk);
-            if(best.size()<MAX_ROWS)best.add(row);
-            else if(INTEREST.compare(row,best.peek())<0){best.poll();best.add(row);}
+            addCandidate(best,row);
         });
         CleanerScopedWalk.checkpoint(cancelled);
         ArrayList<CleanerSheet.Row> rows=new ArrayList<>(best);rows.sort(INTEREST);
-        return new CleanerSheet.Result(rows,visited.visited,visited.skipped,visited.limited||matched[0]>MAX_ROWS);
+        if(candidateSource!=null){
+            progress.changed("Checking the current files",visited.visited);
+            boolean secondPrecision=android.os.Build.VERSION.SDK_INT<27;
+            long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(6);
+            java.util.Iterator<CleanerSheet.Row> selectedRows=rows.iterator();
+            while(selectedRows.hasNext()){
+                CleanerScopedWalk.checkpoint(cancelled);
+                CleanerSheet.Row row=selectedRows.next();
+                if(System.nanoTime()-deadline>=0||!CleanerIndexedCandidates.stillCurrent(row.entry,secondPrecision)){
+                    selectedRows.remove();visited.skipped++;visited.limited=true;
+                }
+            }
+        }
+        requireCurrent(candidateSource);
+        return new CleanerSheet.Result(rows,java.util.Collections.emptyList(),visited.visited,visited.skipped,
+                visited.limited||matched[0]>MAX_ROWS,visited.indexed);
+    }
+
+    private static void addCandidate(PriorityQueue<CleanerSheet.Row> best,CleanerSheet.Row row){
+        if(best.size()<MAX_ROWS)best.add(row);
+        else if(INTEREST.compare(row,best.peek())<0){best.poll();best.add(row);}
+    }
+
+    static boolean inReviewCategory(CleanerSheet.Mode mode,FileEntry entry){
+        if(entry.directory)return false;
+        if(mode==CleanerSheet.Mode.LARGE)return entry.size>=100L*1024*1024;
+        if(mode!=CleanerSheet.Mode.SCREENSHOTS||FileTypes.category(entry)!=6)return false;
+        for(String segment:entry.parent.split("/"))if(segment.equalsIgnoreCase("Screenshots"))return true;
+        return false;
     }
 
     static final class WalkTotals {
         long visited,skipped;
-        boolean limited;
+        boolean limited,indexed;
     }
 
-    private static WalkTotals walk(CleanerSheet.Request request,BooleanSupplier cancelled,
-                                   CleanerSheet.Progress progress,java.util.function.Consumer<FileEntry> consumer)
-            throws IOException{
+    private void requireCurrent(FileIndex.CleanerSnapshot saved)throws IOException{
+        if(saved!=null&&!index.cleanerScopeCurrent(saved.version))
+            throw new IOException("File access changed. Scan the current folder again.");
+    }
+
+    private static WalkTotals discover(FileIndex.CleanerSnapshot saved,List<String> scopes,
+            java.util.function.Predicate<String> allowed,BooleanSupplier cancelled,
+            CleanerSheet.Progress progress,java.util.function.Consumer<FileEntry> consumer)throws IOException{
+        if(saved==null)return walk(scopes,allowed,cancelled,progress,consumer);
+        progress.changed("Checking the recent file index",0);
+        long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(25);
+        CleanerIndexedCandidates.Counts reviewed=CleanerIndexedCandidates.visit(saved.entries,scopes,allowed,
+                CleanerScopedWalk.MAX_NODES,deadline,cancelled,consumer,
+                count->progress.changed("Checking the recent file index",count));
         WalkTotals total=new WalkTotals();
+        total.indexed=true;total.visited=reviewed.visited;total.limited=reviewed.limited;
+        return total;
+    }
+
+    private static WalkTotals walk(List<String> scopes,java.util.function.Predicate<String> allowed,
+                                   BooleanSupplier cancelled,CleanerSheet.Progress progress,
+                                   java.util.function.Consumer<FileEntry> consumer)throws IOException {
+        WalkTotals total=new WalkTotals();
+        progress.changed("Reading folders directly",0);
         boolean readable=false;
         long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(25);
-        List<String> scopes=request.scope==null?request.sharedRoots:java.util.Collections.singletonList(request.scope);
         for(String scope:scopes){
             CleanerScopedWalk.checkpoint(cancelled);
             int remaining=CleanerScopedWalk.MAX_NODES-(int)total.visited;
             if(remaining<=0||System.nanoTime()-deadline>=0){total.limited=true;break;}
             try{
                 CleanerScopedWalk volume=CleanerScopedWalk.scan(Paths.get(scope),remaining,deadline,path->{
-                    if(!CleanerSheet.allowedScope(request.sharedRoots,path))return false;
-                    for(String excluded:request.excludedFolders)
-                        if(path.equals(excluded)||path.startsWith(excluded+"/"))return false;
-                    return path.equals(scope)||path.startsWith(scope+"/");
-                },cancelled,consumer,count->progress.changed("Reading file details",total.visited+count));
+                    return allowed.test(path)&&CleanerIndexedCandidates.inside(path,scope);
+                },cancelled,consumer,count->progress.changed("Reading folders directly",total.visited+count));
                 total.visited+=volume.visited;
                 total.skipped+=volume.skipped;
                 total.limited|=volume.limited;
@@ -151,7 +216,7 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
         }
         long skipped=visited.skipped+verified.inaccessible+verified.changed+verified.outOfScope;
         return new CleanerSheet.Result(display,reviews,visited.visited,skipped,
-                clipped||visited.limited||verified.isPartial()||verified.outOfScope>0);
+                clipped||visited.limited||verified.isPartial()||verified.outOfScope>0,visited.indexed);
     }
 
     private static String keepReason(DuplicateFinder.KeepReason reason){
@@ -167,5 +232,5 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
         }
     }
 
-    private CleanerReviewScanner(){}
+    private CleanerReviewScanner(FileIndex index){this.index=index;}
 }

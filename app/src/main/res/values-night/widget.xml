@@ -2,4 +2,6 @@
 <resources>
     <color name="widget_background">#262D54</color>
     <color name="widget_foreground">#E2E6FF</color>
+    <color name="widget_tools_fill">#343F70</color>
+    <color name="widget_tools_ripple">#30E2E6FF</color>
 </resources>

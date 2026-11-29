@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center" android:orientation="vertical" android:padding="6dp"
+    android:background="@drawable/widget_tile_background">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal">
+        <LinearLayout android:id="@+id/widget_tools_folder"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/widget_tools_button" android:layout_marginEnd="4dp"
+            android:orientation="horizontal" android:gravity="center" android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:contentDescription="@string/widget_tools_open_folder">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_folder"
+                android:tint="@color/widget_foreground" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+                android:text="@string/widget_tools_folder_label" android:fontFamily="sans-serif-medium"
+                android:textSize="13sp" android:textColor="@color/widget_foreground"
+                android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_tools_study"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/widget_tools_button" android:layout_marginEnd="4dp"
+            android:orientation="horizontal" android:gravity="center"
+            android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:contentDescription="@string/widget_tools_open_study">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_widget_study"
+                android:tint="@color/widget_foreground" android:importantForAccessibility="no" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="5dp" android:orientation="vertical"
+                android:importantForAccessibility="noHideDescendants">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/widget_tools_study_label" android:fontFamily="sans-serif-medium"
+                    android:textSize="13sp" android:textColor="@color/widget_foreground"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/widget_tools_study_status"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:includeFontPadding="false" android:visibility="gone"
+                    android:textSize="11sp" android:textColor="@color/widget_foreground"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <ImageView android:id="@+id/widget_tools_settings"
+            android:layout_width="48dp" android:layout_height="match_parent"
+            android:background="@drawable/widget_tools_button" android:src="@drawable/ic_widget_configure"
+            android:scaleType="center" android:tint="@color/widget_foreground"
+            android:contentDescription="@string/widget_tools_settings_label" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="4dp" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/widget_tools_storage"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/widget_tools_button" android:layout_marginEnd="4dp"
+            android:orientation="horizontal" android:gravity="center"
+            android:contentDescription="@string/widget_tools_open_storage">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_widget_storage"
+                android:tint="@color/widget_foreground" android:importantForAccessibility="no" />
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="5dp" android:orientation="vertical" android:gravity="start"
+                android:importantForAccessibility="noHideDescendants">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="@string/widget_tools_storage_label" android:fontFamily="sans-serif-medium"
+                    android:textSize="13sp" android:textColor="@color/widget_foreground"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/widget_tools_storage_status"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:includeFontPadding="false" android:visibility="gone"
+                    android:textSize="11sp" android:textColor="@color/widget_foreground"
+                    android:maxLines="1" android:ellipsize="end" />
+                <ProgressBar android:id="@+id/widget_tools_storage_progress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent" android:layout_height="2dp" android:layout_marginTop="3dp"
+                    android:indeterminate="false" android:max="100" android:visibility="gone"
+                    android:progressTint="@color/widget_foreground" android:progressBackgroundTint="@color/widget_tools_ripple" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_tools_cleaner"
+            android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:background="@drawable/widget_tools_button" android:orientation="horizontal" android:gravity="center"
+            android:contentDescription="@string/widget_tools_open_cleaner">
+            <ImageView android:layout_width="16dp" android:layout_height="16dp" android:src="@drawable/ic_cleaner"
+                android:tint="@color/widget_foreground" android:importantForAccessibility="no" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp"
+                android:text="@string/widget_tools_cleaner_label" android:fontFamily="sans-serif-medium"
+                android:textSize="13sp" android:textColor="@color/widget_foreground"
+                android:maxLines="1" android:ellipsize="end" android:importantForAccessibility="no" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

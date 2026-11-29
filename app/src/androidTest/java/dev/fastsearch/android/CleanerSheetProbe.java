@@ -42,7 +42,7 @@ public final class CleanerSheetProbe extends Instrumentation {
                 exerciseInPlacePreview(host);
             }else{
                 if(realShared){exerciseSharedEngine();exerciseThumbnailCache();exerciseDownloadRecommendations();}
-                exercise(host);exerciseDuplicateReview(host);verifySidebar(host);
+                exerciseReviewCategories();exerciseDesignAccessibility(host);exercise(host);exerciseDuplicateReview(host);verifySidebar(host);
             }
             passed=true;
             result.putString("stream","PASS "+checks+" Cleaner UI assertions."+System.lineSeparator());
@@ -51,6 +51,58 @@ public final class CleanerSheetProbe extends Instrumentation {
         result.putBoolean("passed",passed);result.putInt("assertions",checks);
         finish(passed?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
     }
+    private void exerciseDesignAccessibility(Activity host)throws Exception{
+        main(()->{
+            for(String language:new String[]{"en","bn"}){
+                android.content.res.Configuration configuration=new android.content.res.Configuration(host.getResources().getConfiguration());
+                configuration.setLocale(new java.util.Locale(language));
+                configuration.fontScale=2f;
+                android.content.Context localized=host.createConfigurationContext(configuration);
+                DesignSystem.ActionFooter footer=new DesignSystem.ActionFooter(localized,UiTheme.resolve(host));
+                footer.summary.setText(localized.getResources().getQuantityString(R.plurals.cleaner_review_selected,2,"2","128 MiB"));
+                footer.primary.setText(R.string.cleaner_review_cleanup);
+                footer.measure(View.MeasureSpec.makeMeasureSpec(DesignSystem.dp(localized,280),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                check(footer.primary.getMeasuredHeight()>=DesignSystem.dp(localized,48),"footer minimum touch target");
+                check(footer.summary.getMeasuredHeight()>DesignSystem.dp(localized,22),"summary is permitted to wrap");
+                int lines=footer.primary.getLayout().getLineCount();
+                check(lines>0&&footer.primary.getLayout().getLineEnd(lines-1)==footer.primary.getText().length(),
+                        "localized action text is not clipped at large font size");
+                check(footer.summary.getAccessibilityLiveRegion()==View.ACCESSIBILITY_LIVE_REGION_POLITE,
+                        "selection changes announce without interrupting");
+                footer.summary.setText(localized.getResources().getQuantityString(
+                        R.plurals.cleaner_review_trash_authorization,1,"1","0"));
+                footer.primary.setText(R.string.cleaner_review_move);
+                footer.measure(View.MeasureSpec.makeMeasureSpec(DesignSystem.dp(localized,280),View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+                android.text.Layout authorization=footer.summary.getLayout();
+                check(authorization.getLineEnd(authorization.getLineCount()-1)==footer.summary.getText().length(),
+                        "pre-dispatch authorization must wrap all the copy at large font size");
+                if(language.equals("en")){
+                    String copy=footer.summary.getText().toString();
+                    check(copy.contains("1 copy")&&copy.contains("Android may ask")&&copy.contains("Space is not freed"),
+                            "authorization is explicit and never promises an Android dialog");
+                }
+            }
+        });
+    }
+
+    private void exerciseReviewCategories(){
+        long threshold=100L*1024*1024;
+        check(CleanerReviewScanner.inReviewCategory(CleanerSheet.Mode.LARGE,
+                new FileEntry("/Download/large.bin",false,threshold,0)),"large category includes exact 100 MiB threshold");
+        check(!CleanerReviewScanner.inReviewCategory(CleanerSheet.Mode.LARGE,
+                new FileEntry("/Download/below.bin",false,threshold-1,0)),"small files stay out of large category");
+        check(!CleanerReviewScanner.inReviewCategory(CleanerSheet.Mode.LARGE,
+                new FileEntry("/Download/folder",true,threshold*2,0)),"large folder is not a file candidate");
+        check(CleanerReviewScanner.inReviewCategory(CleanerSheet.Mode.SCREENSHOTS,
+                new FileEntry("/Pictures/Screenshots/subfolder/capture.png",false,128,0)),"nested screenshots are reviewable");
+        check(!CleanerReviewScanner.inReviewCategory(CleanerSheet.Mode.SCREENSHOTS,
+                new FileEntry("/Pictures/OldScreenshots/capture.png",false,128,0)),"folder segments must match");
+        check(!CleanerReviewScanner.inReviewCategory(CleanerSheet.Mode.SCREENSHOTS,
+                new FileEntry("/Pictures/Screenshots/notes.txt",false,128,0)),"non-images are not screenshots");
+    }
+
     private void exerciseSharedEngine()throws Exception {
         String fingerprint=android.os.Build.FINGERPRINT;
         check(fingerprint.contains("generic")||fingerprint.contains("sdk_gphone")||fingerprint.contains("sdk_phone"),
@@ -318,7 +370,29 @@ public final class CleanerSheetProbe extends Instrumentation {
         main(()->{
             button(shown.get().content,"Show selected").performClick();
             check(((ListView)get(panel.get(),"files")).getCount()==2,"selected-only view shows one exact group and its selected extra");
-            check(button(shown.get().content,"Recheck selected").isEnabled(),"a bounded selection offers a non-mutating recheck");
+            DesignSystem.ActionFooter footer=(DesignSystem.ActionFooter)get(panel.get(),"duplicateFooter");
+            check(footer.isShown()&&footer.getParent()!=shown.get().content,"review footer is fixed outside result scrolling");
+            check(footer.summary.getText().toString().contains("1 copy selected"),"footer summaries count and bytes");
+            Button recheck=button(footer,"Review cleanup");
+            check(recheck.getMinimumHeight()>=DesignSystem.dp(host,48),"review action is at least 48dp");
+            check(recheck.isEnabled(),"a bounded selection has a direct footer recheck, not a repeated scan");
+            recheck.performClick();
+        });
+        await(()->mainCondition(()->{
+            AppSheet recheck=(AppSheet)get(panel.get(),"secondary");
+            return recheck!=null&&find(recheck.content,"Selected copy: "+other.path())!=null;
+        }),"recheck disambiguates the selected copy by its full path");
+        main(()->{
+            AppSheet recheck=(AppSheet)get(panel.get(),"secondary");
+            check(find(recheck.content,"Keep: "+copy.path())!=null,"review shows exact keeper path when names match");
+            check(find(recheck.content,"Selected copy: "+copy.path())==null,"keeper is not listed among selected copies");
+            check(find(recheck.getWindow().getDecorView(),"Move to Trash")==null,"unavailable fake files do not enable Trash");
+            check(find(recheck.content,"Will not be sent to Android Trash")!=null,"unavailable copies explain why there is no move action");
+            button(recheck.actions,"Cancel").performClick();
+            check(!recheck.isShowing(),"pre-dispatch Cancel closes review without sending a request");
+            button(shown.get().content,"Clear selection").performClick();
+            check(button(shown.get().actions,"Scan storage").isEnabled(),
+                    "clearing the selection restores the scan action");
             shown.get().dismiss();
         });
     }

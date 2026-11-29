@@ -1,0 +1,41 @@
+<resources>
+    <string name="cleaner_review_cleanup">Review cleanup</string>
+    <string name="cleaner_review_move">Move to Trash</string>
+    <string name="cleaner_review_close">Close review</string>
+    <string name="cleaner_review_cancel">Cancel</string>
+    <plurals name="cleaner_review_selected">
+        <item quantity="one">%1$s copy selected · %2$s to review. Nothing is deleted.</item>
+        <item quantity="other">%1$s copies selected · %2$s to review. Nothing is deleted.</item>
+    </plurals>
+    <string name="cleaner_review_hidden">%1$s hidden by filter.</string>
+    <string name="cleaner_review_limit">Select up to %1$s at a time.</string>
+    <string name="cleaner_review_checking">Rechecking selected copies against the files you will keep…</string>
+    <string name="cleaner_review_match">Still matches the file you will keep</string>
+    <string name="cleaner_review_changed">Changed or could not be accessed</string>
+    <string name="cleaner_review_conflict">Selection conflict</string>
+    <string name="cleaner_review_read_skip">Skipped by read limit</string>
+    <string name="cleaner_review_eligible">Eligible for Android Trash</string>
+    <string name="cleaner_review_ineligible">Will not be sent to Android Trash</string>
+    <string name="cleaner_review_selected_path">Selected copy: %1$s</string>
+    <string name="cleaner_review_keeper_path">Keep: %1$s</string>
+    <string name="cleaner_review_summary">%1$s still match · %2$s need review. No files changed.</string>
+    <string name="cleaner_review_read_limit">The 128 MiB read limit was reached.</string>
+    <string name="cleaner_review_old_android">Review only. Android Trash requires Android 11 or later.</string>
+    <string name="cleaner_review_no_eligible">Nothing can be moved to Android Trash. Only eligible photos, videos, and audio indexed by Android can be moved. No files changed.</string>
+    <plurals name="cleaner_review_trash_authorization">
+        <item quantity="one">Move %1$s copy to Trash (%2$s excluded). Android may ask. Space is not freed.</item>
+        <item quantity="other">Move %1$s copies to Trash (%2$s excluded). Android may ask. Space is not freed.</item>
+    </plurals>
+    <string name="cleaner_review_failed">Could not verify these copies. No files changed.</string>
+    <string name="cleaner_review_checking_before_android">Rechecking files. Cancel before the request goes to Android.</string>
+    <string name="cleaner_review_android_canceled">Android Trash was canceled. Nothing was moved by this request.</string>
+    <string name="cleaner_review_trash_requested">Request sent to Android. Respond there if prompted.</string>
+    <string name="cleaner_review_none_verified">No moves to Android Trash could be verified.</string>
+    <string name="cleaner_review_verified">Verified in Android Trash: %1$s.</string>
+    <string name="cleaner_review_trashed_bytes">%1$s moved to Trash. This has not freed space.</string>
+    <string name="cleaner_review_unknown">Could not verify: %1$s.</string>
+    <string name="cleaner_review_keeper_changed">A file marked Keep changed while Android was open. Review the remaining files.</string>
+    <string name="cleaner_review_unchanged">No files changed.</string>
+    <string name="cleaner_review_system_error">Could not open Android Trash. No files changed.</string>
+    <string name="cleaner_review_busy">Cleaner is busy. No files changed.</string>
+</resources>

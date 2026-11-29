@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_reveal_controls">%1$s · Show controls</string>
+    <string name="browser_reveal_controls_accessibility">Show browser controls for %1$s</string>
+    <string name="browser_fullscreen_origin">HTTPS · %1$s</string>
+    <string name="browser_fullscreen_exit">Exit fullscreen</string>
+    <string name="browser_fullscreen_assist">Fullscreen assistance</string>
+    <string name="browser_fullscreen_assist_hint">Activate fullscreen in the player within 15 seconds to review its request.</string>
+    <string name="browser_fullscreen_assist_cancel">Cancel assistance</string>
+    <string name="browser_fullscreen_review_title">Allow fullscreen?</string>
+    <string name="browser_fullscreen_review_text">This page asked to enter fullscreen. Exit and the website name will remain visible.</string>
+    <string name="browser_fullscreen_review_allow">Enter fullscreen</string>
+</resources>

@@ -1,0 +1,9 @@
+plugins { id 'com.android.library' }
+
+// Manifest-only optional dependency; the app compiles the reader when enabled.
+android {
+    namespace 'dev.fastsearch.android.studyankimanifest'
+    compileSdk 36
+    buildToolsVersion "36.0.0"
+    defaultConfig { minSdk 26 }
+}

@@ -124,6 +124,7 @@ public final class FileClipboard {
             for(int i=0;i<items.length();i++){String path=items.getJSONObject(i).getString("path");boolean remove=false;
                 for(int n=0;n<indices.length();n++){String gone=deleted.entries.getJSONObject(indices.getInt(n)).getString("path");if(path.equals(gone)||path.startsWith(gone+"/")){remove=true;break;}}
                 if(!remove)kept.put(items.getJSONObject(i));}
+            if(kept.length()==items.length())return;
             if(kept.length()==0)prefs(context).edit().remove(KEY).commit();else prefs(context).edit().putString(KEY,value.put("entries",kept).toString()).commit();
         }catch(Exception ignored){}
     }

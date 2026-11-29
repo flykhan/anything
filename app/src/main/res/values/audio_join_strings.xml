@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_join_title">Join audio clips</string>
+    <string name="audio_join_intro">Play one clip after the other in a new M4A. Both originals stay untouched.</string>
+    <string name="audio_join_searching">Looking for M4A files…</string>
+    <string name="audio_join_empty">Move or copy another M4A into this folder, then reopen Join audio clips.</string>
+    <string name="audio_join_choose">Choose the M4A to play second.</string>
+    <string name="audio_join_selected">Second clip: %1$s</string>
+    <string name="audio_join_cancel">Cancel</string>
+    <string name="audio_join_review">Review join</string>
+    <string name="audio_join_change">Change clip</string>
+    <string name="audio_join_save">Save copy</string>
+    <string name="audio_join_done">Done</string>
+    <string name="audio_join_checking">Checking both audio clips…</string>
+    <string name="audio_join_order">1. %1$s\n2. %2$s\n\n%3$s total. Save beside the originals without re-encoding. Tags and cover art aren’t copied.</string>
+    <string name="audio_join_copying">Copying and verifying the encoded audio…</string>
+    <string name="audio_join_saved">Saved without re-encoding.\n%1$s</string>
+    <string name="audio_join_canceling">Canceling…</string>
+    <string name="audio_join_finishing">Finishing save…</string>
+    <string name="audio_join_canceled">Join canceled. No copy was saved.</string>
+    <string name="audio_join_folder_error">Couldn’t read this audio folder.</string>
+    <string name="audio_join_verify_error">Couldn’t verify these AAC clips. Neither file changed.</string>
+    <string name="audio_join_save_error">Couldn’t save a joined copy. Neither original was replaced.</string>
+    <string name="audio_join_busy">File access is busy. Try again.</string>
+    <string name="audio_join_mismatch">Choose two matching single-track AAC-LC M4As: 44.1 or 48 kHz, mono or stereo. Files with timing edits or encoder delay can’t be joined without re-encoding.</string>
+    <string name="audio_join_packet_count">This join needs between 1 and 200,000 AAC packets.</string>
+    <string name="audio_join_timing">An audio clip has a gap, a nonzero start, or a partial final AAC packet.</string>
+    <string name="audio_join_unverified">The joined audio couldn’t be verified. No copy was saved.</string>
+</resources>

@@ -1,0 +1,133 @@
+package dev.fastsearch.android;
+
+import java.io.ByteArrayInputStream;
+import java.io.EOFException;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.io.RandomAccessFile;
+import java.net.InetAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+
+public final class BrowserDownloadProtocolTest {
+    private static int checks;
+    private static final String BASE="Content-Length: 10\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\n";
+    private static final String RANGE="Content-Length: 6\r\nContent-Range: bytes 4-9/10\r\nETag: \"v1\"\r\n";
+    public static void main(String[] args)throws Exception{
+        addresses();rules();pauseAndResume();checkOverlap();
+        System.out.println("PASS "+checks+" browser direct download checks");
+    }
+    private static void addresses()throws Exception{
+        for(String value:new String[]{"127.0.0.1","10.0.0.1","192.168.1.5","172.31.0.1","169.254.3.0",
+                "100.64.0.1","198.18.0.5","203.0.113.2","255.255.255.255","::1","fc00::1","fe80::7",
+                "::ffff:192.168.0.3","2001:db8::45","2002:808:808::1","64:ff9b::1","3fff::1"})
+            check(!BrowserDownloadProtocol.publicAddress(InetAddress.getByName(value)),"reject special/local IP "+value);
+        check(BrowserDownloadProtocol.publicAddress(InetAddress.getByName("8.8.8.8")),"public v4");
+        check(BrowserDownloadProtocol.publicAddress(InetAddress.getByName("2606:4700::1111")),"public v6");
+        for(String address:new String[]{"http://example.com/file","https://user:pw@example.com/file",
+                "https://example.com/file?secret=token","https://example.com/file#fragment","https://127.0.0.1/file"})
+            check(BrowserDownloadProtocol.direct(address)==null,"do not accept non-public or credential-bearing link");
+        URI safe=BrowserDownloadProtocol.direct("https://example.com/a%20b.zip");
+        String request=new String(BrowserDownloadProtocol.request(safe,4,"\"v1\""),StandardCharsets.US_ASCII);
+        check(request.startsWith("GET /a%20b.zip HTTP/1.1\r\nHost: example.com\r\n")
+                &&request.contains("\r\nRange: bytes=4-\r\nIf-Range: \"v1\"\r\n")
+                &&!request.contains("Cookie:")&&!request.contains("Authorization:")&&!request.contains("Referer:"),
+                "explicit range and validator; no browser headers");
+        check(new String(BrowserDownloadProtocol.request(safe,0,"\"v1\""),StandardCharsets.US_ASCII)
+                .contains("Range: bytes=0-"),"resuming a small partial is still a range request");
+        reject(()->BrowserDownloadProtocol.request(safe,2,"W/\"v1\""),"weak validator in wire request");
+        reject(()->BrowserDownloadProtocol.request(safe,2,"\"a\r\nb\""),"no control injection");
+        reject(()->BrowserDownloadProtocol.request(URI.create("https://example.com//path"),0,null),"no ambiguous origin path");
+    }
+    private static void rules()throws Exception{
+        BrowserDownloadProtocol.Identity proof=BrowserDownloadProtocol.initial(head(200,BASE));
+        check(proof.length==10&&proof.canPause(),"known strong validator and declared range");
+        check(!BrowserDownloadProtocol.initial(head(200,BASE.replace("\"v1\"","W/\"v1\""))).canPause(),"weak tag download cannot pause");
+        check(!BrowserDownloadProtocol.initial(head(200,BASE.replace("Accept-Ranges: bytes\r\n",""))).canPause(),"server without range cannot pause");
+        check(!BrowserDownloadProtocol.initial(head(200,BASE.replace("ETag: \"v1\"\r\n",""))).canPause(),"missing identity cannot pause");
+        check(BrowserDownloadProtocol.initial(head(200,"Content-Length: 0\r\n")).length==0,"empty file exact length");
+        BrowserDownloadProtocol.resumed(head(206,RANGE),proof,4);checks++;
+        for(int status:new int[]{206,302,401,403,404,407,500})
+            reject(()->BrowserDownloadProtocol.initial(head(status,BASE)),"initial state "+status);
+        for(int status:new int[]{200,301,304,416})
+            reject(()->BrowserDownloadProtocol.resumed(head(status,RANGE),proof,4),"must not append status "+status);
+        for(String line:new String[]{"Content-Range: bytes 5-9/10","Content-Range: bytes 4-8/10",
+                "Content-Range: bytes 4-9/11","Content-Range: items 4-9/10","Content-Range: bytes 4-9/*",
+                "Content-Range: bytes 4-9/10, 9-10/10","Content-Range: bytes 4-9/1000000000000"})
+            reject(()->BrowserDownloadProtocol.resumed(head(206,RANGE.replace("Content-Range: bytes 4-9/10",line)),proof,4),line);
+        reject(()->BrowserDownloadProtocol.resumed(head(206,RANGE.replace("\"v1\"","\"changed\"")),proof,4),"changed ETag");
+        reject(()->BrowserDownloadProtocol.resumed(head(206,RANGE.replace("Content-Length: 6","Content-Length: 5")),proof,4),"wrong length");
+        reject(()->BrowserDownloadProtocol.initial(head(200,BASE+"Content-Length: 10\r\n")),"duplicate length even identical");
+        reject(()->BrowserDownloadProtocol.initial(head(200,BASE+"ETag: \"v1\"\r\n")),"duplicate ETag");
+        for(String line:new String[]{"Content-Encoding: gzip","Transfer-Encoding: chunked","Content-Type: multipart/byteranges",
+                "Set-Cookie: session=value","WWW-Authenticate: Basic","Vary: Authorization","Vary: Cookie","Vary: *"})
+            reject(()->BrowserDownloadProtocol.initial(head(200,BASE+line+"\r\n")),line);
+        reject(()->BrowserDownloadProtocol.initial(head(200,"Content-Length: 134217729\r\n")),"hard byte cap");
+        reject(()->BrowserDownloadProtocol.initial(head(200,"")),"unknown size");
+        reject(()->BrowserDownloadProtocol.readHead(new ByteArrayInputStream(("HTTP/1.1 200 OK\n\n").getBytes(StandardCharsets.US_ASCII))),"lone LF header");
+        char[] huge=new char[4100];Arrays.fill(huge,'x');
+        reject(()->head(200,"X-Large: "+new String(huge)+"\r\n"),"oversized header rejected before body");
+    }
+    private static void pauseAndResume()throws Exception{
+        BrowserDownloadProtocol.Identity proof=BrowserDownloadProtocol.initial(head(200,BASE));
+        Path path=Files.createTempFile("browser-protocol-synthetic",".part");
+        byte[] content="0123456789".getBytes(StandardCharsets.US_ASCII);
+        try(RandomAccessFile stage=new RandomAccessFile(path.toFile(),"rw")){
+            long[] seen={0};
+            FilterInputStream small=new FilterInputStream(new ByteArrayInputStream(content)){
+                @Override public int read(byte[] b,int off,int len)throws IOException{return super.read(b,off,Math.min(4,len));}
+            };
+            try{
+                BrowserDownloadProtocol.append(small,stage,proof,0,()->{if(seen[0]>=4)throw new InterruptedIOException();},n->seen[0]=n);
+                throw new AssertionError("Pause gate ignored");
+            }catch(InterruptedIOException expected){checks++;}
+            check(stage.length()==4&&seen[0]==4,"pause stops at persisted byte offset");
+            reject(()->BrowserDownloadProtocol.resumed(head(200,BASE),proof,4),"validator failure leaves partial untouched");
+            check(Arrays.equals(Files.readAllBytes(path),Arrays.copyOf(content,4)),"unsafe resume left original exact bytes");
+            BrowserDownloadProtocol.resumed(head(206,RANGE),proof,4);
+            BrowserDownloadProtocol.append(new ByteArrayInputStream(Arrays.copyOfRange(content,4,10)),stage,proof,4,()->{},n->seen[0]=n);
+            check(Arrays.equals(Files.readAllBytes(path),content)&&seen[0]==10,"resume reconstructs byte-exact original");
+            reject(()->BrowserDownloadProtocol.append(new ByteArrayInputStream(content),stage,proof,0,()->{},n->{}),"existing partial never overwritten");
+            stage.setLength(0);
+            try{BrowserDownloadProtocol.append(new ByteArrayInputStream(new byte[]{1}),stage,proof,0,()->{},n->{});
+                throw new AssertionError("short body accepted");}catch(EOFException expected){checks++;}
+            check(stage.length()==1,"connection loss does not masquerade as finished data");
+        }finally{Files.deleteIfExists(path);}
+    }
+    private static void checkOverlap()throws Exception{
+        long cached=BrowserDownloadProtocol.RESUME_OVERLAP+16384;
+        long offset=BrowserDownloadProtocol.resumeStart(cached);
+        byte[] data=new byte[(int)cached+2048];new java.util.Random(921).nextBytes(data);
+        Path path=Files.createTempFile("resume-body-proof",".part");
+        try(RandomAccessFile stage=new RandomAccessFile(path.toFile(),"rw")){
+            stage.write(data,0,(int)cached);
+            byte[] suffix=Arrays.copyOfRange(data,(int)offset,data.length);
+            byte[] bad=suffix.clone();bad[113]^=34;
+            reject(()->BrowserDownloadProtocol.verifySavedOverlap(new ByteArrayInputStream(bad),stage,cached,offset,()->{}),
+                    "changed bytes are refused even when response headers passed");
+            check(Arrays.equals(Files.readAllBytes(path),Arrays.copyOf(data,(int)cached)),"overlap validation never changes stage");
+            reject(()->BrowserDownloadProtocol.verifySavedOverlap(new ByteArrayInputStream(suffix),stage,cached,offset+1,()->{}),
+                    "offset must cover the prescribed overlap");
+            ByteArrayInputStream exact=new ByteArrayInputStream(suffix);
+            BrowserDownloadProtocol.verifySavedOverlap(exact,stage,cached,offset,()->{});
+            check(exact.available()==data.length-cached,"only undownloaded response bytes remain after compare");
+            BrowserDownloadProtocol.append(exact,stage,new BrowserDownloadProtocol.Identity(data.length,"\"v1\""),cached,()->{},n->{});
+            check(Arrays.equals(data,Files.readAllBytes(path)),"verified overlap resumes without storing duplicate bytes");
+            check(BrowserDownloadProtocol.resumeStart(4)==0,"small resume checks all saved bytes");
+        }finally{Files.deleteIfExists(path);}
+    }
+
+    private static BrowserDownloadProtocol.Head head(int status,String fields)throws IOException{
+        return BrowserDownloadProtocol.readHead(new ByteArrayInputStream(("HTTP/1.1 "+status+" X\r\n"+fields+"\r\n").getBytes(StandardCharsets.US_ASCII)));
+    }
+    private interface Test {void run()throws Exception;}
+    private static void reject(Test call,String label)throws Exception{
+        try{call.run();throw new AssertionError("Not rejected: "+label);}
+        catch(BrowserDownloadProtocol.Rejected expected){checks++;}
+    }
+    private static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);checks++;}
+}

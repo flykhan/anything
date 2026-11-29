@@ -182,6 +182,7 @@ public final class FileOperationService extends Service {
         int total = clipboard == null ? 0 : clipboard.entries.length();
         boolean move = clipboard != null && clipboard.move;
         State outcome = null;
+        long storageStarted=android.os.SystemClock.elapsedRealtimeNanos(),storageFinished=0;
         try {
             if (clipboard == null) throw new IOException("The file clipboard is empty or expired.");
             if (CANCEL_REQUESTED.get()) throw new IOException("File operation stopped.");
@@ -205,6 +206,7 @@ public final class FileOperationService extends Service {
                         result = process.run();
                     }
                 }
+                storageFinished=android.os.SystemClock.elapsedRealtimeNanos();
                 committed = result.optJSONArray("completedIndices");
                 if (committed == null) committed = progressIndices[0];
                 // A completed delete response distinguishes no changes from a partial deletion.
@@ -230,13 +232,25 @@ public final class FileOperationService extends Service {
             active = null;
             if (clipboard != null){if(deleting||renaming!=null)FileClipboard.deleted(this,clipboard,committed);else if(!direct)FileClipboard.completed(this, clipboard, committed);}
             if (changed || committed.length() != 0) {
-                update(true, CANCEL_REQUESTED.get(), committed.length(), total, "Updating file index", "");
+                boolean verifiedLeaves=deleting&&storageFinished!=0&&clipboard!=null
+                        &&committed.length()==total&&allLeaves(clipboard);
+                if(!verifiedLeaves)update(true, CANCEL_REQUESTED.get(), committed.length(), total, "Updating file index", "");
+                long indexStarted=android.os.SystemClock.elapsedRealtimeNanos();
                 try { java.util.List<String> paths;
                     if(renaming!=null){paths=new java.util.ArrayList<>();JSONArray entries=renaming.request.getJSONArray("entries");for(int i=0;i<entries.length();i++){
                         JSONObject item=entries.getJSONObject(i);String source=item.getString("path");paths.add(source);paths.add(new java.io.File(new java.io.File(source).getParent(),item.getString("newName")).getPath());}}
                     else paths=affectedPaths(clipboard,destination,deleting);
-                    ThumbnailStore.invalidate(this,paths);
-                    FileIndex.get(this).reconcilePaths(paths).get(); }
+                    if(!deleting)ThumbnailStore.invalidate(this,paths);
+                    FileIndex index=FileIndex.get(this);
+                    JSONObject delta=(verifiedLeaves?index.reconcileDeletedFiles(paths):index.reconcilePaths(paths)).get();
+                    if(deleting){
+                        android.util.Log.d("AnythingDelete","items="+committed.length()+" storageUs="
+                                +((storageFinished==0?indexStarted:storageFinished)-storageStarted)/1000
+                                +" indexUs="+(android.os.SystemClock.elapsedRealtimeNanos()-indexStarted)/1000
+                                +" exactLeafDelta="+delta.optBoolean("confirmedLeafDelta"));
+                        try{ThumbnailStore.invalidate(this,paths);}
+                        catch(RuntimeException cacheFailure){android.util.Log.w("AnythingDelete","Thumbnail cache cleanup skipped");}
+                    } }
                 catch (Exception failure) {
                     if(failure instanceof InterruptedException)Thread.currentThread().interrupt();
                     State previous=outcome;
@@ -258,6 +272,14 @@ public final class FileOperationService extends Service {
             if (destroyed) BUSY.set(false);
             MAIN.post(() -> { if (!destroyed) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); } });
         }
+    }
+
+    private static boolean allLeaves(FileClipboard.Snapshot clipboard){
+        for(int i=0;i<clipboard.entries.length();i++){
+            JSONObject entry=clipboard.entries.optJSONObject(i);
+            if(entry==null||entry.optBoolean("directory",true))return false;
+        }
+        return true;
     }
 
     private static java.util.List<String> affectedPaths(FileClipboard.Snapshot clipboard,String destination,boolean deleting)throws Exception{

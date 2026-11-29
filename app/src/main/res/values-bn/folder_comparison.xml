@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_folders_title">ফোল্ডার তুলনা করুন</string>
+    <string name="compare_folders_running">বেছে নেওয়া ফোল্ডার দুটির তুলনা চলছে…</string>
+    <string name="compare_folders_limits">শুধু পড়ে নাম ও ফাইলের বিষয়বস্তু মেলানো হয়। যোগ বা বাদ পড়া ফোল্ডার একবারই গণনা করা হয়।</string>
+    <string name="compare_folders_match">যা তুলনা করা হয়েছে, তাতে কোনো পার্থক্য নেই।</string>
+    <string name="compare_folders_summary">%1$d যোগ · %2$d বাদ · %3$d বদলেছে</string>
+    <string name="compare_folders_skipped">%1$d লিংক, বিশেষ এন্ট্রি বা অন্য ড্রাইভের মাউন্ট পয়েন্ট বাদ গেছে।</string>
+    <string name="compare_folders_truncated">%2$dটি পার্থক্যের মধ্যে %1$dটি দেখানো হচ্ছে।</string>
+    <string name="compare_folders_added">যোগ হওয়া ফাইল</string>
+    <string name="compare_folders_removed">বাদ পড়া ফাইল</string>
+    <string name="compare_folders_added_folder">যোগ হওয়া ফোল্ডার</string>
+    <string name="compare_folders_removed_folder">বাদ পড়া ফোল্ডার</string>
+    <string name="compare_folders_type">ধরন বদলেছে · ফাইল বা ফোল্ডার</string>
+    <string name="compare_folders_content">ফাইলের বিষয়বস্তু বদলেছে</string>
+    <string name="compare_folders_scope">ব্যবহার করা যায় এমন শেয়ার্ড স্টোরেজ থেকে দুটি সাবফোল্ডার বেছে নিন। পুরো ড্রাইভ, লিংক ও সীমাবদ্ধ Android ফোল্ডার সমর্থিত নয়।</string>
+    <string name="compare_folders_overlap">আলাদা দুটি ফোল্ডার বেছে নিন। একটি যেন অন্যটির ভেতরে না থাকে।</string>
+    <string name="compare_folders_changed">তুলনার সময় একটি ফাইল বা ফোল্ডার বদলে গেছে। দুটি ফোল্ডার আবার বেছে নিন।</string>
+    <string name="compare_folders_entry_limit">৪,০৯৬টি এন্ট্রিতে তুলনা থেমেছে। ছোট ফোল্ডার বেছে নিন।</string>
+    <string name="compare_folders_depth_limit">ফোল্ডারের ১৬টি স্তরে তুলনা থেমেছে। প্রয়োজনীয় ফাইলের কাছাকাছি ফোল্ডার বেছে নিন।</string>
+    <string name="compare_folders_byte_limit">ফাইলের সর্বোচ্চ ২৫৬ MiB বিষয়বস্তু মেলানোর পর তুলনা থেমেছে। ছোট ফোল্ডার বেছে নিন।</string>
+    <string name="compare_folders_time_limit">তুলনার সময়সীমা শেষ। ছোট ফোল্ডার বেছে নিয়ে আবার চেষ্টা করুন।</string>
+    <string name="compare_folders_inaccessible">রুট ছাড়া ডিভাইসে থাকা দুটি ফোল্ডারই পড়া যেতে হবে। কোনো তুলনার ফল দেখানো হয়নি।</string>
+    <string name="compare_folders_busy">আগের তুলনা বন্ধ হচ্ছে। একটু পরে আবার চেষ্টা করুন।</string>
+</resources>

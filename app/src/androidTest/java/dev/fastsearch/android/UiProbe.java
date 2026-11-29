@@ -49,7 +49,7 @@ public final class UiProbe extends Instrumentation {
     private String id;
     private int assertions;
     private boolean folderSizeOnly,typoOnly,bulkDeleteOnly,freshnessOnly,resultMapOnly,storageOverviewOnly,nestedMapOnly,pinchOnly,mapOnly,navigationOnly,viewerHandoffOnly,paneOnly,contextOnly,treeOnly,toolbarOnly,searchMenuBeforeOnly,searchMenuOnly;
-    private boolean quickPopupOnly,navigationViaTap,menuDragOnly,ambientOnly,pullOnly,filterGridOnly,previewWindowsOnly,gridSelectionOnly;
+    private boolean quickPopupOnly,navigationViaTap,holdEdgeOnly,menuDragOnly,ambientOnly,pullOnly,filterGridOnly,previewWindowsOnly,gridSelectionOnly;
     private Map<String, ?> savedUi, savedClipboard;
     private final StringBuilder report = new StringBuilder();
 
@@ -68,6 +68,7 @@ public final class UiProbe extends Instrumentation {
         navigationOnly=args!=null&&"true".equals(args.getString("navigationOnly"));
         navigationViaTap=args!=null&&"true".equals(args.getString("navigationViaTap"));
         menuDragOnly=args!=null&&"true".equals(args.getString("menuDragOnly"));
+        holdEdgeOnly=args!=null&&"true".equals(args.getString("holdEdgeOnly"));
         ambientOnly=args!=null&&"true".equals(args.getString("ambientOnly"));
         pullOnly=args!=null&&"true".equals(args.getString("pullOnly"));
         filterGridOnly=args!=null&&"true".equals(args.getString("filterGridOnly"));
@@ -119,7 +120,7 @@ public final class UiProbe extends Instrumentation {
         write(new File(fixture,".hidden-note.txt"),"hidden");
         File hiddenFolder=new File(fixture,".vault");check(hiddenFolder.mkdir(),"hidden fixture directory");
         write(new File(hiddenFolder,"secret.txt"),"hidden ancestor");
-        if(menuDragOnly||folderSizeOnly||typoOnly||gridSelectionOnly||quickPopupOnly||previewWindowsOnly||bulkDeleteOnly||freshnessOnly||navigationOnly||paneOnly||contextOnly||treeOnly||toolbarOnly||searchMenuBeforeOnly||searchMenuOnly||nestedMapOnly||storageOverviewOnly||resultMapOnly){
+        if(ambientOnly||menuDragOnly||folderSizeOnly||typoOnly||gridSelectionOnly||quickPopupOnly||previewWindowsOnly||bulkDeleteOnly||freshnessOnly||navigationOnly||paneOnly||contextOnly||treeOnly||toolbarOnly||searchMenuBeforeOnly||searchMenuOnly||nestedMapOnly||storageOverviewOnly||resultMapOnly){
             for(String name:new String[]{"Budget.csv","Packing list.txt","Workshop notes.md","Meeting agenda.txt","Reading list.txt",
                     "Schedule.csv","Recipe notes.md","Travel checklist.txt","Project brief.txt","Weekly plan.md"})
                 write(new File(documents,name),"Synthetic UI fixture.\n");
@@ -155,6 +156,8 @@ public final class UiProbe extends Instrumentation {
             check(new File(documents,"Zero bytes.txt").createNewFile(),"zero byte map fixture");
         }
         write(new File(documents, "Trip checklist.md"), "# Trip\nCamera\nCharger\n");
+        if(holdEdgeOnly)for(int n=0;n<160;n++)
+            write(new File(documents,String.format(java.util.Locale.ROOT,"Edge Hold %03d.txt",n)),"owned edge fixture");
         if(bulkDeleteOnly){
             write(new File(documents,"AA Bulk delete sample.txt"),"owned first");
             write(new File(documents,"AB Bulk delete sample.txt"),"owned second");
@@ -167,7 +170,7 @@ public final class UiProbe extends Instrumentation {
         if(freshnessOnly)index.setProbeLiveWatching(false);
         index.startScan();
         await(() -> index.getState().loaded && !index.getState().scanning && index.getState().lastScanMillis > 0, "fixture index built");
-        check(index.getState().entries.size() >= (menuDragOnly||folderSizeOnly||typoOnly||gridSelectionOnly||quickPopupOnly||previewWindowsOnly||bulkDeleteOnly||freshnessOnly||navigationOnly||paneOnly||contextOnly||treeOnly||toolbarOnly||searchMenuBeforeOnly||searchMenuOnly||nestedMapOnly||storageOverviewOnly||resultMapOnly?28:70), "only bounded fixture indexed");
+        check(index.getState().entries.size() >= (ambientOnly||menuDragOnly||folderSizeOnly||typoOnly||gridSelectionOnly||quickPopupOnly||previewWindowsOnly||bulkDeleteOnly||freshnessOnly||navigationOnly||paneOnly||contextOnly||treeOnly||toolbarOnly||searchMenuBeforeOnly||searchMenuOnly||nestedMapOnly||storageOverviewOnly||resultMapOnly?28:70), "only bounded fixture indexed");
         runOnMainSync(() -> MainActivity.setProbeIndex(index));
         launch(); waitResults();
         if(folderSizeOnly){verifyFolderSize();return;}
@@ -184,6 +187,7 @@ public final class UiProbe extends Instrumentation {
             capture("search-options-before.png");clickText("Done");return;
         }
         if(menuDragOnly){verifyMenuDrag(documents);return;}
+        if(holdEdgeOnly){verifyHeldEdge();return;}
         if(ambientOnly){verifyAmbient();return;}
         if(pullOnly){verifyPull(documents);return;}
         if(filterGridOnly){verifyFilterGrid();return;}
@@ -659,6 +663,10 @@ public final class UiProbe extends Instrumentation {
             await(()->onMain(()->visibleNamedView(activity.findViewById(R.id.results),name)!=null),
                     "search finds "+name);
             hold(onMain(()->resultFor(name)));
+            String footerSize=android.text.format.Formatter.formatFileSize(target,
+                    name.startsWith("Sized")?2737:0);
+            await(()->activeTextContaining("Folder  ·  "+footerSize),
+                    "context-card footer reports "+footerSize+" for "+name);
             clickText("Properties");
             String expected=name.startsWith("Sized")
                     ?java.text.NumberFormat.getIntegerInstance().format(2737)+" bytes"
@@ -855,7 +863,7 @@ public final class UiProbe extends Instrumentation {
         for(boolean dark:new boolean[]{false,true}){
             int cool=AmbientPalette.surface(dark,0xff367cf0),warm=AmbientPalette.surface(dark,0xffbc3a6d);
             check(cool!=warm,"surface changes gently with the chosen system tone");
-            int foreground=dark?0xffb3b6bd:0xff4c607c;
+            int foreground=dark?0xffb3b6bd:0xff515151;
             for(int background:new int[]{cool,warm,AmbientPalette.chrome(dark,actual)}){
                 float a=android.graphics.Color.luminance(foreground),b=android.graphics.Color.luminance(background);
                 check((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,"muted text remains readable on tinted surfaces");
@@ -863,8 +871,10 @@ public final class UiProbe extends Instrumentation {
         }
         check(onMain(()->{
             UiTheme dark=(UiTheme)field(activity,"theme");
-            return dark.surface==android.graphics.Color.BLACK&&dark.chrome==android.graphics.Color.BLACK;
-        }),"dark activity canvas and chrome are pure AMOLED black even with wallpaper tint on");
+            return dark.surface==android.graphics.Color.BLACK&&dark.chrome==android.graphics.Color.BLACK
+                    &&dark.primaryFill()==0xFF64A9F6&&dark.primaryInk()==android.graphics.Color.BLACK;
+        }),"dark activity keeps its AMOLED base and blue primary actions, even with wallpaper tint on");
+        verifyDarkSearchFocus();
         capture("ambient-dark.png");
         MainActivity old=activity;overflow("Appearance","Wallpaper tint");
         await(()->activity!=old&&onMain(()->activity.hasWindowFocus()
@@ -877,15 +887,96 @@ public final class UiProbe extends Instrumentation {
                 "light ambient tint reaches the real activity");
         UiTheme light=onMain(()->(UiTheme)field(activity,"theme"));
         check(light.surface!=android.graphics.Color.WHITE&&light.surface!=light.chrome,
-                "light mode uses distinct blue-tinted surfaces");
+                "light paper and ash chrome stay distinct with optional wallpaper tint");
+        check(onMain(()->{
+            TextView search=activity.findViewById(R.id.query);
+            return search.getCurrentTextColor()==0xFF181818
+                    &&((android.graphics.drawable.GradientDrawable)search.getBackground())
+                    .getColor().getDefaultColor()==android.graphics.Color.WHITE;
+        }),"real search box is white with graphite text");
+        check(contrast(light.searchOutline(),android.graphics.Color.WHITE)>=3
+                &&contrast(light.searchOutline(),light.chrome)>=3,
+                "search boundary has 3:1 contrast against both adjacent surfaces");
+        check(light.primaryFill()==0xFF181818&&light.primaryInk()==android.graphics.Color.WHITE
+                &&contrast(light.primaryInk(),light.primaryFill())>=4.5,
+                "graphite primary actions use accessible white labels");
+        check(light.accent==0xFF155CCE&&light.selectionLine()==light.accent,
+                "blue stays a distinct focus and selection cue");
         for(int foreground:new int[]{light.ink,light.muted,light.accent}){
             for(int background:new int[]{light.surface,light.chrome,light.selected}){
-                float a=android.graphics.Color.luminance(foreground),b=android.graphics.Color.luminance(background);
-                check((Math.max(a,b)+.05)/(Math.min(a,b)+.05)>=4.5,
+                check(contrast(foreground,background)>=4.5,
                         "light text and blue controls have 4.5:1 contrast across canvas, chrome and selection");
             }
         }
         capture("ambient-light.png");
+        MainActivity tinted=activity;
+        overflow("Appearance","Wallpaper tint");
+        await(()->activity!=tinted&&onMain(()->activity.hasWindowFocus()),"light tint opt-out recreates the activity");
+        UiTheme paper=onMain(()->(UiTheme)field(activity,"theme"));
+        check(paper.surface==0xFFFAFAFA&&paper.chrome==0xFFEDEDED&&paper.ink==0xFF181818
+                &&paper.muted==0xFF515151&&paper.line==0xFFB4B4B4,
+                "real tint switch restores neutral paper, ash chrome, and graphite text");
+        capture("paper-light.png");
+        runOnMainSync(()->activity.findViewById(R.id.view_mode).performClick());
+        await(()->activeTextStartsWith("Automatic"),"view menu works in neutral Light");
+        capture("paper-light-view-menu.png");
+        clickText("Automatic");
+    }
+
+    /** Exercise the real search field with a screen tap, not an independently created test field. */
+    private void verifyDarkSearchFocus() throws Exception {
+        blurDarkSearch();
+        await(()->onMain(()->searchFieldUses(((UiTheme)field(activity,"theme")).searchOutline(),false)),
+                "actual dark search shows its uniform idle outline against pure black");
+        int[] position=onMain(()->{
+            View query=activity.findViewById(R.id.query);
+            int[] at=new int[2];query.getLocationOnScreen(at);
+            return new int[]{at[0]+query.getWidth()/2,at[1]+query.getHeight()/2};
+        });
+        long now=SystemClock.uptimeMillis();
+        android.view.MotionEvent down=android.view.MotionEvent.obtain(now,now,
+                android.view.MotionEvent.ACTION_DOWN,position[0],position[1],0);
+        android.view.MotionEvent up=android.view.MotionEvent.obtain(now,now+20,
+                android.view.MotionEvent.ACTION_UP,position[0],position[1],0);
+        down.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);up.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+        try{check(getUiAutomation().injectInputEvent(down,true)&&getUiAutomation().injectInputEvent(up,true),
+                "tap the real dark search field");}finally{down.recycle();up.recycle();}
+        await(()->onMain(()->searchFieldUses(((UiTheme)field(activity,"theme")).accent,true)),
+                "actual dark search has a uniform blue outline while focused and retains black fill");
+        capture("ambient-dark-search-focused.png");
+        blurDarkSearch();
+        await(()->onMain(()->searchFieldUses(((UiTheme)field(activity,"theme")).searchOutline(),false)),
+                "unfocusing returns the actual dark search field to its idle outline");
+    }
+
+    private void blurDarkSearch(){
+        runOnMainSync(()->{
+            View query=activity.findViewById(R.id.query);
+            View results=activity.findViewById(R.id.results);
+            results.setFocusableInTouchMode(true);results.requestFocus();
+            target.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(query.getWindowToken(),0);
+        });
+    }
+
+    private boolean searchFieldUses(int edge,boolean focused){
+        View query=activity.findViewById(R.id.query);
+        android.graphics.drawable.Drawable background=query.getBackground();
+        if(query.isFocused()!=focused||background==null||query.getWidth()<=0||query.getHeight()<=0
+                ||background.getBounds().isEmpty())return false;
+        int w=query.getWidth(),h=query.getHeight();
+        Bitmap painted=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+        try{
+            background.draw(new android.graphics.Canvas(painted));
+            return painted.getPixel(w/2,0)==edge&&painted.getPixel(w/2,h-1)==edge
+                    &&painted.getPixel(0,h/2)==edge&&painted.getPixel(w-1,h/2)==edge
+                    &&painted.getPixel(w/2,h/2)==android.graphics.Color.BLACK
+                    &&contrast(edge,android.graphics.Color.BLACK)>=3;
+        }finally{painted.recycle();}
+    }
+
+    private static double contrast(int foreground,int background){
+        float a=android.graphics.Color.luminance(foreground),b=android.graphics.Color.luminance(background);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
     }
 
     private void verifyMenuDrag(File documents)throws Exception{
@@ -950,6 +1041,84 @@ public final class UiProbe extends Instrumentation {
         injectHeld(action,MotionEvent.ACTION_UP,b);
         await(()->activeTextStartsWith(new File(documents,"Opaque artifact.qafx").getPath()),"release opens only file Properties");
         closeProperties();
+    }
+
+    private void verifyHeldEdge()throws Exception{
+        setQuery("Edge Hold");
+        FileHoldActions held=onMain(()->(FileHoldActions)field(activity,"itemActions"));
+        for(String layout:new String[]{"List","Grid"}){
+            runOnMainSync(()->activity.findViewById(R.id.view_mode).performClick());
+            clickText(layout);waitResults();
+            AbsListView list=onMain(()->activity.findViewById(R.id.results));
+            runOnMainSync(()->list.setSelection(70));
+            await(()->onMain(()->list.getFirstVisiblePosition()>=60&&list.getChildCount()>2),"owned "+layout+" scrolls both ways");
+            int[] middle=onMain(()->holdPoint(list,0));
+            int[] bottom=onMain(()->holdPoint(list,1));
+            long began=SystemClock.uptimeMillis();
+            injectHeld(began,MotionEvent.ACTION_DOWN,middle);
+            await(()->onMain(held::isTracking),"long press starts tracking on "+layout);
+            long before=onMain(()->holdViewport(list));
+            String original=onMain(held::targetPath);
+            injectHeld(began,MotionEvent.ACTION_MOVE,bottom);
+            await(()->onMain(()->holdViewport(list)>before&&held.targetPath()!=null
+                    &&!java.util.Objects.equals(original,held.targetPath())),layout+" bottom edge descends and retargets");
+            long started=onMain(()->holdViewport(list));
+            await(()->onMain(()->holdViewport(list)>started),layout+" continues with a stationary finger");
+            int[] away=onMain(()->holdPoint(list,0));
+            injectHeld(began,MotionEvent.ACTION_MOVE,away);
+            long stopped=onMain(()->holdViewport(list));
+            SystemClock.sleep(240);
+            check(onMain(()->holdViewport(list)==stopped&&held.isTracking()),layout+" moving away stops only scrolling");
+            injectHeld(began,MotionEvent.ACTION_UP,away);
+            await(()->onMain(()->!held.isTracking()&&held.isOpen()),layout+" release opens actions without invoking any");
+            check(FileClipboard.count(target)==0&&viewer==null&&!FileOperationService.getState().running,
+                    layout+" release never previews, copies or modifies a file");
+            runOnMainSync(held::stop);
+
+            int[] top=onMain(()->holdPoint(list,-1));
+            long upwards=onMain(()->holdViewport(list));
+            long second=SystemClock.uptimeMillis();
+            injectHeld(second,MotionEvent.ACTION_DOWN,top);
+            await(()->onMain(()->held.isTracking()&&holdViewport(list)<upwards),layout+" stationary top hold ascends");
+            injectHeld(second,MotionEvent.ACTION_CANCEL,top);
+            long cancelled=onMain(()->holdViewport(list));
+            SystemClock.sleep(240);
+            check(onMain(()->!held.isTracking()&&!held.isOpen()&&holdViewport(list)==cancelled),
+                    layout+" cancellation stops scrolling and closes passive actions");
+        }
+    }
+
+    private static long holdViewport(AbsListView list){
+        View first=list.getChildAt(0);
+        return list.getFirstVisiblePosition()*100_000L-(first==null?0:first.getTop());
+    }
+
+    private static int[] holdPoint(AbsListView list,int direction){
+        android.graphics.Rect visible=new android.graphics.Rect();
+        int[] screen=new int[2];
+        if(!list.getLocalVisibleRect(visible)||list.getChildCount()==0)throw new AssertionError("No visible held list");
+        list.getLocationOnScreen(screen);
+        View first=list.getChildAt(0);
+        int x=first.getLeft()+first.getWidth()/2;
+        if(direction==0){
+            int closest=Integer.MAX_VALUE,best=-1;
+            for(int i=0;i<list.getChildCount();i++){
+                View row=list.getChildAt(i);
+                int y=row.getTop()+row.getHeight()/2;
+                int distance=Math.abs(y-visible.centerY());
+                if(x>=row.getLeft()&&x<row.getRight()&&visible.contains(x,y)&&distance<closest){
+                    best=y;closest=distance;
+                }
+            }
+            if(best>=0)return new int[]{screen[0]+x,screen[1]+best};
+        }
+        int limit=Math.min(Math.round(45*list.getResources().getDisplayMetrics().density),visible.height()/5);
+        int y=direction<0?visible.top+2:visible.bottom-2;
+        for(int offset=0;offset<limit;offset++){
+            int at=y+(direction>0?-offset:offset);
+            if(list.pointToPosition(x,at)!=AbsListView.INVALID_POSITION)return new int[]{screen[0]+x,screen[1]+at};
+        }
+        throw new AssertionError("No action row near held edge "+direction);
     }
 
     private static int pillColor(View view){
@@ -1208,7 +1377,10 @@ public final class UiProbe extends Instrumentation {
         int[] point=screenPoint(row);long since=SystemClock.uptimeMillis();
         injectHeld(since,MotionEvent.ACTION_DOWN,point);
         await(()->onMain(held::isTracking),"opted-in file menu tracks the held file before release");
-        check(onMain(()->field(held,"quickCard")==null),"no decode or playback during hold-to-retarget");
+        check(onMain(()->field(held,"quickCard")==null&&!held.isOpen()),
+                "the row is tracked without a window jumping from the touch location to the preview");
+        check(onMain(()->field(held,"marker")!=null&&held.targetPath()!=null),
+                "the held file remains highlighted while preview waits for release");
         injectHeld(since,MotionEvent.ACTION_UP,point);
         await(()->onMain(()->field(held,"quickCard")!=null),"release shows the optional quick preview popup");
         QuickPreviewCard card=onMain(()->(QuickPreviewCard)field(held,"quickCard"));
@@ -1218,7 +1390,27 @@ public final class UiProbe extends Instrumentation {
         await(()->onMain(()->scroll.canScrollVertically(1)), "bounded text scrolls inside the fixed chrome");
         check(onMain(()->((TextView)field(card,"status")).getText().toString().contains("Preview shortened")),
                 "large previews explain their limit instead of clipping silently");
+        float startSize=onMain(()->((TextView)field(card,"status")).getTextSize());
+        runOnMainSync(()->PreviewUiProbe.dispatchTextPinch(card,scroll,SystemClock.uptimeMillis(),true));
+        check(onMain(()->((TextView)field(card,"status")).getTextSize()>startSize),
+                "Quick Preview pinch expands actual rendered text");
+        float expandedSize=onMain(()->((TextView)field(card,"status")).getTextSize());
+        runOnMainSync(()->PreviewUiProbe.dispatchTextPinch(card,scroll,SystemClock.uptimeMillis()+500,false));
+        check(onMain(()->((TextView)field(card,"status")).getTextSize()<expandedSize&&field(held,"quickCard")==card),
+                "pinch in shrinks Quick Preview text without paging or closing the menu");
         View more=onMain(()->(View)field(card,"more"));
+        check(onMain(()->{
+            ViewGroup toolbar=(ViewGroup)more.getParent();
+            for(int i=0;i<toolbar.getChildCount();i++){
+                View action=toolbar.getChildAt(i);
+                if(action instanceof android.widget.ImageButton&&"Delete".contentEquals(action.getContentDescription())){
+                    android.graphics.Rect bounds=new android.graphics.Rect();
+                    return action.isShown()&&action.isEnabled()&&action.getGlobalVisibleRect(bounds)
+                            &&bounds.width()==action.getWidth()&&bounds.height()==action.getHeight();
+                }
+            }
+            return false;
+        }),"Quick Preview includes a visible Delete icon in the fixed toolbar");
         int[] morePosition=screenPoint(more),sheetPosition=screenPoint(card);
         int offset=onMain(()->{
             scroll.scrollTo(0,220);
@@ -1261,6 +1453,20 @@ public final class UiProbe extends Instrumentation {
                 &&Boolean.FALSE.equals(field(card,"overflow"))),"visible Back preserves exact quick-preview state");
         sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
         await(()->onMain(()->!held.isOpen()),"second system Back dismisses preview without navigation");
+        if(android.os.Build.VERSION.SDK_INT>=30||target.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                ==android.content.pm.PackageManager.PERMISSION_GRANTED){
+            View reopen=onMain(()->resultFor(file));
+            int[] reopenAt=screenPoint(reopen);long hold=SystemClock.uptimeMillis();
+            injectHeld(hold,MotionEvent.ACTION_DOWN,reopenAt);
+            await(()->onMain(held::isTracking),"reopen Quick Preview through the file row");
+            injectHeld(hold,MotionEvent.ACTION_UP,reopenAt);
+            await(()->onMain(()->field(held,"quickCard")!=null),"preview reopened for Delete");
+            runOnMainSync(()->check(clickDescription((View)field(held,"quickCard"),"Delete"),
+                    "Quick Preview exposes a one-tap Delete icon"));
+            clickText("Cancel");
+            check(new File(documents,file).isFile(),"canceling Quick Preview deletion leaves the file untouched");
+        }
+
 
         File source=new File(documents.getParentFile(),"Photos/Saturn.jpg");
         File destination=new File(documents,source.getName());
@@ -1828,6 +2034,8 @@ public final class UiProbe extends Instrumentation {
         await(()->onMain(activity::hasWindowFocus),"Anything visible and focused");
         int whole=index.wholeReconcileStartsForProbe(),full=index.fullScanStartsForProbe();
         setQuery("Freshness-");
+        runOnMainSync(()->activity.findViewById(R.id.sort).performClick());clickText("Modified");waitResults();
+        verifyNewestSearchResult(documents);
         long begin=SystemClock.elapsedRealtime();
         write(created,"owned freshness fixture");
         check(deep.setLastModified(stamp),"distinct external create stamp");
@@ -1858,6 +2066,37 @@ public final class UiProbe extends Instrumentation {
                 "visible changes never start a full build or reconcile");
         report.append("Visible Search create/rename, Files move, Map delete (ms): ")
                 .append(create).append('/').append(rename).append('/').append(move).append('/').append(delete).append('\n');
+    }
+    private void verifyNewestSearchResult(File documents)throws Exception{
+        // Publish new rows while a Modified search is queued with the previous snapshot.
+        // The result must catch up without changing filters, re-opening the view or rescanning.
+        java.util.concurrent.ThreadPoolExecutor searchPool=onMain(()->(java.util.concurrent.ThreadPoolExecutor)field(activity,"searches"));
+        java.util.concurrent.CountDownLatch release=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch queued=new java.util.concurrent.CountDownLatch(1);
+        File old=new File(documents,"Freshness-keeps-source-date.txt");
+        File fresh=new File(documents,"Freshness-newest.txt");
+        searchPool.execute(()->{
+            queued.countDown();
+            try{release.await(15,java.util.concurrent.TimeUnit.SECONDS);}
+            catch(InterruptedException error){Thread.currentThread().interrupt();}
+        });
+        try{
+            check(queued.await(5,java.util.concurrent.TimeUnit.SECONDS),"stall one previous-snapshot search deterministically");
+            runOnMainSync(()->((EditText)activity.findViewById(R.id.query)).setText("Freshness- ext:txt"));
+            await(()->onMain(()->(Boolean)field(activity,"searchRunning")),"search waits with its old index snapshot");
+            write(old,"older source metadata");write(fresh,"latest metadata");
+            check(old.setLastModified((System.currentTimeMillis()-100_000)/1000*1000)
+                    &&fresh.setLastModified(System.currentTimeMillis()+5000),"make the real mtime order unambiguous");
+            index.reconcilePaths(java.util.Arrays.asList(old.getPath(),fresh.getPath())).get(10,java.util.concurrent.TimeUnit.SECONDS);
+            await(()->onMain(()->((FileIndex.State)field(activity,"state")).entries.stream().anyMatch(e->e.pathEquals(fresh.getPath()))),
+                    "observer publishes new index rows while old search is waiting");
+        }finally{release.countDown();}
+        await(()->onMain(()->{
+            List<?> rows=(List<?>)field(field(activity,"adapter"),"items");
+            return rows.size()==2&&((FileEntry)rows.get(0)).pathEquals(fresh.getPath())
+                    &&((FileEntry)rows.get(1)).pathEquals(old.getPath());
+        }),"Modified search catches up and sorts by source file mtime, not index arrival");
+        setQuery("Freshness-");
     }
     private boolean hasResult(File file){
         return onMain(()->{
@@ -1896,12 +2135,59 @@ public final class UiProbe extends Instrumentation {
             AppSheet sheet=(AppSheet)field(activity,"activeSheet");
             check(clickDescription(sheet.getWindow().getDecorView(),"Close"),"overview close button is available");
         });waitForIdleSync();
-        runOnMainSync(()->((View)field(activity,"folderPath")).performClick());clickText("Storage overview");
+        runOnMainSync(()->((View)field(activity,"folderPath")).performClick());
+        check(onMain(()->{
+            FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+            View panel=((android.app.Dialog)field(picker,"dialog")).getWindow().getDecorView();
+            return visibleNamedView(panel,"Open folder")!=null&&visibleNamedView(panel,"Cancel")==null
+                    &&visibleNamedView(panel,"Use current folder")==null;
+        }),"Files opens the compact picker with only one bottom action");
+        clickText("Locations");
         await(()->onMain(()->{
-            AppSheet sheet=(AppSheet)field(activity,"activeSheet");
-            return sheet!=null&&sheet.isShowing();
-        }),"folder tree opens that same overview");
-        clickText("Internal storage");waitResults();
+            FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+            View panel=((android.app.Dialog)field(picker,"dialog")).getWindow().getDecorView();
+            View label=visibleNamedView(panel,"Internal storage");
+            if(label==null)return false;
+            ViewGroup row=(ViewGroup)label.getParent();
+            if(row.getChildCount()!=2)return false;
+            String detail=((TextView)row.getChildAt(1)).getText().toString();
+            return detail.contains(" used")&&detail.contains(" available");
+        }),"compact locations shows real capacity for the owned mounted storage fixture");
+        capture("files-go-to-folder-locations.png");
+        if(android.os.Build.VERSION.SDK_INT>=33){
+            runOnMainSync(()->{
+                FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+                android.window.OnBackInvokedCallback callback=(android.window.OnBackInvokedCallback)field(picker,"compactBack");
+                check(callback!=null,"compact locations registers platform Back");
+                callback.onBackInvoked();
+                check(((android.app.Dialog)field(picker,"dialog")).isShowing()&&field(picker,"compactBack")==null
+                        &&!(Boolean)field(picker,"choosingLocation"),"modern Back returns to tree and restores default dismissal");
+            });
+            clickText("Enter path");
+            runOnMainSync(()->{
+                FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+                android.window.OnBackInvokedCallback callback=(android.window.OnBackInvokedCallback)field(picker,"compactBack");
+                check(callback!=null&&(Boolean)field(picker,"typed"),"typed path registers platform Back");
+                callback.onBackInvoked();
+                check(((android.app.Dialog)field(picker,"dialog")).isShowing()&&field(picker,"compactBack")==null
+                        &&!(Boolean)field(picker,"typed"),"modern Back clears typed path mode and keeps the tree");
+            });
+        }else{
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            check(onMain(()->{
+                FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+                return picker!=null&&((android.app.Dialog)field(picker,"dialog")).isShowing()
+                        &&!(Boolean)field(picker,"choosingLocation");
+            }),"legacy Back returns from Locations to the tree");
+        }
+        clickText("Locations");
+        runOnMainSync(()->{
+            FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+            check(clickDescription(((android.app.Dialog)field(picker,"dialog")).getWindow().getDecorView(),"Close"),
+                    "compact folder picker closes from the top");
+        });waitForIdleSync();
+        runOnMainSync(()->activity.findViewById(R.id.browse_locations).performClick());
+        clickText("Storage overview");clickText("Internal storage");waitResults();
         runOnMainSync(()->((View)field(activity,"mapListButton")).performClick());waitResults();
         check(onMain(()->(Boolean)field(activity,"storageMap")&&fixture.getPath().equals(field(activity,"folderScope"))),
                 "Map uses the same volume root");
@@ -2040,7 +2326,16 @@ public final class UiProbe extends Instrumentation {
             return list.getCount()>0;}),"File Manager shows immediate directory entries only");
         runOnMainSync(()->((View)field(activity,"folderHistoryButton")).performClick());clickText("Bookmark this folder");
         runOnMainSync(()->((View)field(activity,"folderPath")).performClick());
-        clickText("Type path");
+        clickText("Enter path");
+        runOnMainSync(()->{
+            FolderPathDialog picker=(FolderPathDialog)field(activity,"pathDialog");
+            android.widget.EditText input=(android.widget.EditText)field(picker,"path");
+            input.setText("relative/path");
+            ((View)field(picker,"openFolder")).performClick();
+            check(input.getError()!=null&&documents.getPath().equals(field(activity,"folderScope")),
+                    "a non-absolute path never leaves Files or dismisses the picker");
+            input.setText(documents.getPath()+"/");
+        });
         String typed=new File(documents,"Folder One").getPath();
         await(()->{
             AccessibilityNodeInfo root=getUiAutomation().getRootInActiveWindow();
@@ -2057,7 +2352,7 @@ public final class UiProbe extends Instrumentation {
                 return entered;
             }finally{root.recycle();}
         },"File Manager path input accepts a partial directory");
-        clickText("Folder One");clickText("Folder Two");clickText("Parent folder");clickText("Go");
+        clickText("Folder One");clickText("Folder Two");clickTreeControl("Parent folder");clickText("Open folder");
         await(()->onMain(()->typed.equals(field(activity,"folderScope"))),"inline suggestions, subfolder drilldown and Parent open the chosen folder");
         waitResults();
         runOnMainSync(()->((View)field(activity,"folderHistoryButton")).performClick());clickText("Recent folders");clickText(documents.getPath());waitResults();

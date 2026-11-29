@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <queries><intent><action android:name="android.speech.RecognitionService" /></intent></queries>
+    <application>
+        <service android:name=".BackgroundMediaService" android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <activity android:name=".LocalScriptActivity" android:exported="false" />
+        <activity android:name=".LocalTerminalActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".ProbeActivity" android:exported="false" />
+    </application>
+</manifest>

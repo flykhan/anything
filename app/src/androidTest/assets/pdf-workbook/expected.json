@@ -1,0 +1,27 @@
+{
+  "ruled_table_cell_text": [
+    [
+      "Item ID",
+      "Description",
+      "Amount"
+    ],
+    [
+      "0012",
+      "Paper, 100 sheets",
+      "1,025.30"
+    ],
+    [
+      "0007",
+      "=1+2",
+      "−12.50"
+    ],
+    [
+      "0099",
+      "@quoted",
+      "N/A"
+    ]
+  ],
+  "uncertain_table": "needs review or refuse; do not silently shift cells",
+  "raster_pdf": "no selectable text; explicitly offer separate OCR",
+  "prose_pages": 2
+}

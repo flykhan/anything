@@ -4,6 +4,7 @@ import java.util.AbstractCollection;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
+import java.util.function.UnaryOperator;
 
 /** Path lookup for large snapshots without a second copy of each path or a node per file. */
 public final class FileEntryTable {
@@ -27,8 +28,12 @@ public final class FileEntryTable {
     }
 
     public boolean contains(FileEntry key) {
+        return get(key) != null;
+    }
+
+    public FileEntry get(FileEntry key) {
         FileEntry entry = buckets[slot(key)];
-        return entry != null && entry != DELETED;
+        return entry != DELETED ? entry : null;
     }
 
     public void put(FileEntry entry) {
@@ -45,6 +50,19 @@ public final class FileEntryTable {
     }
 
     public void putAll(FileEntryTable source) { for (FileEntry entry : source.values()) put(entry); }
+
+    /** Replaces metadata in place without allocating, resizing or rehashing the table. */
+    public void replaceMetadata(UnaryOperator<FileEntry> update) {
+        for (int i = 0; i < buckets.length; i++) {
+            FileEntry prior = buckets[i];
+            if (prior == null || prior == DELETED) continue;
+            FileEntry next = update.apply(prior);
+            if (next != prior) {
+                if (!prior.samePath(next)) throw new IllegalArgumentException("Metadata cannot change a path.");
+                buckets[i] = next;
+            }
+        }
+    }
 
     public FileEntry remove(String path) {
         int hash = FileEntry.hashPath(path);

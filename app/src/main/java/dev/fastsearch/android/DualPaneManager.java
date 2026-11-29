@@ -585,6 +585,9 @@ final class DualPaneManager {
             pane.focus();
             switch(action){
                 case "Open":if(entry.directory)pane.go(entry.path());else openFile(pane,entry);break;
+                case ConnectedToolRoutes.PDF:case ConnectedToolRoutes.STUDY:openToolReview(entry,action);break;
+                case DocumentScanActivity.SCAN_LABEL:activity.startActivity(DocumentScanActivity.scanFiles(
+                        activity,java.util.Collections.singletonList(entry)));break;
                 case "Share":fileIntent.launch(entry,true,false);break;
                 case "Open with":fileIntent.launch(entry,false,true);break;
                 case "Copy to other pane":case "Move to other pane":
@@ -597,6 +600,7 @@ final class DualPaneManager {
             }
         });
         List<FileEntry> shown=pane.entries;
+        target.withEdgeScroll(pane.list);
         target.withPreviewOrder(shown.size(),shown::get,e->fileTarget(pane,anchor,e));
         String destination=pane.path;
         if(!entry.directory&&clipboardPresentAtOpen&&destination.equals(entry.parent)&&!"/".equals(destination)){
@@ -611,6 +615,26 @@ final class DualPaneManager {
             });
         }
         return target;
+    }
+
+    private void openToolReview(FileEntry entry,String action){
+        if(closed||opening||preparing)return;
+        opening=true;notice="";render();
+        try{worker.execute(()->{
+            Intent review=null;
+            String error=null;
+            try{review=ConnectedToolRoutes.prepare(activity.getApplicationContext(),entry,action);}
+            catch(Exception refused){error=refused.getMessage();}
+            final Intent ready=review;
+            final String problem=error;
+            activity.runOnUiThread(()->{
+                if(closed)return;
+                opening=false;
+                if(ready==null)notice=problem==null?"Can’t open that file in this tool.":problem;
+                render();
+                if(ready!=null&&!activity.isFinishing()&&!activity.isDestroyed())activity.startActivity(ready);
+            });
+        });}catch(RejectedExecutionException busy){opening=false;notice="File access is busy.";render();}
     }
 
     private void openFile(Pane pane, FileEntry entry) {
@@ -709,8 +733,7 @@ final class DualPaneManager {
                 @Override public void onScrollStateChanged(android.widget.AbsListView view,int state){}
                 @Override public void onScroll(android.widget.AbsListView view,int first,int visible,int total){appOwnerBadges.viewportChanged();}
             });
-            list.setDivider(new android.graphics.drawable.ColorDrawable(theme.line));
-            list.setDividerHeight(1);
+            GroupedSurface.list(list,theme);
             panel.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
             list.setEmptyView(emptyBody);
         }
@@ -896,7 +919,7 @@ final class DualPaneManager {
                 }
                 FileEntry entry = getItem(position);
                 boolean picked = selected.containsKey(entry.path());
-                row.setBackgroundColor(picked ? theme.selected : Color.TRANSPARENT);
+                GroupedSurface.bind(row,theme,GroupedSurface.position(position,getCount()),picked);
                 row.setForeground(picked ? (android.graphics.drawable.Drawable)row.getTag() : null);
                 row.setActivated(picked);
                 badge.setVisibility(picked?View.VISIBLE:View.INVISIBLE);

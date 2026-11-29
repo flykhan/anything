@@ -2,6 +2,94 @@ plugins { id 'com.android.application' }
 dependencies { implementation files('../third_party/re2j/re2j-1.8.jar', '../third_party/androidsvg/androidsvg-1.4.jar', '../third_party/commonmark/commonmark-0.24.0.jar', '../third_party/commonmark/commonmark-ext-gfm-tables-0.24.0.jar', '../third_party/xz/xz-1.12.jar') }
 dependencies { implementation('com.android.tools.smali:smali-baksmali:3.0.9') { exclude group: 'com.beust', module: 'jcommander' } }
 def appId = providers.gradleProperty('fastsearchApplicationId').getOrElse('com.callcraftstudio.anything')
+def terminalPtyLab = providers.gradleProperty('fastsearchTerminalPtyLab').getOrElse('false') == 'true'
+if (terminalPtyLab && appId != 'com.callcraftstudio.anything.terminal.pty.fresh') {
+    throw new GradleException('Native PTY requires its separate .terminal.pty.fresh application ID.')
+}
+def studyDictationLab = providers.gradleProperty('fastsearchStudyDictationLab').getOrElse('false') == 'true'
+if (studyDictationLab && appId != 'com.callcraftstudio.anything.studydictation.fresh') {
+    throw new GradleException('Study dictation requires its separate .studydictation.fresh application ID.')
+}
+def offlineOcr = providers.gradleProperty('fastsearchOfflineOcr').getOrElse('true') == 'true'
+if (offlineOcr) {
+    // Offline CI may supply the very same artifact; either source receives the same SHA check.
+    def localOcrAar = providers.gradleProperty('fastsearchPinnedOcrAar')
+    def sourceAar
+    if (localOcrAar.isPresent()) {
+        sourceAar = files(file(localOcrAar.get()))
+    } else {
+        sourceAar = configurations.create('offlineOcrAar') {
+            transitive = false
+            canBeConsumed = false
+            canBeResolved = true
+        }
+        dependencies.add(sourceAar.name, 'cz.adaptech.tesseract4android:tesseract4android:4.9.0@aar')
+    }
+    def verifiedOcrAar = layout.buildDirectory.file('verifiedOcr/tesseract4android-4.9.0.aar')
+    def expectedOcrSha = 'bce5d6413a1a5ae3d7240033fbbc851ba3217d0a08d9769400e17a077f42cb2a'
+    def stageOfflineOcrAar = tasks.register('stageOfflineOcrAar') {
+        inputs.files(sourceAar)
+        inputs.property('expectedSha256', expectedOcrSha)
+        outputs.file(verifiedOcrAar)
+        doLast {
+            File candidate = sourceAar.singleFile
+            def sha = java.security.MessageDigest.getInstance('SHA-256')
+            candidate.withInputStream { input ->
+                byte[] buffer = new byte[65536]
+                int length
+                while ((length = input.read(buffer)) != -1) { sha.update(buffer, 0, length) }
+            }
+            if (sha.digest().encodeHex().toString() != expectedOcrSha) {
+                throw new GradleException('The pinned Tesseract4Android artifact did not pass SHA-256 verification.')
+            }
+            File accepted = verifiedOcrAar.get().asFile
+            accepted.parentFile.mkdirs()
+            java.nio.file.Files.copy(candidate.toPath(), accepted.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+    dependencies.add('implementation', files(verifiedOcrAar).builtBy(stageOfflineOcrAar))
+}
+def modernAnkiLab = providers.gradleProperty('fastsearchModernAnkiLab').getOrElse('false') == 'true'
+def modernAnkiRelease = providers.gradleProperty('fastsearchEnableModernAnki').getOrElse('false') == 'true'
+if (modernAnkiLab && modernAnkiRelease) {
+    throw new GradleException('Select the isolated verification package or the release candidate, not both.')
+}
+def modernAnkiEnabled = modernAnkiLab || modernAnkiRelease
+if (modernAnkiRelease && appId != 'com.callcraftstudio.anything') {
+    throw new GradleException('Enable modern Study import only in the defined standard app or its separate Anki verification package.')
+}
+if (modernAnkiEnabled && (studyDictationLab || terminalPtyLab)) {
+    throw new GradleException('The modern Anki verification cannot share the dictation or terminal lab identity.')
+}
+if (modernAnkiLab && appId != 'com.callcraftstudio.anything.ankimodern.fresh') {
+    throw new GradleException('Modern Anki import is an isolated lab build and requires its exact .ankimodern.fresh application ID.')
+}
+if (modernAnkiEnabled) {
+    def zstdSource = providers.gradleProperty('fastsearchAnkiZstdSource').map { rootProject.file(it) }
+    if (!zstdSource.isPresent()) {
+        throw new GradleException('Provide the checksum-pinned upstream Zstd source with -PfastsearchAnkiZstdSource=/path/to/zstd-jni-v1.6.0-1-source.tar.gz.')
+    }
+    def zstdAnnotations = configurations.detachedConfiguration(dependencies.create('org.jetbrains:annotations:26.1.0'))
+    zstdAnnotations.transitive = false
+    def verifiedZstd = layout.buildDirectory.file('verifiedAnki/zstd-jni-1.6.0-1-sdk36.aar')
+    def sourceBuilder = rootProject.file('scripts/build-anki-zstd-source.py')
+    def stageZstd = tasks.register('stageModernAnkiZstd', Exec) {
+        inputs.file(zstdSource)
+        inputs.file(sourceBuilder)
+        inputs.files(zstdAnnotations)
+        outputs.file(verifiedZstd)
+        doFirst {
+            def python = providers.environmentVariable('ANYTHING_PYTHON').getOrElse('python3')
+            commandLine python, sourceBuilder, '--source', zstdSource.get(),
+                    '--annotations', zstdAnnotations.singleFile, '--output', verifiedZstd.get().asFile
+        }
+    }
+    def ankiConfiguration = modernAnkiLab ? 'debugImplementation' : 'implementation'
+    dependencies.add(ankiConfiguration, files(verifiedZstd).builtBy(stageZstd))
+    // Merge this optional private component from a normal Android library. App-manifest
+    // overlays make AGP 8.13's source lint read the isolated fragment as the app DOM.
+    dependencies.add(ankiConfiguration, project(':study-anki-manifest'))
+}
 def signingProperties = new Properties()
 def signingFile = rootProject.file('release-signing.properties')
 if (signingFile.exists()) signingFile.withInputStream { signingProperties.load(it) }
@@ -12,18 +100,44 @@ android {
     defaultConfig {
         applicationId appId
         manifestPlaceholders = [testedApplicationId: appId]
+        buildConfigField 'boolean', 'MODERN_ANKI_ENABLED', modernAnkiEnabled.toString()
         minSdk 26
         targetSdk 36
-        versionCode 4
-        versionName '1.0.2'
+        versionCode 5
+        versionName '1.0.3'
         resValue 'string', 'app_name', appId.endsWith('.fresh') ? (appId.contains('.sms.') ? 'Anything SMS test' : 'Anything test') : 'Anything'
         testInstrumentationRunner 'dev.fastsearch.android.IndexProbe'
+        buildConfigField 'boolean', 'OCR_PACKAGED', offlineOcr.toString()
     }
     sourceSets {
         main.java.srcDirs += '../core/src/main/java'
         main.jniLibs.srcDirs += "$buildDir/generated/jniLibs"
+        if (terminalPtyLab) debug.jniLibs.srcDirs += "$buildDir/generated/terminalPtyJni"
+        if (modernAnkiEnabled) {
+            main.java.srcDirs += 'src/studyAnkiModern/java'
+            main.assets.srcDirs += 'src/studyAnkiModern/assets'
+        }
+        if (studyDictationLab) {
+            debug.java.srcDirs += 'src/studyDictation/java'
+            debug.manifest.srcFile 'src/studyDictation/AndroidManifest.xml'
+        }
+        if (offlineOcr) {
+            main.java.srcDirs += 'src/ocr/java'
+            main.assets.srcDirs += 'src/ocr/assets'
+        }
     }
-    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['**/libfileops.so'] } }
+    packaging { jniLibs {
+        useLegacyPackaging = true
+        keepDebugSymbols += ['**/libfileops.so']
+        if (offlineOcr) {
+            // Preserve the host app's four ABIs, omitting only OCR JNI from 32-bit.
+            ['armeabi-v7a', 'x86'].each { abi ->
+                ['libjpeg.so', 'libleptonica.so', 'libpngx.so', 'libtesseract.so'].each { so ->
+                    excludes.add("**/${abi}/${so}")
+                }
+            }
+        }
+    } }
     buildFeatures { buildConfig true }
     flavorDimensions += 'distribution'
     productFlavors {
@@ -61,6 +175,11 @@ android {
         release { minifyEnabled false; signingConfig signingConfigs.independent }
     }
 }
+androidComponents {
+    beforeVariants(selector().withBuildType('release')) { variant ->
+        if (studyDictationLab || terminalPtyLab || modernAnkiLab) variant.enable = false
+    }
+}
 def nativeMoves = tasks.register('buildFileOpsNative', Exec) {
     inputs.file('src/main/cpp/fileops.c')
     inputs.file('src/main/cpp/discovery.cpp')
@@ -70,3 +189,14 @@ def nativeMoves = tasks.register('buildFileOpsNative', Exec) {
     commandLine 'python3', rootProject.file('scripts/build-native.py')
 }
 tasks.named('preBuild').configure { dependsOn(nativeMoves) }
+
+
+if (terminalPtyLab) {
+    def nativePty = tasks.register('buildTerminalPtyNative', Exec) {
+        inputs.file('src/debug/cpp/terminal_pty.c')
+        inputs.file('../scripts/build-terminal-pty.py')
+        outputs.dir(layout.buildDirectory.dir('generated/terminalPtyJni'))
+        commandLine 'python3', rootProject.file('scripts/build-terminal-pty.py')
+    }
+    tasks.named('preBuild').configure { dependsOn(nativePty) }
+}

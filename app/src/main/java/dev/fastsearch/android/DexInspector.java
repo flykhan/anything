@@ -28,7 +28,11 @@ final class DexInspector {
     static final int MAX_ALL_BYTES = 48 * 1024 * 1024;
     static final int MAX_CODE_CHARS = SmaliExportPlan.MAX_SOURCE_CHARS;
     static final int MAX_CLASSES = 40_000;
-    private static final int MAX_DEX_ENTRIES = 32, MAX_STRING_CHARS = 8192, MAX_CLASS_NAME_CHARS = 1_000_000;
+    private static final int MAX_DEX_ENTRIES = 32, MAX_CLASS_NAME_CHARS = 1_000_000;
+    private static final int MAX_DESCRIPTOR_CHARS = 1024;
+    // Build tools can embed large, legitimate literals (including generated tables). This is
+    // the per-string decode limit, not the class-name or rendered-preview limit.
+    private static final int MAX_STRING_CHARS = 512 * 1024;
     private static final long MAX_APK_BYTES = 768L * 1024 * 1024;
 
     static final class Item {
@@ -134,7 +138,7 @@ final class DexInspector {
             for (ClassDef item : input.getClasses()) {
                 check(deadline);
                 String type = item.getType();
-                if (type.length() < 3 || type.length() > 1024 || type.charAt(0) != 'L'
+                if (type.length() < 3 || type.length() > MAX_DESCRIPTOR_CHARS || type.charAt(0) != 'L'
                         || type.charAt(type.length() - 1) != ';') throw invalid();
                 for (int i = 1; i < type.length() - 1; i++) {
                     char c = type.charAt(i);
@@ -157,24 +161,47 @@ final class DexInspector {
         if (u32(bytes, 32) != bytes.length || u32(bytes, 36) != 112 || u32(bytes, 40) != 0x12345678L) throw invalid();
         int count = table(bytes, 56, 4, 400_000);
         int start = (int) u32(bytes, 60);
-        table(bytes, 64, 4, 65_536);
+        int types = table(bytes, 64, 4, 65_536);
+        int typeStart = (int) u32(bytes, 68);
         table(bytes, 72, 12, 65_536);
         table(bytes, 80, 8, 65_536);
         table(bytes, 88, 8, 65_536);
-        table(bytes, 96, 32, remainingClasses);
+        int classes = table(bytes, 96, 32, remainingClasses);
+        int classStart = (int) u32(bytes, 100);
         for (int i = 0; i < count; i++) {
             if ((i & 511) == 0) check(deadline);
-            long offset = u32(bytes, start + 4 * i);
-            if (offset < 112 || offset >= bytes.length - 1) throw invalid();
-            int len = 0, shift = 0, next;
-            do {
-                if (offset >= bytes.length || shift >= 21) throw invalid();
-                next = bytes[(int) offset++] & 255;
-                len |= (next & 127) << shift;
-                shift += 7;
-            } while ((next & 128) != 0);
-            if (len > MAX_STRING_CHARS || len >= bytes.length - offset) throw invalid();
+            if (stringLength(bytes, start + 4 * i) > MAX_STRING_CHARS)
+                throw new IOException("A DEX text string exceeds the safe inspection limit.");
         }
+        // Keep the class-list name limit independent of normal literals. Check length before
+        // dexlib decodes it, so repeatedly referenced large values can't inflate enumeration.
+        for (int i = 0; i < classes; i++) {
+            if ((i & 511) == 0) check(deadline);
+            long type = u32(bytes, classStart + 32 * i);
+            if (type >= types) throw invalid();
+            long name = u32(bytes, typeStart + 4 * (int) type);
+            if (name >= count || stringLength(bytes, start + 4 * (int) name) > MAX_DESCRIPTOR_CHARS)
+                throw invalid();
+        }
+    }
+
+    private static long stringLength(byte[] bytes, int position) throws IOException {
+        long offset = u32(bytes, position);
+        if (offset < 112 || offset >= bytes.length - 1) throw invalid();
+        long units = 0;
+        for (int shift = 0; shift <= 28; shift += 7) {
+            if (offset >= bytes.length) throw invalid();
+            int next = bytes[(int) offset++] & 255;
+            if (shift == 28 && next > 15) throw invalid();
+            units |= (next & 127L) << shift;
+            if ((next & 128) == 0) {
+                // Each UTF-16 unit needs at least one byte in MUTF-8, plus one byte for
+                // the terminal zero; never let the declaration exceed physical storage.
+                if (units >= bytes.length - offset) throw invalid();
+                return units;
+            }
+        }
+        throw invalid();
     }
 
     private static int table(byte[] bytes, int position, int width, int max) throws IOException {

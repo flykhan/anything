@@ -67,6 +67,16 @@ public final class BrowserRulesTest {
                 "https://127.0.0.1/a","https://site.local/a"}){
             check(BrowserRules.publicFileLink(anchor)==null,"page link cannot carry credentials/tokens or unsafe origin: "+anchor);
         }
+        check(BrowserRules.typedGoogleSearch(BrowserRules.submittedAddress("orchid growers")),
+                "only an ordinary submitted Google query is available for review");
+        check(BrowserRules.googleVerification(java.net.URI.create("https://www.google.com/sorry/index?continue=hidden")),
+                "known Google verification path gets an honest fallback notice");
+        for(String unrelated:new String[]{"https://example.com/sorry/index","https://www.google.com.evil.net/sorry",
+                "https://www.google.com/sorryx","https://google.com:8443/sorry","https://u@google.com/sorry",
+                "http://www.google.com/sorry","https://www.google.com","https://www.google.com/search?q=test"})
+            check(!BrowserRules.googleVerification(java.net.URI.create(unrelated)),"not a verified Google interstitial: "+unrelated);
+        check(!BrowserRules.typedGoogleSearch(java.net.URI.create("https://www.google.com/search?q=orchid&token=private")),
+                "never hand off extra query fields");
         String token="123456abcdef";
         for(String name:new String[]{"../../../private.txt", "/absolute", "content://prefix/folder",
                 "hello\u202egnp.exe", "abc\r\nfoo.pdf", "\\folder\\file.zip", "foo.%20", " . . ", ".", "..",

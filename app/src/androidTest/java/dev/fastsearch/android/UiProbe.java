@@ -50,6 +50,7 @@ public final class UiProbe extends Instrumentation {
     private int assertions;
     private boolean folderSizeOnly,typoOnly,bulkDeleteOnly,freshnessOnly,resultMapOnly,storageOverviewOnly,nestedMapOnly,pinchOnly,mapOnly,navigationOnly,viewerHandoffOnly,paneOnly,contextOnly,treeOnly,toolbarOnly,searchMenuBeforeOnly,searchMenuOnly;
     private boolean quickPopupOnly,navigationViaTap,holdEdgeOnly,menuDragOnly,ambientOnly,pullOnly,filterGridOnly,previewWindowsOnly,gridSelectionOnly;
+    private boolean mapStressOnly,mapMillionOnly,analysisOnly;
     private Map<String, ?> savedUi, savedClipboard;
     private final StringBuilder report = new StringBuilder();
 
@@ -61,7 +62,9 @@ public final class UiProbe extends Instrumentation {
         typoOnly=args!=null&&"true".equals(args.getString("typoOnly"));
         bulkDeleteOnly=args!=null&&"true".equals(args.getString("bulkDeleteOnly"));
         freshnessOnly=args!=null&&"true".equals(args.getString("freshnessOnly"));
-        resultMapOnly=args!=null&&"true".equals(args.getString("resultMapOnly"));
+        mapMillionOnly=args!=null&&"true".equals(args.getString("mapMillionOnly"));
+        mapStressOnly=mapMillionOnly||args!=null&&"true".equals(args.getString("mapStressOnly"));
+        resultMapOnly=mapStressOnly||args!=null&&"true".equals(args.getString("resultMapOnly"));
         storageOverviewOnly=args!=null&&"true".equals(args.getString("storageOverviewOnly"));
         nestedMapOnly=args!=null&&"true".equals(args.getString("nestedMapOnly"));
         mapOnly=args!=null&&"true".equals(args.getString("mapOnly"));
@@ -78,7 +81,8 @@ public final class UiProbe extends Instrumentation {
         searchMenuBeforeOnly=args!=null&&"true".equals(args.getString("searchMenuBeforeOnly"));
         toolbarOnly=args!=null&&"true".equals(args.getString("toolbarOnly"));
         treeOnly=args!=null&&"true".equals(args.getString("treeOnly"));
-        viewerHandoffOnly=args!=null&&"true".equals(args.getString("viewerHandoffOnly"));start(); }
+        viewerHandoffOnly=args!=null&&"true".equals(args.getString("viewerHandoffOnly"));
+        analysisOnly=args!=null&&"true".equals(args.getString("analysisOnly"));if(analysisOnly)bulkDeleteOnly=true;start(); }
     @Override public void callActivityOnResume(Activity resumed){super.callActivityOnResume(resumed);if(resumed instanceof MainActivity)activity=(MainActivity)resumed;
         else if(resumed instanceof FileViewerActivity)viewer=(FileViewerActivity)resumed;}
     @Override public void onStart() {
@@ -167,7 +171,7 @@ public final class UiProbe extends Instrumentation {
             write(new File(pictures,"Same note.txt"),"Private synthetic bravo");
         }
         index = FileIndex.forProbe(target, fixture, id); index.setRootEnabled(false);
-        if(freshnessOnly)index.setProbeLiveWatching(false);
+        if(freshnessOnly||mapStressOnly)index.setProbeLiveWatching(false);
         index.startScan();
         await(() -> index.getState().loaded && !index.getState().scanning && index.getState().lastScanMillis > 0, "fixture index built");
         check(index.getState().entries.size() >= (ambientOnly||menuDragOnly||folderSizeOnly||typoOnly||gridSelectionOnly||quickPopupOnly||previewWindowsOnly||bulkDeleteOnly||freshnessOnly||navigationOnly||paneOnly||contextOnly||treeOnly||toolbarOnly||searchMenuBeforeOnly||searchMenuOnly||nestedMapOnly||storageOverviewOnly||resultMapOnly?28:70), "only bounded fixture indexed");
@@ -179,6 +183,7 @@ public final class UiProbe extends Instrumentation {
         if(previewWindowsOnly){verifyPreviewWindows(documents,pictures);return;}
         if(quickPopupOnly){verifyQuickPopup(documents);return;}
         if(freshnessOnly){verifyVisibleFreshness(documents,deep);return;}
+        if(analysisOnly){verifyAnalysis(documents,pictures);return;}
         if(bulkDeleteOnly){verifyBulkDelete(documents,pictures);return;}
         if(searchMenuOnly){verifySearchOptionsMenu();return;}
         if(searchMenuBeforeOnly){
@@ -200,6 +205,7 @@ public final class UiProbe extends Instrumentation {
         if(pinchOnly){pinchDensity();return;}
         if(storageOverviewOnly){verifyStorageOverview(documents);return;}
         if(nestedMapOnly){verifyNestedMap(documents);return;}
+        if(mapStressOnly){verifyLargeResultMap();return;}
         if(resultMapOnly){verifyResultMap(pictures);return;}
         if(mapOnly){persistentResultsAndMap(documents);shortMapBand();return;}
         check((Boolean)onMain(()->field(activity,"descending")),"descending is the default direction");
@@ -1235,6 +1241,59 @@ public final class UiProbe extends Instrumentation {
         return false;
     }
 
+    private void verifyLargeResultMap() throws Exception{
+        check(target.getPackageName().startsWith("com.callcraftstudio.anything.maphotfix"),
+                "stress probe only runs against the isolated map build");
+        final int count=mapMillionOnly?1_233_516:200_000;
+        List<FileEntry> rows=new ArrayList<>(count);
+        String path=new File(fixture,"Documents").getPath()+"/";
+        Map<String,String> parents=new java.util.HashMap<>();
+        for(int i=0;i<count;i++){
+            long weight=(count-(i*7919L)%count)*1024L;
+            rows.add(new FileEntry(path+(i/300)+"/Map fixture "+i+".txt",false,weight,0,parents));
+        }
+        java.lang.reflect.Constructor<FileIndex.State> ctor=FileIndex.State.class.getDeclaredConstructor(
+                List.class,boolean.class,boolean.class,int.class,int.class,int.class,int.class,
+                long.class,long.class,String.class,String.class,long.class);
+        ctor.setAccessible(true);
+        FileIndex.State snapshot=ctor.newInstance(java.util.Collections.unmodifiableList(rows),false,true,
+                1,0,0,1,1L,1L,"Synthetic map index","",(long)count);
+        runOnMainSync(()->activity.onChanged(snapshot));
+        waitResults();
+        android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
+        java.util.concurrent.atomic.AtomicLong maxGap=new java.util.concurrent.atomic.AtomicLong();
+        Runnable heartbeat=new Runnable(){
+            long last=SystemClock.uptimeMillis();
+            @Override public void run(){
+                long now=SystemClock.uptimeMillis();
+                maxGap.set(Math.max(maxGap.get(),now-last));
+                last=now;
+                handler.postDelayed(this,25);
+            }
+        };
+        final long start=SystemClock.elapsedRealtime();
+        handler.post(heartbeat);
+        try{
+            runOnMainSync(()->activity.findViewById(R.id.view_mode).performClick());
+            clickText("Map results");
+            StorageMapView map=onMain(()->(StorageMapView)field(activity,"mapView"));
+            await(()->onMain(()->map.previewTiles().size()==count&&map.getChildCount()>0),"all synthetic map results published");
+            long elapsed=SystemClock.elapsedRealtime()-start;
+            check(onMain(()->map.previewTiles().get(count-1).entry.size==1024),
+                    "the final match remains available");
+            runOnMainSync(()->((View)field(activity,"mapLayoutToggle")).performClick());
+            await(()->onMain(()->((AbsListView)activity.findViewById(R.id.results)).getCount()==count),
+                    "List retains all mapped results");
+            check(maxGap.get()<1500,"main thread stays responsive during the large map");
+            report.append(count).append(" map results: ").append(elapsed).append(" ms end to end; max main-thread heartbeat gap ")
+                    .append(maxGap.get()).append(" ms.\n");
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+            await(()->onMain(()->!(Boolean)field(activity,"storageMap")),"Back leaves the large map");
+        }finally{
+            runOnMainSync(()->handler.removeCallbacks(heartbeat));
+        }
+    }
+
     private void verifyResultMap(File pictures)throws Exception{
         Spinner categories=onMain(()->(Spinner)activity.findViewById(R.id.category));
         runOnMainSync(()->categories.setSelection(6));
@@ -1773,6 +1832,49 @@ public final class UiProbe extends Instrumentation {
             try{if(node.getText()!=null&&node.getText().toString().startsWith(text))return true;}
             finally{node.recycle();}
         }return false;}finally{root.recycle();}
+    }
+
+    private void verifyAnalysis(File documents,File pictures)throws Exception{
+        File chosen=new File(documents,"AA Bulk delete sample.txt"),other=new File(documents,"AB Bulk delete sample.txt");
+        File retained=new File(pictures,"Saturn.jpg");
+        check(chosen.isFile()&&other.isFile()&&retained.isFile(),"Analysis uses only owned synthetic files");
+        setQuery("Bulk delete sample");
+        runOnMainSync(()->activity.findViewById(R.id.overflow).performClick());
+        clickText("Analyze results");waitResults();
+        check(onMain(()->field(activity,"analysisResults")!=null
+                &&((List<?>)field(activity,"workspaces")).size()==2),"search opens a separate Analysis tab");
+        check(onMain(()->((AbsListView)activity.findViewById(R.id.results)).getCount()==2),
+                "Analysis inherits the scoped search results");
+        for(String layout:new String[]{"Compact list","Grid","List"}){
+            runOnMainSync(()->activity.findViewById(R.id.view_mode).performClick());
+            clickText(layout);waitResults();
+            int wanted=layout.equals("Grid")?3:layout.equals("Compact list")?2:1;
+            check(onMain(()->(Integer)field(activity,"activeLayout")==wanted
+                    &&((AbsListView)activity.findViewById(R.id.results)).getCount()==2),
+                    layout+" keeps the same two results");
+        }
+        runOnMainSync(()->activity.findViewById(R.id.view_mode).performClick());
+        clickText("Map results");
+        await(()->onMain(()->{
+            StorageMapView map=(StorageMapView)field(activity,"mapView");
+            return map.isShown()&&map.previewTiles().size()==2;
+        }),"Map shows the same Analysis results");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);waitResults();
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);waitResults();
+        check(onMain(()->field(activity,"analysisResults")==null
+                &&"Bulk delete sample".contentEquals(((EditText)activity.findViewById(R.id.query)).getText())),
+                "returning from Analysis preserves the source workspace and query");
+
+        View result=onMain(()->resultFor(chosen.getName()));
+        hold(result);clickText("Open in Analysis");waitResults();
+        await(()->onMain(()->((AbsListView)activity.findViewById(R.id.results)).getCount()==1
+                &&resultFor(chosen.getName())!=null),"one-file Analysis never includes its sibling");
+        hold(onMain(()->resultFor(chosen.getName())));clickText("Select items");
+        await(()->selectionLabel().startsWith("1 "),"Analysis uses the normal file selection toolbar");
+        hold(onMain(()->resultFor(chosen.getName())));clickText("Delete selected");
+        await(()->activeTextStartsWith("Delete this item?"),"Analysis confirms a single selected file");
+        clickText("Cancel");
+        check(chosen.isFile()&&other.isFile()&&retained.isFile(),"cancel keeps selected and unrelated files intact");
     }
 
     private void verifyBulkDelete(File documents,File pictures)throws Exception{

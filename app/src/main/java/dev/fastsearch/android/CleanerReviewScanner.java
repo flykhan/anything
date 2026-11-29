@@ -58,7 +58,7 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
             });
             CleanerScopedWalk.checkpoint(cancelled);
             visited.limited|=clipped[0];
-            progress.changed("Comparing file contents",visited.visited);
+            progress.changed("Comparing files",visited.visited);
             DuplicateFinder.Result checked=candidateSource==null?CleanerDuplicates.scan(candidates,cancelled)
                     :CleanerDuplicates.scanIndexed(candidates,cancelled);
             requireCurrent(candidateSource);
@@ -94,7 +94,7 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
         CleanerScopedWalk.checkpoint(cancelled);
         ArrayList<CleanerSheet.Row> rows=new ArrayList<>(best);rows.sort(INTEREST);
         if(candidateSource!=null){
-            progress.changed("Checking the current files",visited.visited);
+            progress.changed("Checking files",visited.visited);
             boolean secondPrecision=android.os.Build.VERSION.SDK_INT<27;
             long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(6);
             java.util.Iterator<CleanerSheet.Row> selectedRows=rows.iterator();
@@ -138,11 +138,11 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
             java.util.function.Predicate<String> allowed,BooleanSupplier cancelled,
             CleanerSheet.Progress progress,java.util.function.Consumer<FileEntry> consumer)throws IOException{
         if(saved==null)return walk(scopes,allowed,cancelled,progress,consumer);
-        progress.changed("Checking the recent file index",0);
+        progress.changed("Checking index",0);
         long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(25);
         CleanerIndexedCandidates.Counts reviewed=CleanerIndexedCandidates.visit(saved.entries,scopes,allowed,
                 CleanerScopedWalk.MAX_NODES,deadline,cancelled,consumer,
-                count->progress.changed("Checking the recent file index",count));
+                count->progress.changed("Checking index",count));
         WalkTotals total=new WalkTotals();
         total.indexed=true;total.visited=reviewed.visited;total.limited=reviewed.limited;
         return total;
@@ -152,7 +152,7 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
                                    BooleanSupplier cancelled,CleanerSheet.Progress progress,
                                    java.util.function.Consumer<FileEntry> consumer)throws IOException {
         WalkTotals total=new WalkTotals();
-        progress.changed("Reading folders directly",0);
+        progress.changed("Scanning folders",0);
         boolean readable=false;
         long deadline=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(25);
         for(String scope:scopes){
@@ -162,7 +162,7 @@ final class CleanerReviewScanner implements CleanerSheet.Scanner {
             try{
                 CleanerScopedWalk volume=CleanerScopedWalk.scan(Paths.get(scope),remaining,deadline,path->{
                     return allowed.test(path)&&CleanerIndexedCandidates.inside(path,scope);
-                },cancelled,consumer,count->progress.changed("Reading folders directly",total.visited+count));
+                },cancelled,consumer,count->progress.changed("Scanning folders",total.visited+count));
                 total.visited+=volume.visited;
                 total.skipped+=volume.skipped;
                 total.limited|=volume.limited;

@@ -164,6 +164,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private boolean restoringDeviceScroll;
     private boolean refreshResults;
     private boolean storageMap,mapList,mapSearchResults;
+    private AnalysisResults analysisResults;
     private Bundle resultMapReturn;
     private String mapRowsScope;
     private List<StorageMapData.Tile> mapTiles=Collections.emptyList(),orderedMapTiles=Collections.emptyList();
@@ -171,7 +172,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private boolean mapDescending;
     private Future<?> pendingMapOrder,pendingMapFilter;
     private int mapFilterRevision,mapFolderCount;
-    private final Map<String,Long> mapSizes=new HashMap<>();
+    private Map<String,Long> mapSizes=Collections.emptyMap();
     private long mapTotalBytes;
     private StorageMapData.Analysis mapAnalysis=new StorageMapData.Analysis(new StorageMapData.Scale(0,0),null,false);
     private static final long FOREGROUND_CHANGE_CHECK_MS=850;
@@ -226,7 +227,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         appOwnerBadges=new AppOwnerBadges(this,index::isRootEnabled);
         sort=saved==null?prefs.getInt("sort",3):saved.getInt("sort",3);
         descending=initialDescending||(saved==null?prefs.getBoolean("descending",true):saved.getBoolean("descending",true));
-        gridWidth=Math.max(72,Math.min(240,prefs.getInt("gridWidth",112)));layoutMode=prefs.getInt("view",0);multiTypes=saved==null?prefs.getInt("types",0):saved.getInt("types",0);
+        gridWidth=Math.max(72,Math.min(240,saved==null?prefs.getInt("gridWidth",112):saved.getInt("gridWidth",112)));
+        layoutMode=saved==null?prefs.getInt("view",0):saved.getInt("layout",prefs.getInt("view",0));multiTypes=saved==null?prefs.getInt("types",0):saved.getInt("types",0);
         showHidden=prefs.getBoolean("showHidden",true);
         storageMap=saved==null?prefs.getBoolean("storageMap",false):saved.getBoolean("storageMap");
         mapSearchResults=storageMap&&(saved==null?prefs.getBoolean("mapSearchResults",false):saved.getBoolean("mapSearchResults"));
@@ -265,6 +267,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         }
         if(saved!=null)dualPaneState=saved.getBundle("dualPaneState");
         if(workspaces.isEmpty())workspaces.add(new Bundle());
+        analysisResults=AnalysisResults.read(workspaces.get(workspace));
+        readWorkspaceSearchOptions(workspaces.get(workspace));
         if(saved!=null){
             ArrayList<Bundle> windows=saved.getParcelableArrayList(PREVIEW_WINDOWS);
             if(windows!=null)minimizedPreviews.addAll(windows.subList(0,Math.min(windows.size(),MAX_PREVIEW_WINDOWS)));
@@ -298,6 +302,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         WidgetToolsRouteActivity.Launch widgetTools=WidgetToolsRouteActivity.take(this,intent);
         int destination=widgetTools!=null?AnythingWidgetProvider.FILES:AnythingWidgetProvider.destination(intent);
         if(destination==AnythingWidgetProvider.NONE)return;
+        if(analysisResults!=null&&!leaveAnalysis())analysisResults=null;
         widgetSearchFocus=destination==AnythingWidgetProvider.SEARCH;
         saveHistory();
         restoringWorkspace=true;
@@ -327,6 +332,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private boolean acceptIncomingFile(Intent intent){
         IncomingFile.Route route=IncomingFile.takeRoute(intent);
         if(route==null)return false;
+        if(analysisResults!=null&&!leaveAnalysis())analysisResults=null;
         if(route.path!=null){
             try{fileActions.execute(()->{
                 boolean exact=IncomingFile.sameSharedFile(getApplicationContext(),route.path,route.identity);
@@ -394,7 +400,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     @Override protected void onStart(){
         super.onStart();thumbnails.resume();appOwnerBadges.resume();index.addListener(this);FileOperationService.addListener(operationListener);
         onChanged(index.getState());updateClipboard();checkUpdates();
-        if(isFolderView()&&!searchRunning)updateFiles();
+        if((isFolderView()||analysisResults!=null)&&!searchRunning)updateFiles();
         ui.postDelayed(folderRefresh,FOREGROUND_CHANGE_CHECK_MS);
     }
     @Override protected void onStop(){
@@ -410,7 +416,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(storageDrawer!=null)storageDrawer.dismiss();
         if(navigationMenu!=null)navigationMenu.dismiss();
         if(pathDialog!=null)pathDialog.dismiss();
-        saveHistory();saveBrowseLocation();prefs.edit().putInt("sort",sort).putBoolean("descending",descending)
+        saveHistory();saveBrowseLocation();if(analysisResults==null)prefs.edit().putInt("sort",sort).putBoolean("descending",descending)
                 .putInt("filter",category.getSelectedItemPosition()).apply();
         index.removeListener(this);FileOperationService.removeListener(operationListener);super.onStop();
     }
@@ -432,6 +438,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     @Override public void onTrimMemory(int level){super.onTrimMemory(level);if(thumbnails!=null&&(level==TRIM_MEMORY_RUNNING_LOW||level==TRIM_MEMORY_RUNNING_CRITICAL||level>=TRIM_MEMORY_BACKGROUND))thumbnails.trim();}
     @Override protected void onSaveInstanceState(Bundle b){
         b.putString("overviewVolumeRoot",overviewVolumeRoot);
+        b.putInt("layout",layoutMode);b.putInt("gridWidth",gridWidth);
         b.putInt("types",multiTypes);b.putString("query",storableQuery());b.putString("scope",folderScope);b.putString("rootHome",rootHome);b.putInt("sort",sort);
         b.putBoolean("descending",descending);b.putInt("filter",category.getSelectedItemPosition());
         b.putString("subtype",subtype);
@@ -442,8 +449,11 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         b.putParcelableArrayList("workspaces",new ArrayList<>(workspaces));b.putInt("workspace",workspace);
         b.putParcelableArrayList("folderHistory",folderHistory);b.putBundle("browseLocation",browseLocation());
         b.putBoolean("initialRequested",initialRequested);super.onSaveInstanceState(b);
-        b.putBoolean("selecting",selectionMode);b.putBoolean("allSelected",allSelected);int bytes=0;for(String path:selection)bytes+=path.length()*2;
-        if(bytes<128*1024)b.putStringArrayList("selectedPaths",new ArrayList<>(selection));
+        long bytes=0;for(String path:selection)bytes+=path.length()*2L;
+        boolean carrySelection=bytes<128*1024;
+        // Losing exclusions would silently widen an inverted selection after recreation.
+        b.putBoolean("selecting",carrySelection&&selectionMode);b.putBoolean("allSelected",carrySelection&&allSelected);
+        if(carrySelection)b.putStringArrayList("selectedPaths",new ArrayList<>(selection));
     }
     private boolean mainResumed;
     @Override protected void onResume(){super.onResume();mainResumed=true;if(waitingPermission){waitingPermission=false;
@@ -455,6 +465,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private void handleBack(){if(itemActions!=null&&(itemActions.isOpen()||itemActions.isTracking())){itemActions.stop();return;}if(spotlightTour!=null){spotlightTour.close();return;}
         if(selectionMode)clearSelection();else if(mapSearchResults)setStorageMap(false);
         else if(canGoUp()&&!isDeviceCategory(category.getSelectedItemPosition()))backFolder();
+        else if(analysisResults!=null){if(!leaveAnalysis())finish();}
         else if(query.length()>0)query.setText("");else finish();}
     private Bundle browseLocation(){if(browseRestore!=null)return new Bundle(browseRestore);
         Bundle location=new Bundle();location.putString("scope",folderScope);location.putString("query",storableQuery());
@@ -489,7 +500,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             .put("position",location.getInt("position")).put("top",location.getInt("top")).put("anchor",location.getString("anchor"))
             .put("rootHome",location.getString("rootHome"));
     }
-    private void saveBrowseLocation(){try{JSONArray history=new JSONArray();for(Bundle location:folderHistory)history.put(writeLocation(location));
+    private void saveBrowseLocation(){if(analysisResults!=null)return;try{JSONArray history=new JSONArray();for(Bundle location:folderHistory)history.put(writeLocation(location));
         JSONObject saved=new JSONObject().put("root",index.isRootEnabled()).put("current",writeLocation(browseLocation())).put("history",history);
         prefs.edit().putString("browseLocation",saved.toString()).apply();
         }catch(org.json.JSONException ignored){/* Keep the previously saved location if serialization fails. */}}
@@ -509,7 +520,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         browseRestore=null;
         if(isDeviceCategory(category.getSelectedItemPosition()))category.setSelection(0);
         clearResultRows();adapter.notifyDataSetChanged();
-        folderScope=path;clearSelection();if(query.length()>0)query.setText("");else runSearch();
+        folderScope=path;clearSelection();if(analysisResults==null&&query.length()>0)query.setText("");else runSearch();
         saveBrowseLocation();
     }
     private Map<String,String> removableLocations(){
@@ -556,7 +567,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             }
         }
         pathDialog=new FolderPathDialog(this,index,fromSidebar?"Folder tree":"Go to folder",start,this::normalizeFolderPath,
-                path->{if(fromSidebar&&!storageMap&&!isFileManager())category.setSelection(FILE_MANAGER);jumpToFolder(path);},
+                path->{if(fromSidebar&&analysisResults==null&&!storageMap&&!isFileManager())category.setSelection(FILE_MANAGER);jumpToFolder(path);},
                 ()->pathDialog=null,locations,value->true,showHidden,true,true,capacityPaths);
         if(!compact)pathDialog.offerStorageOverview(this::showStorageOverview);
         pathDialog.show();
@@ -614,7 +625,10 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             return false;
         });
         drawer.section("Views");
-        drawer.action("Search",R.drawable.ic_search,!isFolderView()||mapSearchResults,()->selectBrowseMode(0));
+        drawer.action("Search",R.drawable.ic_search,analysisResults==null&&(!isFolderView()||mapSearchResults),()->selectBrowseMode(0));
+        drawer.action(AnalysisResults.LABEL,R.drawable.ic_grid,analysisResults!=null,()->{
+            if(analysisResults==null)analyzeCurrentResults(null);
+        });
         drawer.action("Files",R.drawable.ic_folder,isFileManager()&&!storageMap,()->selectBrowseMode(1));
         drawer.action("Storage map",R.drawable.ic_grid,storageMap&&!mapSearchResults,()->selectBrowseMode(2));
         drawer.action("Two-pane Files",R.drawable.ic_workspaces,false,this::showDualPane);
@@ -759,6 +773,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     }
     private boolean atOverviewVolume(){return !mapSearchResults&&folderScope!=null&&folderScope.equals(overviewVolumeRoot)&&isFolderView();}
     private void openDrawerFolder(String path,boolean root){
+        if(analysisResults!=null){chooseLocation(path,root);return;}
         if(mapSearchResults)setStorageMap(false);
         if(!storageMap&&!isFileManager())category.setSelection(FILE_MANAGER);
         chooseLocation(path,root);
@@ -813,7 +828,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         }
         if(folderHistory.isEmpty()){
             browseRestore=new Bundle();
-            if(isFolderView()||rootHome!=null)browseRestore.putString("scope",parentFolder());
+            if(isFolderView()||rootHome!=null||analysisResults!=null&&analysisResults.directFolder)
+                browseRestore.putString("scope",parentFolder());
+            if(analysisResults!=null)browseRestore.putString("query",storableQuery());
         }else browseRestore=folderHistory.remove(folderHistory.size()-1);
         folderScope=browseRestore.getString("scope");
         if(folderScope==null&&(isFileManager()||rootHome!=null))folderScope=rootHome!=null?rootHome:internalStoragePath();
@@ -1022,8 +1039,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         pulseLayout.topMargin=dp(8);body.addView(refreshPulse,pulseLayout);
         category.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}
             public void onItemSelected(AdapterView<?> p,View v,int position,long id){if(restoringWorkspace||position==subtypeCategory)return;
-                prefs.edit().putInt("filter",position).apply();
-                if(position!=0&&position!=FILE_MANAGER&&multiTypes!=0){multiTypes=0;prefs.edit().putInt("types",0).apply();}clearSelection();
+                if(analysisResults==null)prefs.edit().putInt("filter",position).apply();
+                if(position!=0&&position!=FILE_MANAGER&&multiTypes!=0){multiTypes=0;if(analysisResults==null)prefs.edit().putInt("types",0).apply();}clearSelection();
                 if(position!=subtypeCategory){subtype=null;subtypeCategory=position;if(subtypePopup!=null)subtypePopup.dismiss();}
                 if(isDeviceCategory(position)&&rootHome==null){folderScope=null;folderHistory.clear();}
                 if(storageMap&&(isDeviceCategory(position)||mapSearchResults&&position==FILE_MANAGER))setStorageMap(false);
@@ -1037,6 +1054,10 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         query.setOnEditorActionListener((v,action,event)->{if(action==EditorInfo.IME_ACTION_SEARCH){saveHistory();query.dismissDropDown();runSearch();return true;}return false;});refreshHistory();
     }
     private void selectBrowseMode(int mode){
+        if(analysisResults!=null){
+            if(mode==2){setStorageMap(true,true);return;}
+            leaveAnalysis();
+        }
         if(mode==2){setStorageMap(true);return;}
         if(mode==1){
             if(folderScope==null)folderScope=internalStoragePath();
@@ -1082,15 +1103,17 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         Bundle model=browseLocation();
         model.putInt("category",category.getSelectedItemPosition());
         model.putInt("sort",sort);model.putBoolean("descending",descending);
+        writeWorkspaceSearchOptions(model);
         model.putInt("types",multiTypes);model.putInt("layout",layoutMode);model.putInt("grid",gridWidth);
         model.putString("subtype",subtype);model.putString("overviewVolumeRoot",overviewVolumeRoot);model.putBoolean("map",storageMap);model.putBoolean("mapList",mapList);
         model.putBoolean("mapSearchResults",mapSearchResults);model.putBundle("resultMapReturn",resultMapReturn);
         model.putParcelableArrayList("history",new ArrayList<>(folderHistory.subList(Math.max(0,folderHistory.size()-16),folderHistory.size())));
+        if(analysisResults!=null)analysisResults.write(model);
         workspaces.set(workspace,model);
     }
     private String workspaceLabel(int position){
         Bundle state=workspaces.get(position);
-        String mode=state.getBoolean("map")?"Map":state.getInt("category")==FILE_MANAGER?"Files":"Search";
+        String mode=AnalysisResults.isAnalysis(state)?AnalysisResults.LABEL:state.getBoolean("map")?"Map":state.getInt("category")==FILE_MANAGER?"Files":"Search";
         String name=state.getString("query","");
         if(name.isEmpty()){
             String path=state.getString("scope");
@@ -1100,6 +1123,78 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         return name.isEmpty()?mode:mode+": "+name;
     }
     private View windowsButton(){return findViewById(R.id.workspace_switcher);}
+    private boolean analysisMayOpen(){
+        if(isFinishing()||isDestroyed())return false;
+        if(workspaces.size()<8)return true;
+        toast("Close a workspace tab before opening Analysis.");return false;
+    }
+    private boolean leaveAnalysis(){
+        if(analysisResults==null)return false;
+        for(int i=workspace-1;i>=0;i--)if(!AnalysisResults.isAnalysis(workspaces.get(i))){
+            saveCurrentWorkspace();showWorkspace(i);return true;
+        }
+        for(int i=workspace+1;i<workspaces.size();i++)if(!AnalysisResults.isAnalysis(workspaces.get(i))){
+            saveCurrentWorkspace();showWorkspace(i);return true;
+        }
+        return false;
+    }
+    private void analyzeCurrentResults(List<FileEntry> chosen){
+        if(isDeviceCategory(category.getSelectedItemPosition())){
+            toast("Analysis is available for files and folders.");return;
+        }
+        if(chosen!=null&&(searchRunning||provisionalSearchKey!=null)){
+            toast("Wait for the current results.");return;
+        }
+        boolean direct=isFileManager()||storageMap&&!mapSearchResults||analysisResults!=null&&analysisResults.directFolder;
+        Bundle model=browseLocation();
+        if(analysisResults!=null&&chosen==null)return;
+        int kind=category.getSelectedItemPosition();
+        model.putInt("category",kind==FILE_MANAGER?0:kind);
+        model.putInt("types",multiTypes);model.putString("subtype",subtype);
+        model.putInt("sort",storageMap?mapSort:sort);model.putBoolean("descending",storageMap?mapDescending:descending);
+        model.putInt("layout",layoutMode);model.putInt("grid",gridWidth);
+        if(chosen==null&&storageMap){
+            model.putBoolean("map",true);model.putBoolean("mapSearchResults",true);model.putBoolean("mapList",mapList);
+        }
+        if(hasIncomingSearch())model.putString("query",IncomingFile.literalNameQuery(incomingSearchName));
+        openAnalysis(model,direct,chosen);
+    }
+    private void analyzeFolder(String path,List<FileEntry> chosen){
+        if(path==null||!path.startsWith("/")||path.indexOf(0)>=0)return;
+        Bundle model=new Bundle();model.putString("scope",normalizeFolderPath(path));
+        model.putString("rootHome",rootHome);
+        model.putInt("sort",sort);model.putBoolean("descending",descending);
+        model.putInt("layout",layoutMode);model.putInt("grid",gridWidth);
+        openAnalysis(model,true,chosen);
+    }
+    private void writeWorkspaceSearchOptions(Bundle model){
+        model.putBoolean("showHidden",showHidden);model.putBoolean("case",matchCase);
+        model.putBoolean("word",wholeWord);model.putBoolean("path",matchPath);
+        model.putBoolean("regex",regex);model.putBoolean("tolerateTypos",tolerateTypos);
+        model.putInt("mapSort",mapSort);model.putBoolean("mapDescending",mapDescending);
+    }
+    private void readWorkspaceSearchOptions(Bundle model){
+        showHidden=model.getBoolean("showHidden",prefs.getBoolean("showHidden",true));
+        matchCase=model.getBoolean("case",prefs.getBoolean("case",false));
+        wholeWord=model.getBoolean("word",prefs.getBoolean("word",false));
+        matchPath=model.getBoolean("path",prefs.getBoolean("path",false));
+        regex=model.getBoolean("regex",prefs.getBoolean("regex",false));
+        tolerateTypos=model.getBoolean("tolerateTypos",prefs.getBoolean("tolerateTypos",true));
+        mapSort=model.getInt("mapSort",prefs.getInt("mapSort",2));
+        mapDescending=model.getBoolean("mapDescending",prefs.getBoolean("mapDescending",true));
+    }
+    private void openAnalysis(Bundle model,boolean direct,List<FileEntry> chosen){
+        if(!analysisMayOpen())return;
+        writeWorkspaceSearchOptions(model);
+        try{
+            AnalysisResults source=AnalysisResults.source(direct,index.isRootEnabled(),chosen);
+            source.write(model);
+        }catch(IllegalArgumentException unavailable){toast(unavailable.getMessage());return;}
+        if(activeSheet!=null)activeSheet.dismiss();
+        saveCurrentWorkspace();
+        incomingSearchName=null;revealedPreviewPath=null;
+        workspaces.add(model);showWorkspace(workspaces.size()-1);
+    }
     private void showWorkspaceMenu(View anchor){
         saveCurrentWorkspace();
         Menu menu=theme.popup(this,anchor).getMenu();
@@ -1227,19 +1322,21 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         restoringWorkspace=true;
         try{
             clearSelection();clearResultRows();adapter.notifyDataSetChanged();
+            analysisResults=AnalysisResults.read(model);
+            readWorkspaceSearchOptions(model);updateSearchOptionsBadge();
             folderScope=model.getString("scope");rootHome=index.isRootEnabled()?model.getString("rootHome"):null;
             overviewVolumeRoot=model.getString("overviewVolumeRoot");
             storageMap=model.getBoolean("map");mapList=model.getBoolean("mapList");
             mapSearchResults=storageMap&&model.getBoolean("mapSearchResults");resultMapReturn=model.getBundle("resultMapReturn");
             subtypeCategory=model.getInt("category");category.setSelection(subtypeCategory);
             if((storageMap&&!mapSearchResults||subtypeCategory==FILE_MANAGER)&&folderScope==null)folderScope=internalStoragePath();
-            if(!index.isRootEnabled()&&folderScope!=null&&(folderScope.startsWith("/data/media/")||"/".equals(folderScope)))folderScope=null;
+            if(analysisResults==null&&!index.isRootEnabled()&&folderScope!=null&&(folderScope.startsWith("/data/media/")||"/".equals(folderScope)))folderScope=null;
             sort=model.getInt("sort",3);descending=model.getBoolean("descending",true);layoutMode=model.getInt("layout");
             gridWidth=model.getInt("grid",112);multiTypes=model.getInt("types");subtype=model.getString("subtype");
             folderHistory.clear();
             ArrayList<Bundle> history=model.getParcelableArrayList("history");if(history!=null)folderHistory.addAll(history);
             browseRestore=new Bundle(model);query.dismissDropDown();query.setText(model.getString("query",""));query.clearFocus();
-            prefs.edit().putBoolean("storageMap",storageMap).putBoolean("mapSearchResults",mapSearchResults).putInt("filter",subtypeCategory).putInt("view",layoutMode)
+            if(analysisResults==null)prefs.edit().putBoolean("storageMap",storageMap).putBoolean("mapSearchResults",mapSearchResults).putInt("filter",subtypeCategory).putInt("view",layoutMode)
                     .putInt("types",multiTypes).putInt("gridWidth",gridWidth).apply();
         }finally{restoringWorkspace=false;}
         optionsButton.setVisibility(isDeviceCategory(subtypeCategory)?View.GONE:View.VISIBLE);
@@ -1265,7 +1362,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             list.setPadding(dp(6),0,dp(6),0);list.setClipToPadding(false);results=list;}
         java.util.function.IntFunction<String> label=p->{
             FileEntry entry=adapter.fileAt(p);
-            if(entry!=null)return edgeFileLabel(entry,storageMap?mapSort:isFileManager()&&sort==RecentFiles.SORT?3:sort,storageMap?mapSizes.getOrDefault(entry.path(),entry.size):entry.size);
+            if(entry!=null)return edgeFileLabel(entry,storageMap?mapSort:isFileManager()&&sort==RecentFiles.SORT?3:sort,storageMap?mapBytesOrEntrySize(entry):entry.size);
             DeviceSearch.Result device=adapter.deviceAt(p);
             return device==null?"":device.title;
         };
@@ -1323,7 +1420,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         next.setOnDismissListener(dialog->{if(navigationMenu==next)navigationMenu=null;});
         next.show();
     }
-    private void applyTypes(int mask){multiTypes=mask;subtype=null;prefs.edit().putInt("types",mask).putInt("filter",0).apply();category.setSelection(0);
+    private void applyTypes(int mask){multiTypes=mask;subtype=null;if(analysisResults==null)prefs.edit().putInt("types",mask).putInt("filter",0).apply();category.setSelection(0);
         ((BaseAdapter)category.getAdapter()).notifyDataSetChanged();category.setContentDescription(mask==0?"Search category":"File types: "+typeLabel());
         if(storageMap&&!mapSearchResults&&mask!=0){setStorageMap(true,true);return;}
         clearSelection();replaceResults();runSearch();}
@@ -1351,13 +1448,16 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         int[] icons={R.drawable.ic_menu_auto,R.drawable.ic_list,R.drawable.ic_compact,R.drawable.ic_grid,R.drawable.ic_locations,R.drawable.ic_grid};
         Menu model=theme.popup(this,anchor).getMenu();
         int count=mapAvailable?(isFileManager()?5:6):4;
-        for(int i=0;i<count;i++)model.add(choices[i]).setIcon(icons[i])
-                .setCheckable(true).setChecked((storageMap?(mapSearchResults?5:4):layoutMode)==i);
+        for(int i=0;i<count;i++){
+            if(analysisResults!=null&&i==4)continue;
+            model.add(choices[i]).setIcon(icons[i]).setCheckable(true)
+                    .setChecked((storageMap?(mapSearchResults?5:4):layoutMode)==i);
+        }
         showMenu(anchor,model,"View",name->{
             int which=Arrays.asList(choices).indexOf(name);
             if(which<0)return;
             if(which>=4){setStorageMap(true,which==5);return;}
-            layoutMode=which;prefs.edit().putInt("view",which).apply();
+            layoutMode=which;if(analysisResults==null)prefs.edit().putInt("view",which).apply();
             if(storageMap)setStorageMap(false);else replaceResults();
         });
     }
@@ -1381,7 +1481,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         }
         storageMap=enabled;mapSearchResults=resultMap;mapList=false;setMapSizeBand(StorageMapData.UNKNOWN);clearSelection();browseRestore=restore;
         if(enabled&&!resultMap&&folderScope==null)folderScope=internalStoragePath();
-        prefs.edit().putBoolean("storageMap",enabled).putBoolean("mapSearchResults",resultMap).apply();
+        if(analysisResults==null)prefs.edit().putBoolean("storageMap",enabled).putBoolean("mapSearchResults",resultMap).apply();
         clearResultRows();adapter.notifyDataSetChanged();replaceResults();runSearch();saveBrowseLocation();
     }
     private void setMapSizeBand(int band){
@@ -1459,7 +1559,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             if(!direction&&choice<0)return;
             if(storageMap){
                 if(direction)mapDescending=!mapDescending;else mapSort=choice;
-                prefs.edit().putInt("mapSort",mapSort).putBoolean("mapDescending",mapDescending).apply();
+                if(analysisResults==null)prefs.edit().putInt("mapSort",mapSort).putBoolean("mapDescending",mapDescending).apply();
                 orderMap(true);
             }else{
                 if(direction)descending=!descending;
@@ -1518,7 +1618,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             case RESET_MATCH_OPTIONS:matchCase=wholeWord=matchPath=regex=false;tolerateTypos=true;break;
             default:return false;
         }
-        prefs.edit().putBoolean("case",matchCase).putBoolean("word",wholeWord)
+        if(analysisResults==null)prefs.edit().putBoolean("case",matchCase).putBoolean("word",wholeWord)
                 .putBoolean("path",matchPath).putBoolean("regex",regex).putBoolean("tolerateTypos",tolerateTypos).apply();
         syncSearchMatching(model);updateSearchOptionsBadge();clearSelection();runSearch();
         return true;
@@ -1540,8 +1640,11 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         SubMenu appearance=m.addSubMenu("Appearance");appearance.add("Theme");appearance.add("Wallpaper tint").setCheckable(true).setChecked(prefs.getBoolean(AmbientPalette.PREFERENCE,true));appearance.add("Show status").setCheckable(true).setChecked(prefs.getBoolean("showStatus",true));appearance.add("Touch feedback").setCheckable(true).setChecked(prefs.getBoolean("haptics",true));
         appearance.add(QuickPreviewCard.SETTING).setCheckable(true)
                 .setChecked(prefs.getBoolean(QuickPreviewCard.PREFERENCE,false));
+        appearance.add(ViewerAutoHideSettings.TITLE);
         m.add("Two-pane Files");
         m.add("Workspace tabs");
+        m.add(AnalysisResults.ANALYZE_RESULTS).setIcon(R.drawable.ic_grid)
+                .setEnabled(analysisResults==null&&!isDeviceCategory(category.getSelectedItemPosition()));
         m.add("Anything tools").setIcon(R.drawable.ic_options);
         m.add(WidgetPinSheet.TITLE).setIcon(R.drawable.ic_grid);
         m.add("Check for updates");
@@ -1553,7 +1656,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         Menu model=theme.popup(this,anchor).getMenu();
         android.widget.SpinnerAdapter choices=anchor.getAdapter();
         int current=anchor.getSelectedItemPosition();
-        for(int i=0;i<choices.getCount();i++){
+        int visibleChoices=analysisResults==null?choices.getCount():9;
+        for(int i=0;i<visibleChoices;i++){
             int type=i==FILE_MANAGER?2:i;
             android.view.MenuItem item=model.add(0,i+1,i,String.valueOf(choices.getItem(i)));
             item.setIcon(UiTheme.fileIcon(this,type));
@@ -1561,11 +1665,11 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             item.setCheckable(true).setChecked(i==current);
         }
         final String filters="File types…";
-        model.add(0,choices.getCount()+1,choices.getCount(),filters).setIcon(R.drawable.ic_subtype)
+        model.add(0,visibleChoices+1,visibleChoices,filters).setIcon(R.drawable.ic_subtype)
                 .setIconTintList(ColorStateList.valueOf(theme.accent));
         showMenu(anchor,model,"File category",2,label->{
             if(filters.equals(label)){chooseTypes();return;}
-            for(int i=0;i<choices.getCount();i++)if(label.contentEquals(String.valueOf(choices.getItem(i)))){
+            for(int i=0;i<visibleChoices;i++)if(label.contentEquals(String.valueOf(choices.getItem(i)))){
                 anchor.setSelection(i);
                 break;
             }
@@ -1598,15 +1702,17 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             prefs.edit().putBoolean(QuickPreviewCard.PREFERENCE,
                     !prefs.getBoolean(QuickPreviewCard.PREFERENCE,false)).apply();break;
         case "Touch feedback":prefs.edit().putBoolean("haptics",!prefs.getBoolean("haptics",true)).apply();break;
-        case "Hidden files":showHidden=!showHidden;prefs.edit().putBoolean("showHidden",showHidden).apply();clearSelection();runSearch();break;
+        case "Hidden files":showHidden=!showHidden;if(analysisResults==null)prefs.edit().putBoolean("showHidden",showHidden).apply();clearSelection();runSearch();break;
         case "Show status":prefs.edit().putBoolean("showStatus",!prefs.getBoolean("showStatus",true)).apply();updateStatusVisibility();break;
         case "Wallpaper tint":
             prefs.edit().putBoolean(AmbientPalette.PREFERENCE,!prefs.getBoolean(AmbientPalette.PREFERENCE,true)).apply();
             recreate();break;
+        case ViewerAutoHideSettings.TITLE:ViewerAutoHideSettings.choose(this,null);break;
         case "Theme":new AlertDialog.Builder(this).setTitle("Theme").setSingleChoiceItems(new String[]{"System","Light","Dark"},prefs.getInt("theme",UiTheme.DEFAULT_MODE),(dialog,which)->{
             prefs.edit().putInt("theme",which).apply();dialog.dismiss();recreate();}).setNegativeButton("Close",null).show();break;
         case "Two-pane Files":showDualPane();break;
         case "Workspace tabs":showWorkspaceMenu(locationsButton);break;
+        case AnalysisResults.ANALYZE_RESULTS:analyzeCurrentResults(null);break;
         case "Anything tools":showAnythingTools();break;
         case WidgetPinSheet.TITLE:
             if(activeSheet!=null)activeSheet.dismiss();
@@ -1663,7 +1769,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         AppSheet sheet=DualPaneManager.open(this,index,folderScope,internalStoragePath(),removableLocations(),
                 showHidden,dualPaneState,saved->dualPaneState=saved,
                 intent->startActivityForResult(intent,DualPaneManager.PREVIEW_REQUEST),
-                dismissed->{if(activeSheet==dismissed)activeSheet=null;},this::prepareFileAction,this::properties,this::copyPath,appOwnerBadges);
+                dismissed->{if(activeSheet==dismissed)activeSheet=null;},this::prepareFileAction,this::properties,this::copyPath,appOwnerBadges,this::analyzeFolder);
         activeSheet=sheet;
         sheet.show();
     }
@@ -1746,15 +1852,18 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         boolean back=scoped&&canGoUp();
         boolean visible=back||hasQuery;
         displayFolderOverview();
-        folderBar.setVisibility(isFolderView()?View.VISIBLE:View.GONE);
-        folderPath.setText(mapSearchResults?(scoped?"Map results · "+displayFolderPath(folderScope):"Map results")
+        folderBar.setVisibility(isFolderView()||analysisResults!=null?View.VISIBLE:View.GONE);
+        folderPath.setText(analysisResults!=null
+                ?AnalysisResults.LABEL+(analysisResults.fence!=null?" · Selected items":"")
+                        +(scoped?" · "+displayFolderPath(folderScope):analysisResults.fence==null?" · All files":"")
+                :mapSearchResults?(scoped?"Map results · "+displayFolderPath(folderScope):"Map results")
                 :displayFolderPath(storageMap?mapScope():folderScope));
         folderUp.setEnabled(back);folderUp.setAlpha(back?1f:.38f);
-        folderUp.setVisibility(mapSearchResults&&!back?View.GONE:View.VISIBLE);
+        folderUp.setVisibility((mapSearchResults||analysisResults!=null)&&!back?View.GONE:View.VISIBLE);
         folderUp.setContentDescription(atOverviewVolume()?"Back to storage overview":"Parent folder");
-        boolean editable=isFolderView()&&(!mapSearchResults||scoped);
+        boolean editable=analysisResults!=null||isFolderView()&&(!mapSearchResults||scoped);
         folderPath.setClickable(editable);folderPath.setFocusable(editable);
-        folderPath.setContentDescription(editable?"Edit folder path, "+folderScope:null);
+        folderPath.setContentDescription(editable?(scoped?"Edit folder path, "+folderScope:"Choose analysis folder"):null);
         folderHistoryButton.setVisibility(editable?View.VISIBLE:View.GONE);
         query.setEnabled(true);mapListButton.setVisibility(isFolderView()?View.VISIBLE:View.GONE);
         updateRefreshControl();
@@ -1765,9 +1874,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         android.content.res.Configuration viewport=getResources().getConfiguration();
         boolean shortHint=viewport.screenWidthDp>0&&(viewport.screenWidthDp<=340
                 ||viewport.screenWidthDp<=380&&viewport.fontScale>=1.2f);
-        query.setHint(shortHint?"Search":!scoped?(mapSearchResults?"Search mapped files":"Search")
+        query.setHint(shortHint?"Search":!scoped?(analysisResults!=null?"Search in Analysis":mapSearchResults?"Search mapped files":"Search")
                 :rootFolder?"Search root":internalFolder?"Search internal storage":"Search in "+folder);
-        query.setContentDescription(scoped?"Search in "+folderScope:mapSearchResults?"Search mapped files":BuildConfig.SMS_ENABLED?"Search files, apps, contacts and SMS":"Search files, apps and contacts");
+        query.setContentDescription(scoped?"Search in "+folderScope:analysisResults!=null?"Search in Analysis":mapSearchResults?"Search mapped files":BuildConfig.SMS_ENABLED?"Search files, apps, contacts and SMS":"Search files, apps and contacts");
         String description=hasQuery?"Clear search":back?"Back to previous folder":"Clear search";
         clearSearch.setContentDescription(description);clearSearch.setTooltipText(scoped?folderScope:description);
         locationsButton.setImageTintList(ColorStateList.valueOf(scoped?BLUE:MUTED));
@@ -1812,7 +1921,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(text&&query.length()>0)query.setText("");else runSearch();
         saveBrowseLocation();
     }
-    private void switchStorage(boolean root){if(root==index.isRootEnabled())return;clearResultRows();clearSelection();rootHome=null;overviewVolumeRoot=null;folderHistory.clear();browseRestore=null;
+    private void switchStorage(boolean root){if(root==index.isRootEnabled())return;leaveAnalysis();clearResultRows();clearSelection();rootHome=null;overviewVolumeRoot=null;folderHistory.clear();browseRestore=null;
         folderScope=null;index.setRootEnabled(root);if(isFileManager())folderScope=internalStoragePath();
         initialRequested=true;runSearch();saveBrowseLocation();startIndexing();}
     private void openFileSettings(){try{startActivity(new Intent(Build.VERSION.SDK_INT>=30?Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION:Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception failure){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}}
@@ -2005,13 +2114,18 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private void runSearch(boolean refreshViewport){runSearch(refreshViewport,null);}
     private void runSearch(boolean refreshViewport,IndexRootScanner.LiveChanges liveIdentity){if(query==null||state==null||searches.isShutdown())return;
         boolean map=storageMap,resultMap=mapSearchResults,folderMap=map&&!resultMap,manager=isFileManager()&&!map;
-        if((folderMap||manager)&&probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this)){
+        AnalysisResults incomingAnalysis=analysisResults;
+        String analysisFolder=incomingAnalysis==null?null:incomingAnalysis.directSource(folderScope);
+        boolean analysisRootChanged=incomingAnalysis!=null&&incomingAnalysis.root!=index.isRootEnabled();
+        if(analysisRootChanged||(folderMap||manager||incomingAnalysis!=null)
+                &&probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this)){
             sequence.incrementAndGet();
             if(pending!=null)pending.cancel(true);
             if(deviceCancellation!=null)deviceCancellation.cancel();
             clearResultRows();adapter.notifyDataSetChanged();
             searchRunning=false;refreshResults=false;
-            message.setVisibility(View.GONE);status.setText("File access is off");
+            message.setVisibility(View.GONE);
+            status.setText(analysisRootChanged?"Storage mode changed":"File access is off");
             updateSearchControls();updateEmpty();return;
         }
         int ticket=sequence.incrementAndGet(),kind=manager||folderMap?0:category.getSelectedItemPosition(),field=manager&&sort==RecentFiles.SORT?3:sort,types=manager||folderMap?0:multiTypes;
@@ -2021,8 +2135,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(rootWatchCancellation!=null&&((!folderMap&&!manager)||rootWatchMap!=map||!Objects.equals(rootWatchScope,scope)))cancelRootWatch();
 
         SearchQuery.Options opts=incomingName?new SearchQuery.Options():options();List<FileEntry> entries=state.entries;
-        boolean fileSearch = !manager && !map && kind < 9;
-        String searchKey = fileSearch&&!incomingName&&field!=RecentFiles.SORT ? new JSONArray().put(index.isRootEnabled()).put(kind).put(types)
+        boolean fileSearch = !manager && !map && kind < 9 && analysisFolder==null;
+        String searchKey = incomingAnalysis==null&&fileSearch&&!incomingName&&field!=RecentFiles.SORT ? new JSONArray().put(index.isRootEnabled()).put(kind).put(types)
                 .put(field).put(reverse).put(includeHidden).put(input).put(scope).put(extension)
                 .put(opts.matchCase).put(opts.wholeWord).put(opts.matchPath).put(opts.regex).put(opts.tolerateTypos).toString() : null;
         if (saveSearchRows != null) ui.removeCallbacks(saveSearchRows);
@@ -2058,15 +2172,16 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(resultMap)status.setText(state.loaded?"Mapping indexed results…":"Loading index…");
         else if(map)status.setText(mapTotalBytes>0?size(mapTotalBytes)+" • Checking storage…":"Checking storage…");
         else if(adapter.items.isEmpty()&&kind<9)status.setText(state.loaded||manager?"Loading results…":"Loading index…");
-        mixedDeviceSearch=field!=RecentFiles.SORT&&!manager&&!map&&kind==0&&types==0&&scope==null&&input.trim().length()>=2&&!regex&&!input.contains(":")&&!input.contains("|");
+        mixedDeviceSearch=incomingAnalysis==null&&field!=RecentFiles.SORT&&!manager&&!map&&kind==0&&types==0&&scope==null&&input.trim().length()>=2&&!regex&&!input.contains(":")&&!input.contains("|");
         boolean combined=mixedDeviceSearch;boolean preserveDevices=refreshViewport&&!devicePages.isEmpty();
         List<DeviceSearch.Result> preserved=preserveDevices?adapter.devices:null;
         if(!preserveDevices){devicePages.clear();deviceStarts.clear();deviceStarts.add(null);deviceOffsets.clear();deviceOffsets.add(0L);firstDevicePage=0;deviceNext=null;}
         updateEmpty();
         try{pending=searches.submit(()->{long begin=System.nanoTime();try{
-            List<FileEntry> candidates=manager?index.listFolder(scope,cancellation,liveIdentity):entries;
-            boolean reuse=!manager&&!map&&kind==0&&types==0&&extension==null&&scope==null&&field==0&&!reverse&&includeHidden&&input.trim().isEmpty()&&!opts.regex;
-            boolean rootOverview=!manager&&!map&&kind==0&&types==0&&extension==null&&"/".equals(scope)
+            List<FileEntry> candidates=manager?index.listFolder(scope,cancellation,liveIdentity)
+                    :analysisFolder==null?entries:index.listFolder(analysisFolder,cancellation,null);
+            boolean reuse=incomingAnalysis==null&&!manager&&!map&&kind==0&&types==0&&extension==null&&scope==null&&field==0&&!reverse&&includeHidden&&input.trim().isEmpty()&&!opts.regex;
+            boolean rootOverview=incomingAnalysis==null&&!manager&&!map&&kind==0&&types==0&&extension==null&&"/".equals(scope)
                     &&input.trim().isEmpty()&&!opts.regex;
             RootSearchResult cached=rootSearchResult;
             if(cached!=null&&cached.snapshot.get()!=entries){rootSearchResult=null;cached=null;}
@@ -2086,9 +2201,10 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                 for(int pass=0;pass<(matcher.hasTypoFallback()?2:1)&&mappedCount==0;pass++){
                     boolean fuzzy=pass!=0;
                     int inspected=0;
-                    for(int i=0;i<entries.size();i++){
+                    for(int i=0;i<candidates.size();i++){
                         if((i&511)==0)cancellation.throwIfCanceled();
-                        FileEntry entry=entries.get(i);
+                        FileEntry entry=candidates.get(i);
+                        if(incomingAnalysis!=null&&!incomingAnalysis.matches(entry))continue;
                         if(!includeHidden&&entry.hidden)continue;
                         if(scopePrefix!=null&&!entry.parent.equals(scope)&&!entry.parent.startsWith(scopePrefix))continue;
                         if(!matchesType(entry,kind,types))continue;
@@ -2107,9 +2223,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     if(fuzzy&&mappedCount>0)usedTypoFallback=true;
                 }
                 tiles=mapped.tiles(cancellation::throwIfCanceled);analysis=mapped.analysis();unreadable=0;
-                matchesInOrder=new ArrayList<>(tiles.size());
-                for(StorageMapData.Tile tile:tiles)matchesInOrder.add(tile.entry);
-                count=matchesInOrder.size();
+                count=tiles.size();
             }else if(folderMap){
                 StorageMapData data=new StorageMapData(scope,includeHidden);
                 if(previousRows.isEmpty()&&!entries.isEmpty()){
@@ -2121,7 +2235,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     List<StorageMapData.Tile> initial=saved.tiles();
                     if(!initial.isEmpty()){
                         StorageMapData.Analysis provisional=saved.analysis(true);
-                        ui.post(()->showIndexedMap(ticket,scope,initial,provisional));
+                        StorageMapData.Presentation preview=StorageMapData.Presentation.build(initial,false,cancellation::throwIfCanceled);
+                        ui.post(()->showIndexedMap(ticket,scope,initial,provisional,preview));
                     }
                 }
                 unreadable=index.scanMap(scope,includeHidden,cancellation,data,liveIdentity);
@@ -2130,8 +2245,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     data.addIndexedFile(entries.get(i));
                 }
                 tiles=data.tiles();analysis=data.analysis(false);
-                for(StorageMapData.Tile tile:tiles)matchesInOrder.add(tile.entry);
-                count=matchesInOrder.size();
+                count=tiles.size();
             }else{tiles=Collections.emptyList();analysis=null;unreadable=0;}
             if(kind<9&&!reuse&&!reuseRoot&&!map){SearchQuery matcher=SearchQuery.compile(input,opts);Comparator<FileEntry> cmp=comparator(field,reverse);
                 String scopePrefix=scope==null?null:scope.endsWith("/")?scope:scope+"/";
@@ -2140,7 +2254,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     boolean fuzzy=pass!=0;
                     int inspected=0;
                     for(int i=0;i<candidates.size();i++){if((i&511)==0&&(Thread.currentThread().isInterrupted()||sequence.get()!=ticket))return;
-                        FileEntry e=candidates.get(i);if(!includeHidden&&e.hidden)continue;
+                        FileEntry e=candidates.get(i);if(incomingAnalysis!=null&&!incomingAnalysis.matches(e)||!includeHidden&&e.hidden)continue;
                         if(!manager&&scopePrefix!=null&&!e.parent.equals(scope)&&!e.parent.startsWith(scopePrefix))continue;
                         if(!rootOverview&&!matchesType(e,kind,types))continue;
                         if(fuzzy){
@@ -2173,7 +2287,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                         matchesInOrder=Arrays.asList(ordered);
                     }else matchesInOrder.sort(cancellable);
                 }else if(reverse)Collections.reverse(matchesInOrder);}
-            List<FileEntry> found=matchesInOrder;
+            StorageMapData.Presentation presentation=map
+                    ? StorageMapData.Presentation.build(tiles,resultMap,cancellation::throwIfCanceled):null;
+            List<FileEntry> found=map?presentation.rows:matchesInOrder;
             FileSections sections=manager||map?FileSections.EMPTY:reuseRoot?cached.sections:FileSections.build(found,field);
             if(rootOverview&&!reuseRoot&&!entries.isEmpty()&&sequence.get()==ticket){
                 rootSearchResult=new RootSearchResult(entries,field,reverse,includeHidden,found,sections);
@@ -2191,17 +2307,13 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     Bundle visible=browseLocation();
                     if(selectionMode||visible.getInt("position")!=0||visible.getInt("top")<0)restore=visible;
                 }
-                boolean changed=provisionalSearchKey!=null||!sameRows||adapter.devices!=deviceResults
-                        ||(map&&tiles.stream().anyMatch(tile->!Objects.equals(mapSizes.get(tile.entry.path()),tile.bytes)));
+                boolean changed=provisionalSearchKey!=null||!sameRows||adapter.devices!=deviceResults;
                 provisionalSearchKey = null;
                 if(changed)retainSelection(found);
                 adapter.items=found;adapter.devices=deviceResults;adapter.sections=sections;
                 if(changed){
-                    mapSizes.clear();
-                    mapTotalBytes=0;
-                    if(map){
-                        showMapTiles(scope,tiles,analysis);
-                    }
+                    if(map)showMapTiles(scope,tiles,analysis,presentation);
+                    else {mapSizes=Collections.emptyMap();mapTotalBytes=0;}
                 }
                 availableSubtypes=subtypeChoices;
                 if(firstPage!=null){devicePages.add(firstPage);deviceNext=firstPage.next;if(deviceNext!=null){deviceStarts.add(deviceNext);deviceOffsets.add((long)firstPage.results.size());}}
@@ -2242,37 +2354,42 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         mapTiles=Collections.emptyList();orderedMapTiles=Collections.emptyList();
         mapFilterRevision++;if(pendingMapFilter!=null)pendingMapFilter.cancel(true);
         if(pendingMapOrder!=null)pendingMapOrder.cancel(true);
-        mapSizes.clear();mapTotalBytes=0;mapFolderCount=0;
+        mapSizes=Collections.emptyMap();mapTotalBytes=0;mapFolderCount=0;
         mapAnalysis=new StorageMapData.Analysis(new StorageMapData.Scale(0,0),null,false);
     }
-    private void showIndexedMap(int ticket,String scope,List<StorageMapData.Tile> tiles,StorageMapData.Analysis analysis){
+    private void showIndexedMap(int ticket,String scope,List<StorageMapData.Tile> tiles,StorageMapData.Analysis analysis,
+            StorageMapData.Presentation presentation){
         if(sequence.get()!=ticket||isDestroyed()||!adapter.items.isEmpty())return;
-        List<FileEntry> rows=new ArrayList<>(tiles.size());
-        for(StorageMapData.Tile tile:tiles)rows.add(tile.entry);
-        adapter.items=rows;adapter.sections=FileSections.EMPTY;totalFileMatches=rows.size();
-        showMapTiles(scope,tiles,analysis);adapter.notifyDataSetChanged();
+        adapter.items=presentation.rows;adapter.sections=FileSections.EMPTY;totalFileMatches=presentation.rows.size();
+        showMapTiles(scope,tiles,analysis,presentation);adapter.notifyDataSetChanged();
         status.setText(size(mapTotalBytes)+" • Checking storage…");
         updateSelection();updateEmpty();
     }
-    private void showMapTiles(String scope,List<StorageMapData.Tile> tiles,StorageMapData.Analysis analysis){
+    private void showMapTiles(String scope,List<StorageMapData.Tile> tiles,StorageMapData.Analysis analysis,
+            StorageMapData.Presentation presentation){
         mapRowsScope=scope;
+        if(mapSearchResults){selected=null;mapPreview=null;}
         mapAnalysis=analysis;
         mapTiles=tiles;
-        mapSizes.clear();mapTotalBytes=0;mapFolderCount=0;
-        for(StorageMapData.Tile tile:tiles){
-            mapSizes.put(tile.entry.path(),tile.bytes);mapTotalBytes=StorageMapData.sum(mapTotalBytes,Math.max(0,tile.bytes));
-            if(tile.entry.directory)mapFolderCount++;
-        }
-        applyMapOrder(tiles,false);
-        if(mapSort!=2||!mapDescending)orderMap(false);
+        mapSizes=presentation.folderSizes;
+        mapTotalBytes=presentation.totalBytes;
+        mapFolderCount=presentation.folderCount;
+        orderMap(false);
+    }
+    private long mapBytesOrEntrySize(FileEntry entry){
+        Long bytes=mapBytes(entry);
+        return bytes==null?entry.size:bytes;
+    }
+    private Long mapBytes(FileEntry entry){
+        if(!mapSearchResults)return mapSizes.get(entry.path());
+        return entry.directory?(long)StorageMapData.UNKNOWN:entry.size;
     }
     private void orderMap(boolean fromTop){
         List<StorageMapData.Tile> source=mapTiles;
-        if(source.isEmpty())return;
         if(pendingMapOrder!=null)pendingMapOrder.cancel(true);
         mapOrders.purge();
         int field=mapSort;boolean reverse=mapDescending;
-        if(field==2&&reverse){applyMapOrder(source,fromTop);return;}
+        if(source.isEmpty()||field==2&&reverse){applyMapOrder(source,fromTop);return;}
         Runnable sortTiles=()->{
             List<StorageMapData.Tile> ordered=new ArrayList<>(source);
             Comparator<StorageMapData.Tile> order=StorageMapData.order(field,reverse);
@@ -2296,15 +2413,15 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         Runnable filter=()->{
             SearchQuery matcher=term.isEmpty()?null:SearchQuery.compile(term,criteria);
             List<StorageMapData.Tile> visible=matcher==null?ordered:new ArrayList<>();
-            List<FileEntry> rows=new ArrayList<>(matcher==null?ordered.size():Math.min(ordered.size(),256));
-            for(StorageMapData.Tile tile:ordered){
+            if(matcher!=null)for(StorageMapData.Tile tile:ordered){
                 if(Thread.currentThread().isInterrupted())return;
-                if(matcher==null||matcher.matches(tile.entry)){rows.add(tile.entry);if(matcher!=null)visible.add(tile);}
+                if(matcher.matches(tile.entry))visible.add(tile);
             }
+            List<FileEntry> rows=StorageMapData.rowsOf(visible);
             Runnable render=()->{
                 if(!storageMap||isDestroyed()||revision!=mapFilterRevision)return;
                 retainSelection(rows);adapter.items=rows;totalFileMatches=rows.size();
-                displayMapOrder(mapRowsScope,visible);adapter.notifyDataSetChanged();
+                displayMapOrder(mapRowsScope,visible,fromTop);adapter.notifyDataSetChanged();
                 if(fromTop){mapView.setSelectionFromTop(0,0);results.setSelection(0);}
                 updateMapStatus();displayFolderOverview();updateSelection();updateEmpty();
             };
@@ -2317,8 +2434,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(mapSearchResults){status.setText(format(shown)+(shown==1?" indexed match":" indexed matches")+(typoResults?" · Similar file names":""));return;}
         status.setText(shown==total?format(total)+" items":format(shown)+" of "+format(total)+" items");
     }
-    private void displayMapOrder(String scope,List<StorageMapData.Tile> tiles){
-        mapView.show(scope,tiles,mapAnalysis.scale,e->{if(selectionMode)toggle(e,mapView);else open(e);},
+    private void displayMapOrder(String scope,List<StorageMapData.Tile> tiles,boolean fromTop){
+        mapView.show(scope,tiles,mapAnalysis.scale,fromTop,e->{if(selectionMode)toggle(e,mapView);else open(e);},
                 (children,e)->{
                     if(selectionMode)return false;
                     prepareFilePreview(e,children);
@@ -2337,7 +2454,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         return true;
     }
     private void retainSelection(List<FileEntry> next){
-        if(!selectionMode||adapter.items.isEmpty())return;
+        if(!selectionMode||adapter.items.isEmpty()||adapter.items==next||!allSelected&&selection.isEmpty())return;
         Set<String> previous=new HashSet<>();
         if(allSelected)for(FileEntry entry:adapter.items)previous.add(entry.path());
         Set<String> stillMarked=new HashSet<>();
@@ -2371,15 +2488,24 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         }catch(RejectedExecutionException busy){searchRunning=false;}
     }
     private void updateEmpty(){if(empty==null)return;updateSection(results.getFirstVisiblePosition());boolean noResults=adapter.getCount()==0;int categoryPosition=category.getSelectedItemPosition();
-        boolean waiting=(isFileManager()&&!storageMap&&searchRunning&&!refreshResults)
-                ||(noResults&&(searchRunning||(categoryPosition<9&&(!storageMap||mapSearchResults)&&(!state.loaded||state.scanning))));
+        boolean analysisUnavailable=analysisResults!=null&&(analysisResults.root!=index.isRootEnabled()
+                ||probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this));
+        boolean waitsForIndex=analysisResults==null||analysisResults.directSource(folderScope)==null;
+        boolean waiting=!analysisUnavailable&&((isFileManager()&&!storageMap&&searchRunning&&!refreshResults)
+                ||(noResults&&(searchRunning||(waitsForIndex&&categoryPosition<9&&(!storageMap||mapSearchResults)&&(!state.loaded||state.scanning)))));
         boolean hideFolderContent=isFolderView()&&(waiting||noResults);
         results.setVisibility(storageMap&&!mapList?View.GONE:hideFolderContent?View.INVISIBLE:View.VISIBLE);
         mapView.setVisibility(!storageMap||mapList?View.GONE:hideFolderContent?View.INVISIBLE:View.VISIBLE);
         boolean coldLoading=noResults&&(!state.loaded||state.lastScanMillis==0&&state.scanning);
         skeleton.setStyle(coldLoading?LoadingSkeleton.BRAND:activeLayout==3?LoadingSkeleton.GRID:LoadingSkeleton.LIST);
         skeleton.setVisibility(waiting?View.VISIBLE:View.GONE);empty.setVisibility(noResults&&!waiting?View.VISIBLE:View.GONE);emptyAction.setVisibility(View.GONE);if(!noResults)return;
-        int c=category.getSelectedItemPosition();if(isFolderView()&&!mapSearchResults){
+        int c=category.getSelectedItemPosition();
+        if(analysisResults!=null&&analysisResults.root!=index.isRootEnabled())
+            emptyText.setText("Switch back to "+(analysisResults.root?"root":"shared storage")+" to reopen these results");
+        else if(analysisResults!=null&&probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this)){
+            emptyText.setText("Allow file access to use Analysis");emptyAction.setText("Allow file access");emptyAction.setVisibility(View.VISIBLE);
+        }else if(analysisResults!=null&&analysisResults.directSource(folderScope)!=null)emptyText.setText("No matching files");
+        else if(isFolderView()&&!mapSearchResults){
             if(probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this)){
                 emptyText.setText(storageMap?"Allow access to map storage":"Allow access to browse files");
                 emptyAction.setText("Allow file access");emptyAction.setVisibility(View.VISIBLE);
@@ -2409,7 +2535,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(activeLayout==3){int distance=Integer.MAX_VALUE;for(int i=0;i<widths.length;i++){int delta=Math.abs(widths[i]-gridWidth);if(delta<distance){distance=delta;level=i+2;}}}
         int next=Math.max(0,Math.min(6,level+direction));if(next==level)return;
         layoutMode=next==0?2:next==1?1:3;if(next>=2)gridWidth=widths[next-2];
-        prefs.edit().putInt("view",layoutMode).putInt("gridWidth",gridWidth).apply();activeLayout=-1;replaceResults();
+        if(analysisResults==null)prefs.edit().putInt("view",layoutMode).putInt("gridWidth",gridWidth).apply();activeLayout=-1;replaceResults();
         int position=Math.max(0,Math.min(anchor,adapter.getCount()-1));
         // GridView inherits AbsListView's touch-mode LAYOUT_SPECIFIC with selection -1.
         // At one column that becomes an invalid row; only ListView supports this offset restore.
@@ -2535,6 +2661,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         FileHoldActions.Target target=new FileHoldActions.Target(anchor,entry,false,true,action->{
             switch(action){
                 case "Open":open(entry);break;
+                case AnalysisResults.ANALYZE_ITEM:
+                    if(searchRunning||provisionalSearchKey!=null){toast("Wait for the current results.");break;}
+                    analyzeFolder(entry.directory?entry.path():entry.parent,entry.directory?null:Collections.singletonList(entry));break;
                 case ConnectedToolRoutes.PDF:case ConnectedToolRoutes.STUDY:
                     if(provisionalSearchKey!=null){toast("Wait for current search results.");break;}
                     submitFileAction(()->{
@@ -2552,11 +2681,12 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                 case "Rename":if(provisionalSearchKey==null)
                     activeSheet=FileRename.show(this,Collections.singletonList(entry),index.isRootEnabled(),fileActions,()->{});
                     else toast("Wait for the index before renaming");break;
-                case "Delete":if(provisionalSearchKey==null)
+                case "Delete":if(provisionalSearchKey==null&&(analysisResults==null||!searchRunning))
                     activeSheet=FileDeletion.confirm(this,Collections.singletonList(entry),index.isRootEnabled(),fileActions,()->{});
                     else toast("Wait for the index before deleting");break;
             }
         });
+        if(analysisResults==null)target.withAnalysis();
         if(!storageMap)target.withEdgeScroll(results);
         if(storageMap&&!mapList){
             List<StorageMapData.Tile> shown=mapView.previewTiles();
@@ -2606,7 +2736,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(mapSelection==null)return;
         if(storageMap){
             mapView.updateSelection(this::isSelected);
-            if(selectionMode&&(selected==null||!isSelected(selected)||!mapSizes.containsKey(selected.path()))){
+            if(selectionMode&&(selected==null||!isSelected(selected)||mapBytes(selected)==null)){
                 selected=null;
                 for(FileEntry entry:adapter.items)if(isSelected(entry)){selected=entry;break;}
             }
@@ -2616,7 +2746,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private void updateMapDetails(){
         if(mapDetails==null)return;
         FileEntry entry=mapPreview==null?selected:mapPreview;
-        Long bytes=entry==null?null:mapSizes.get(entry.path());
+        Long bytes=entry==null?null:mapBytes(entry);
         boolean show=storageMap&&!mapList&&selectionMode&&bytes!=null;
         mapDetails.setVisibility(show?View.VISIBLE:View.GONE);
         if(show){
@@ -2639,7 +2769,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         model.add("Copy").setIcon(R.drawable.ic_copy).setEnabled(ready);
         model.add("Move").setIcon(R.drawable.ic_cut).setEnabled(ready);
         model.add("Rename").setIcon(R.drawable.ic_rename).setEnabled(ready);
-        model.add("Delete selected").setIcon(R.drawable.ic_delete).setEnabled(ready);
+        model.add("Delete selected").setIcon(R.drawable.ic_delete).setEnabled(ready&&!(analysisResults!=null&&searchRunning));
+        if(analysisResults==null)model.add(AnalysisResults.ANALYZE_SELECTION).setIcon(R.drawable.ic_grid)
+                .setEnabled(ready&&!searchRunning);
         ArrayList<FileEntry> scan=ready&&(count==2||count<=ScanDocuments.MAX_PAGES)?actionSelection():null;
         String compareBytes=getString(R.string.compare_bytes_title),compareFolders=getString(R.string.compare_folders_title);
         if(count==2&&scan!=null&&scan.size()==2){
@@ -2675,6 +2807,11 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     if(scan!=null&&!scan.isEmpty())startActivity(DocumentScanActivity.scanFiles(this,scan));
                     break;
                 case "Delete selected":deleteSelection();break;
+                case AnalysisResults.ANALYZE_SELECTION:
+                    if(!searchRunning&&provisionalSearchKey==null){
+                        ArrayList<FileEntry> chosen=actionSelection();if(chosen!=null&&!chosen.isEmpty())analyzeCurrentResults(chosen);
+                    }
+                    break;
                 case "Copy path":if(selected!=null&&selectionSize()==1&&isSelected(selected))copyPath(selected.path());break;
                 case "Properties":if(selected!=null&&selectionSize()==1&&isSelected(selected))properties(selected);break;
                 case "Open":if(selected!=null&&selectionSize()==1&&isSelected(selected))open(selected);break;
@@ -2725,10 +2862,18 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private void updateClipboard(){if(pasteButton!=null)pasteButton.setVisibility(FileClipboard.count(this)>0?View.VISIBLE:View.GONE);}
     private ArrayList<FileEntry> actionSelection(){
         if(selectionSize()==0){toast("Select files");return null;}if(selectionSize()>FileClipboard.MAX_ITEMS){toast("Choose up to 512 items at once");return null;}
-        ArrayList<FileEntry> chosen=new ArrayList<>();for(FileEntry entry:adapter.items)if(isSelected(entry))chosen.add(entry);return chosen;
+        ArrayList<FileEntry> chosen=new ArrayList<>();
+        AnalysisFence selectionLookup=null;
+        if(analysisResults!=null&&!allSelected){
+            try{selectionLookup=AnalysisFence.of(new ArrayList<>(selection));}
+            catch(IllegalArgumentException tooManyPathUnits){/* Keep the existing selection behavior. */}
+        }
+        for(FileEntry entry:adapter.items)
+            if(selectionLookup==null?isSelected(entry):selectionLookup.contains(entry))chosen.add(entry);
+        return chosen;
     }
     private void deleteSelection(){
-        if(provisionalSearchKey!=null){toast("Wait for current results before deleting.");return;}
+        if(provisionalSearchKey!=null||analysisResults!=null&&searchRunning){toast("Wait for current results before deleting.");return;}
         if(FileOperationService.getState().running){toast("A file operation is already running.");return;}
         ArrayList<FileEntry> chosen=actionSelection();boolean root=index.isRootEnabled();
         if(chosen!=null)activeSheet=FileDeletion.confirm(this,chosen,root,fileActions,this::clearSelection,()->!root||index.isRootEnabled());}
@@ -2782,12 +2927,17 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(saveSearchRows!=null)ui.removeCallbacks(saveSearchRows);
         SavedSearchRows.clear(prefs);
         status.setText(operation.status);if(operation.completed>0&&operation.completed==operation.total)updateClipboard();}else{updateClipboard();if(operation.error!=null&&!operation.error.isEmpty())showError(operation.error);
-        else if(isFolderView()&&!searchRunning)updateFiles();}}
+        else if((isFolderView()||analysisResults!=null)&&!searchRunning)updateFiles();}}
     private interface FileAction {void run()throws Exception;}
     private void submitFileAction(FileAction action){try{fileActions.execute(()->{try{action.run();}catch(Exception failure){ui.post(()->{if(!isDestroyed())showError(failure.getMessage());});}});}catch(RejectedExecutionException busy){toast("File access is busy");}}
     private void open(FileEntry e){
         if(revealedPreviewPath!=null){revealedPreviewPath=null;adapter.notifyDataSetChanged();}
-        if(e.directory){navigateFolder(e.path());return;}prepareFileAction(e,false,false);
+        if(e.directory){
+            if(analysisResults!=null&&analysisResults.fence!=null)analyzeFolder(e.path(),null);
+            else navigateFolder(e.path());
+            return;
+        }
+        prepareFileAction(e,false,false);
     }
     private void shareSelection(){
         List<FileEntry> files=actionSelection();
@@ -2842,7 +2992,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private void dialog(String title,String value){new AlertDialog.Builder(this).setTitle(title).setMessage(value).setPositiveButton("Close",null).show();}
     private List<String> stored(String key){ArrayList<String> values=new ArrayList<>();try{JSONArray json=new JSONArray(prefs.getString(key,"[]"));for(int i=0;i<json.length();i++)values.add(json.getString(i));}catch(Exception ignored){}return values;}
     private void addQuery(String key,String value){List<String> values=stored(key);values.remove(value);values.add(0,value);if(values.size()>50)values=values.subList(0,50);prefs.edit().putString(key,new JSONArray(values).toString()).apply();}
-    private void saveHistory(){if(query==null||hasIncomingSearch())return;String value=query.getText().toString().trim();prefs.edit().putString("query",value).apply();if(!value.isEmpty())addQuery("history",value);refreshHistory();}
+    private void saveHistory(){if(query==null||hasIncomingSearch()||analysisResults!=null)return;String value=query.getText().toString().trim();prefs.edit().putString("query",value).apply();if(!value.isEmpty())addQuery("history",value);refreshHistory();}
     private void refreshHistory(){query.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_dropdown_item_1line,stored("history")));}
     private void chooseQuery(String title,String key){List<String> values=stored(key);if(values.isEmpty()){toast("No saved searches");return;}new AlertDialog.Builder(this).setTitle(title).setItems(values.toArray(new String[0]),(d,n)->query.setText(values.get(n)))
         .setNeutralButton(key.equals("history")?"Clear history":"Clear saved",(d,w)->{prefs.edit().remove(key).apply();if(key.equals("history"))query.setText("");refreshHistory();}).setNegativeButton("Close",null).show();}
@@ -2923,6 +3073,18 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(paused!=null){
             rememberMinimizedPreview(paused);return true;
         }
+        String analysisPath=data.getStringExtra(FileViewerActivity.EXTRA_ANALYZE);
+        if(analysisPath!=null){
+            String analysisSession=data.getStringExtra(PreviewSession.EXTRA);
+            PreviewSession source=PreviewSession.get(analysisSession);
+            FileEntry entry=source==null||source.position<0||source.position>=source.entries.size()
+                    ?null:source.entries.get(source.position);
+            if(analysisSession!=null)PreviewSession.release(analysisSession);
+            if(entry==null||!entry.pathEquals(analysisPath)||source.root&&!index.isRootEnabled()){
+                toast("Reopen this file with the current storage access.");return true;
+            }
+            analyzeFolder(entry.parent,Collections.singletonList(entry));return true;
+        }
         String path=data.getStringExtra(FileViewerActivity.EXTRA_REVEAL);
         if(path==null)return false;
         String sessionId=data.getStringExtra(PreviewSession.EXTRA);
@@ -2934,6 +3096,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     }
     private void revealPreviewFile(String rawPath){
         if(!rawPath.startsWith("/")||rawPath.indexOf(0)>=0)return;
+        if(analysisResults!=null&&!leaveAnalysis())analysisResults=null;
         String path=normalizeFolderPath(rawPath);
         String parent=new File(path).getParent();
         if(parent==null)return;
@@ -3114,7 +3277,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                 GroupedSurface.bind(h.root,theme,(first?GroupedSurface.START:0)|(last?GroupedSurface.END:0),marked||revealed);
             }
             if(e!=null){h.name.setText(e.name);if (activeLayout==1) h.path.setText(displayFolderPath(e.parent));
-                Long mappedSize=storageMap?mapSizes.get(e.path()):null;
+                Long mappedSize=storageMap?mapBytes(e):null;
                 String formatted=mappedSize!=null?(mappedSize<0?"Unknown size":size(mappedSize)):e.directory?"":size(e.size);
                 boolean addedDate=!storageMap&&!isFileManager()&&sort==RecentFiles.SORT;
                 String displayedDate=dateLabel(addedDate?e.firstSeen():e.modified);

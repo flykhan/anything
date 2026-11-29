@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Direct file choices declared by the top document, never observed network/playback requests. */
+/** Direct file choices declared by the top document, never observed network requests. */
 final class BrowserMediaChoices {
     private static final int MAX_CHOICES=16, MAX_URL=2048, MAX_MIME=128, MAX_QUALITY=40;
     private static final int MAX_REPLY=48_000;
@@ -18,29 +18,33 @@ final class BrowserMediaChoices {
     private static final Pattern DIMENSIONS=Pattern.compile("^([0-9]{2,4})\\s*[x×]\\s*([0-9]{2,4})$");
 
     // Evaluate once after a deliberate tap. Only direct attributes in the current, rendered
-    // top document: no network, frames, globals holding player state, or playback observation.
+    // top document: no network, frames or global player state. The visible active source only
+    // changes ordering when it exactly matches a vetted declared file, never candidate eligibility.
     static final String INSPECT_SCRIPT=
             "(function(){'use strict';if(window!==window.top||location.protocol!=='https:')return [];"
-            +"var rows=[],walker=document.createTreeWalker(document.documentElement,1),el=walker.currentNode;"
+            +"var rows=[],playing=[],walker=document.createTreeWalker(document.documentElement,1),el=walker.currentNode;"
             +"function shown(n){var r=n.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;"
             +" var depth=0;for(;n&&depth<32;n=n.parentElement,depth++){var s=getComputedStyle(n);"
             +" if(n.hasAttribute('hidden')||n.getAttribute('aria-hidden')==='true'||s.display==='none'"
             +" ||s.visibility==='hidden'||s.visibility==='collapse'||Number(s.opacity)===0||s.contentVisibility==='hidden')return false;}return !n;}"
-            +"function eligibleVideo(n){if(n.mediaKeys||n.srcObject||n.getAttribute('crossorigin')==='use-credentials')return false;"
+            +"function eligibleVideo(n){if(n.mediaKeys||n.srcObject||(n.getAttribute('crossorigin')||'').trim().toLowerCase()==='use-credentials'"
+            +" ||/(^|\\s)nodownload(\\s|$)/i.test(n.getAttribute('controlslist')||''))return false;"
             +" return shown(n);}"
-            +"function add(n,attr){var raw=n.getAttribute(attr);if(!raw||raw.length>"+MAX_URL+"||/[?#]/.test(raw))return;"
+            +"function add(n,attr,video){var raw=n.getAttribute(attr);if(!raw||raw.length>"+MAX_URL+"||/[?#]/.test(raw))return;"
             +" var u;try{u=new URL(raw,document.baseURI);}catch(ignore){return;}"
             +" if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash||u.href.length>"+MAX_URL
             +" ||!/[.](mp4|webm|ogv|m4v|mov)$/i.test(u.pathname))return;"
             +" var t=n.getAttribute('type')||'',q=n.getAttribute('data-quality')||n.getAttribute('data-resolution')||n.getAttribute('label')||'';"
-            +" if(t.length>"+MAX_MIME+")return;if(q.length>"+MAX_QUALITY+")q='';rows.push([u.href,t,q]);}"
-            +"for(var i=0;el&&i<2048&&rows.length<"+MAX_CHOICES+";i++,el=walker.nextNode()){"
-            +" if(el.tagName==='VIDEO'&&el.hasAttribute('src')&&eligibleVideo(el))add(el,'src');"
+            +" if(t.length>"+MAX_MIME+")return;if(q.length>"+MAX_QUALITY+")q='';"
+            +" var target=video&&!video.paused&&!video.ended&&video.readyState>=2&&video.currentSrc===u.href?playing:rows;"
+            +" if(target.length<"+MAX_CHOICES+")target.push([u.href,t,q]);}"
+            +"for(var i=0;el&&i<2048;i++,el=walker.nextNode()){"
+            +" if(el.tagName==='VIDEO'&&el.hasAttribute('src')&&eligibleVideo(el))add(el,'src',el);"
             +" else if(el.tagName==='SOURCE'&&el.parentElement&&el.parentElement.tagName==='VIDEO'"
             +" &&!el.hasAttribute('hidden')&&el.getAttribute('aria-hidden')!=='true'"
-            +"&&!el.parentElement.hasAttribute('src')&&eligibleVideo(el.parentElement))add(el,'src');"
+            +"&&!el.parentElement.hasAttribute('src')&&eligibleVideo(el.parentElement))add(el,'src',el.parentElement);"
             +" else if(el.tagName==='A'&&el.hasAttribute('download')&&el.hasAttribute('href')&&shown(el))add(el,'href');"
-            +"}return rows;})()";
+            +"}return playing.concat(rows).slice(0,"+MAX_CHOICES+");})()";
 
     static final class Choice {
         final URI url;

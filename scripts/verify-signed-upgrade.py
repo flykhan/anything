@@ -8,11 +8,11 @@ import subprocess
 
 from signing_identity import PUBLISHED_CERT
 from release_manifest import BROWSER_FLAG, PUBLIC_PACKAGE, parse_aapt_manifest, verify_manifest
-BASE_CODE = 4
-BASE_NAME = '1.0.2'
+BASE_CODE = 5
+BASE_NAME = '1.0.3'
 BASE = {
-    'standard': 'f29430c9597bdc1f6bacb22229e6624ad2ff5c2d27bbbd228c6ca9ea825ba4a0',
-    'sms': 'bce52fbf3d969d416d2e5584b7fb69084be62f236119509aa48ff913d5593c53',
+    'standard': 'c329643837d8ebe9ea78fac60262172804cba5f7fbce1e5f37636786ea45ad65',
+    'sms': '48a9a87d3e71cd2f28a78a5b2abcdfaf2bbc23cb0acdf0936eda381700dadb38',
 }
 
 def run(tool, *args):
@@ -48,7 +48,7 @@ def permissions(file):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(BROWSER_FLAG, action='store_true', help='require the sole reviewed Internet grant for build 5')
+    p.add_argument(BROWSER_FLAG, action='store_true', help='require the reviewed network policy in this 1.0.3 upgrade')
     p.add_argument('edition', choices=BASE)
     p.add_argument('old', type=Path)
     p.add_argument('candidate', type=Path)
@@ -60,7 +60,7 @@ def main():
     new_id, new_code, new_name = identity(args.candidate)
     if old_id != PUBLIC_PACKAGE or new_id != PUBLIC_PACKAGE:
         raise SystemExit('Candidate package differs from the public app. A side-by-side test build is not an upgrade.')
-    if int(old_code) != BASE_CODE or old_name != BASE_NAME or int(new_code) <= BASE_CODE or new_name == old_name:
+    if int(old_code) != BASE_CODE or old_name != BASE_NAME or int(new_code) <= BASE_CODE:
         raise SystemExit(f'Version is not a forward upgrade from public build {BASE_CODE}.')
     old_cert, new_cert = certificate(args.old), certificate(args.candidate)
     if old_cert != PUBLISHED_CERT or new_cert != PUBLISHED_CERT:
@@ -69,12 +69,13 @@ def main():
     new_permissions = permissions(args.candidate)
     old_manifest = parse_aapt_manifest(run('aapt2', 'dump', 'xmltree', args.old, '--file', 'AndroidManifest.xml'))
     new_manifest = parse_aapt_manifest(run('aapt2', 'dump', 'xmltree', args.candidate, '--file', 'AndroidManifest.xml'))
-    verify_manifest(old_manifest, (old_id, old_code, old_name), args.edition, False, old_permissions)
+    verify_manifest(old_manifest, (old_id, old_code, old_name), args.edition, True, old_permissions)
     verify_manifest(new_manifest, (new_id, new_code, new_name), args.edition,
                     args.allow_reviewed_browser_network, new_permissions)
     print(f'Signature, package, version and edition match: {args.edition} {old_name} ({old_code}) → {new_name} ({new_code}).')
-    if args.allow_reviewed_browser_network:
-        print('Reviewed permission delta: android.permission.INTERNET (private browser; cleartext disabled).')
+    if old_permissions != new_permissions:
+        raise SystemExit('The hotfix must not add or remove permissions.')
+    print('The published release and hotfix declare the same permissions.')
     print(f'Still required: install over build {BASE_CODE} on a test device and verify that state survives.')
 
 if __name__ == '__main__':

@@ -7,7 +7,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -28,19 +27,15 @@ final class PlaybackControls extends android.widget.MediaController {
     private final ImageButton play;
     private final Button speed;
     private Button rotate,aspect,full;
-    private boolean touchActive;
-    private int autoHideDelay;
-    private final java.util.function.BooleanSupplier hideAllowed;
     private final Runnable visibilityChanged;
     private MediaPlayerControl media;
     private boolean dragging;
     private final Runnable back;
     private final Runnable tick=this::refresh;
-    private final Runnable disappear=()->{if(canAutoHide())hide();};
     PlaybackControls(Activity context,boolean video,Runnable back,Runnable volume,Runnable brightness,Runnable changeSpeed,
                      Runnable rotateVideo,Runnable aspectVideo,Runnable fullscreen,Runnable playbackOptions,
-                     java.util.function.BooleanSupplier hideAllowed,Runnable visibilityChanged){
-        super(context);this.back=back;this.hideAllowed=hideAllowed;this.visibilityChanged=visibilityChanged;
+                     Runnable visibilityChanged){
+        super(context);this.back=back;this.visibilityChanged=visibilityChanged;
         theme=UiTheme.resolve(context);removeAllViews();
         column=new LinearLayout(context);column.setOrientation(LinearLayout.VERTICAL);column.setPadding(dp(6),0,dp(6),dp(2));
         GradientDrawable panel=AppSheet.shape(theme.surface,dp(16));panel.setStroke(dp(1),theme.line);column.setBackground(panel);
@@ -76,10 +71,10 @@ final class PlaybackControls extends android.widget.MediaController {
             public void onProgressChanged(SeekBar bar,int value,boolean user){
                 if(!user)return;elapsed.setText(time(value));
                 // Keyboard and screen-reader progress changes do not always send touch callbacks.
-                if(!dragging&&media!=null){media.seekTo(value);scheduleHide();}
+                if(!dragging&&media!=null)media.seekTo(value);
             }
-            public void onStartTrackingTouch(SeekBar bar){dragging=true;removeCallbacks(disappear);removeCallbacks(tick);}
-            public void onStopTrackingTouch(SeekBar bar){dragging=false;if(media!=null)media.seekTo(bar.getProgress());show(4000);}
+            public void onStartTrackingTouch(SeekBar bar){dragging=true;removeCallbacks(tick);}
+            public void onStopTrackingTouch(SeekBar bar){dragging=false;if(media!=null)media.seekTo(bar.getProgress());show();}
         });
     }
     @Override public void setAnchorView(View anchor){if(getParent() instanceof ViewGroup)((ViewGroup)getParent()).removeView(this);
@@ -107,35 +102,21 @@ final class PlaybackControls extends android.widget.MediaController {
         if(old.leftMargin==left+dp(8)&&old.rightMargin==right+dp(8)&&old.bottomMargin==bottom+dp(8))return;
         old.setMargins(left+dp(8),0,right+dp(8),bottom+dp(8));setLayoutParams(old);
     }
-    void playbackChanged(){if(isShowing()){refresh();scheduleHide();}}
+    void playbackChanged(){if(isShowing())refresh();}
     boolean isScrubbing(){return dragging;}
     @Override public void setEnabled(boolean enabled){super.setEnabled(enabled);if(seek!=null)seek.setEnabled(enabled);
         if(buttons!=null)for(int i=0;i<buttons.getChildCount();i++)buttons.getChildAt(i).setEnabled(enabled);
         if(videoOptions!=null)for(int i=0;i<videoOptions.getChildCount();i++)videoOptions.getChildAt(i).setEnabled(enabled);}
-    @Override public void show(){show(4000);}
-    @Override public void show(int timeout){
-        boolean was=isShowing();setVisibility(VISIBLE);autoHideDelay=timeout;refresh();scheduleHide();
+    @Override public void show(){
+        boolean was=isShowing();setVisibility(VISIBLE);refresh();
         if(!was&&visibilityChanged!=null)visibilityChanged.run();
     }
+    // FileViewerActivity owns the timer so both file and player chrome change together.
+    @Override public void show(int ignoredTimeout){show();}
     @Override public void hide(){
         boolean was=isShowing();
-        removeCallbacks(tick);removeCallbacks(disappear);touchActive=false;setVisibility(INVISIBLE);
+        removeCallbacks(tick);setVisibility(INVISIBLE);
         if(was&&visibilityChanged!=null)visibilityChanged.run();
-    }
-    private boolean canAutoHide(){
-        return VideoControlsPolicy.canHide(media!=null&&media.isPlaying(),false,
-                !isInTouchMode()&&hasFocus(),dragging||touchActive,hideAllowed!=null&&!hideAllowed.getAsBoolean());
-    }
-    private void scheduleHide(){
-        removeCallbacks(disappear);
-        if(isShowing()&&autoHideDelay>0&&canAutoHide())postDelayed(disappear,autoHideDelay);
-    }
-    @Override public boolean dispatchTouchEvent(MotionEvent event){
-        int action=event.getActionMasked();
-        if(action==MotionEvent.ACTION_DOWN){touchActive=true;removeCallbacks(disappear);}
-        boolean delivered=super.dispatchTouchEvent(event);
-        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){touchActive=false;scheduleHide();}
-        return delivered;
     }
     @Override public boolean isShowing(){return getVisibility()==VISIBLE;}
     void speed(float value){
@@ -146,17 +127,17 @@ final class PlaybackControls extends android.widget.MediaController {
         if(!dragging){int duration=media.getDuration(),position=media.getCurrentPosition();seek.setMax(Math.max(1,duration));seek.setProgress(position);elapsed.setText(time(position));total.setText(time(duration));}
         boolean playing=media.isPlaying();play.setImageResource(playing?R.drawable.ic_pause:R.drawable.ic_play);play.setContentDescription(playing?"Pause":"Play");play.setTooltipText(playing?"Pause":"Play");
         if(playing&&!dragging)postDelayed(tick,250);}
-    private void toggle(){if(media==null||!isEnabled())return;if(media.isPlaying())media.pause();else media.start();show(4000);}
-    private void skip(int delta){if(media==null)return;media.seekTo(Math.max(0,Math.min(media.getDuration(),media.getCurrentPosition()+delta)));show(4000);}
+    private void toggle(){if(media==null||!isEnabled())return;if(media.isPlaying())media.pause();else media.start();show();}
+    private void skip(int delta){if(media==null)return;media.seekTo(Math.max(0,Math.min(media.getDuration(),media.getCurrentPosition()+delta)));show();}
     @Override public boolean dispatchKeyEvent(KeyEvent event){int key=event.getKeyCode();
         if(key==KeyEvent.KEYCODE_BACK){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)back.run();return true;}
         if(key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_HEADSETHOOK||key==KeyEvent.KEYCODE_SPACE){if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0)toggle();return true;}
         if(media!=null&&(key==KeyEvent.KEYCODE_MEDIA_PLAY||key==KeyEvent.KEYCODE_MEDIA_PAUSE||key==KeyEvent.KEYCODE_MEDIA_STOP)){
-            if(event.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_MEDIA_PLAY)media.start();else media.pause();show(4000);}return true;}
+            if(event.getAction()==KeyEvent.ACTION_DOWN){if(key==KeyEvent.KEYCODE_MEDIA_PLAY)media.start();else media.pause();show();}return true;}
         return super.dispatchKeyEvent(event);}
     @Override protected void onDetachedFromWindow(){hide();super.onDetachedFromWindow();}
     private Button videoOption(String text,String description,int id,Runnable click){
-        Button button=word(text,description);button.setId(id);button.setOnClickListener(v->{click.run();scheduleHide();});
+        Button button=word(text,description);button.setId(id);button.setOnClickListener(v->click.run());
         videoOptions.addView(button,new LinearLayout.LayoutParams(0,dp(48),1));return button;
     }
     private TextView label(String value){TextView label=new TextView(getContext());label.setText(value);label.setTextSize(11);label.setTextColor(theme.muted);label.setGravity(Gravity.CENTER_VERTICAL);label.setMinWidth(dp(36));label.setSingleLine(true);label.setTypeface(getResources().getFont(R.font.inter));return label;}

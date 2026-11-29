@@ -22,29 +22,27 @@ browsing or history-loading test.
 
 ## Optional live smoke on an explicitly authorized isolated QA install
 
-1. From Anything's **Browser and downloads**, type `Android Developers WebView`.
-   Verify typing alone does not navigate, then submit with **Go**. In the address
-   bar expect an HTTPS `www.google.com/search?q=…` target and actual results.
-   Google may display a consent page or challenge; log that separately if it
-   prevents checking the results.
-2. Open `developer.android.com/reference/android/webkit/WebView` directly. Verify
-   the address isn't a Google search, follow a visible HTTPS documentation link,
-   then use the **Back** icon, **Page actions (⋯) → Forward**, and the **Reload** icon. Confirm the page and address
-   change together and Reload keeps the same destination.
-3. Choose **Browser tabs → New tab**. Confirm the new address starts blank. Open
-   `https://example.com/` there. Switch to the documentation tab and back; verify
-   the tabs retain different addresses and that Back/Forward use only the current
-   tab's history. Type a synthetic draft without submitting, switch away and
-   back, and verify the draft was retained without opening a page.
-4. Close one tab through **Browser tabs → Close current**. Confirm the remaining tab
-   is still usable and **Page actions (⋯) → Downloads** remains a separate surface.
-5. Submit `http://example.com/` and a synthetic entry such as
-   `name@example.com`. Both should be blocked without a Google navigation.
-   In **Downloads → Add link**, confirm a synthetic custom-port download URL is rejected
-   before approval. Do not approve real transfers for this smoke.
-6. On the committed Example page, choose the **Bookmarks** icon → **Save page**.
-   Open the saved page from the list, then remove only the synthetic entry.
-   Nothing should be saved automatically while browsing or drafting.
+1. From Anything's **Browser and downloads**, type **Android Developers WebView**.
+   Typing does not navigate. Submit with the keyboard's **Go** key. Verify that
+   an HTTPS Google query loads. If a Google verification page appears, complete
+   it manually or choose **Page actions > Open search in browser** and review the
+   original query. No challenge URL, cookies, or credentials are passed to the
+   chosen browser. Google may still ask for verification. Do not trigger a live
+   challenge deliberately; use a synthetic fixture for deterministic checks.
+2. Open **developer.android.com/reference/android/webkit/WebView** directly.
+   Follow an HTTPS link, then check Android Back and **Page actions > Forward**
+   and **Reload**. If a page is still loading, the menu offers **Stop loading**.
+3. Choose **Page actions > New tab**. Open **https://example.com/** in the blank
+   tab. Use **Page actions > Browser tabs** to switch and confirm independent
+   addresses, navigation, and retained unsubmitted drafts. Close a tab through
+   the switcher; confirm that the remaining tab still works.
+4. Open **Page actions > Downloads**, use the menu or Android Back to return,
+   and verify **Add link** stays inside Downloads.
+5. Enter **http://example.com/** and **name@example.com**. Both should be
+   blocked without a Google navigation. In Downloads, confirm a synthetic
+   custom-port link is rejected before approval. Do not approve real transfers.
+6. On the committed Example page, choose **Page actions > Bookmarks > Save
+   page**. Reopen, then remove only that synthetic entry. Drafts are not saved.
 
 Only public HTTPS URLs are supported. Explicit HTTP, local/IP/credential URLs
 and malformed URL-like input are rejected rather than forwarded to Google.
@@ -54,7 +52,7 @@ activity only. Tabs share the app's existing WebView origin storage; they are
 not incognito profiles. This browser uses Android System WebView, not Chrome's
 extensions, sync, browser accounts, popup windows, or permission features.
 
-Bookmarks are a bounded list of URLs explicitly saved on this device. They do not create a browser history or sync with Google. The compact toolbar has a 54dp address row and a 48dp icon row, plus a transient 3dp progress line.
+Bookmarks are a bounded list of URLs explicitly saved on this device. They do not create a browser history or sync with Google. The toolbar is one 52dp row with an omnibox and 48dp overflow button, plus a transient 3dp progress line. Secondary actions live in Page actions.
 
 On a public HTTPS page, long-press a plain HTTPS hyperlink with no query or fragment. **Link actions → Download link…** should show a separate review, then cancel. No download should be queued until confirmed. A webpage link may be HTML rather than the intended file.
 
@@ -65,11 +63,11 @@ tapping. Verify declared file format, actual public host when different, and qua
 only if declared. Tap a row to enter review; only **Direct download** is offered
 for detected video files. Cancel: the player stays on the page and nothing queues.
 Switch tabs or change page during inspection to check stale results are discarded.
-Requests, playback, DRM, account/session credentials and signed URLs are not captured.
+When the visible playing video matches a declared supported direct file, it sorts first. A player declaring nodownload is excluded. Streams, DRM, account/session credentials, signed URLs, network traffic and undeclared playback are not captured.
 
 ### Compact browser controls
 
-On a public HTTPS page long enough to scroll, press and drag up over actual page content, until the page advances roughly 60 dp, then lift. The expanded 100 dp toolbar should reduce to a persistent 48 dp host button. Tap that host button or scroll back toward the top; both reveal the full controls. Short touch jitter, horizontal gestures, pinch, scripted page jumps and flings without a qualifying touch do not trigger auto-hide. Page actions offers **Keep controls visible** for the current browser window. Address editing, loading, load errors, approval sheets, Downloads, and Android touch exploration keep the controls shown. All touch targets remain at least 48 dp. This is an Android/WebView smoke checklist, not a rendered test result.
+On a public HTTPS page long enough to scroll, press and drag up over actual page content, until the page advances roughly 60 dp, then lift. The expanded 52 dp toolbar should reduce to a persistent 48 dp host button. Tap that host button or scroll back toward the top; both reveal the full controls. Short touch jitter, horizontal gestures, pinch, scripted page jumps and flings without a qualifying touch do not trigger auto-hide. Page actions offers **Keep controls visible** for the current browser window. Address editing, loading, load errors, approval sheets, Downloads, and Android touch exploration keep the controls shown. All touch targets remain at least 48 dp. This is an Android/WebView smoke checklist, not a rendered test result.
 
 ### Page tools, boundaries and regression checklist
 

@@ -4,7 +4,7 @@
 
 Search your phone by filename, open the result, and work on it without jumping between apps. Browse two folders side by side, see what takes up storage, scan documents, and save edited copies without replacing the originals.
 
-**Android 8.0+ · Version 1.0.3 · Standard APK: 13.1 MB**
+**Android 8.0+ · Version 1.0.3**
 
 [![Download Anything](docs/readme/download-standard.svg)](https://github.com/shamrat05/anything/releases/latest/download/anything.apk)
 [![Download Anything with SMS access](docs/readme/download-sms.svg)](https://github.com/shamrat05/anything/releases/latest/download/anything-with-sms.apk)
@@ -15,7 +15,7 @@ Choose **Standard** unless you want to search SMS and read message threads. SMS 
 
 ## Screenshots
 
-Current 1.0.3 interface, captured with sample files. Select an image to view it at full size.
+Screenshots from 1.0.3 build 5, captured with sample files. Select an image to view it at full size.
 
 | Search | Files | Storage map |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Current 1.0.3 interface, captured with sample files. Select an image to view it 
 
 - **Browser and downloads:** Search Google or open an HTTPS address. Use tabs, bookmarks, and the download queue. The browser uses Android System WebView. It does not capture protected streams or pass sign-in cookies to system downloads.
 - **Device info and Command Pad:** Check storage, hardware, and battery readings reported by Android. Review supported local built-ins, or open Termux without sending it a command.
-- **Widgets and help:** Add Search, Files, or Tools to your launcher. Tools can open a chosen folder, Storage, Cleaner, or Study. Optional widget counters don't show filenames or card text. The in-app tour points at the controls. **Check for updates** opens the download for your edition; it does not install updates in the background.
+- **Widgets and help:** Add Search, Files, or Tools to your launcher. Tools can open a chosen folder, Storage, Cleaner, or Study. Optional widget counters don't show filenames or card text. The in-app tour points at the controls. **Check for updates** checks GitHub for a newer build of your edition and links to the release page. It does not install updates in the background.
 
 ## Performance and privacy
 

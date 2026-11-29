@@ -65,6 +65,45 @@ final class StorageMapData {
         }
     }
 
+    private static final class TileRows extends java.util.AbstractList<FileEntry> implements java.util.RandomAccess {
+        private final List<Tile> tiles;
+        TileRows(List<Tile> tiles){this.tiles=tiles;}
+        @Override public FileEntry get(int i){return tiles.get(i).entry;}
+        @Override public int size(){return tiles.size();}
+    }
+
+    static List<FileEntry> rowsOf(List<Tile> tiles){return new TileRows(tiles);}
+
+    /** Background-prepared rows and aggregate metadata. Flat search matches already carry their own byte size. */
+    static final class Presentation {
+        final List<FileEntry> rows;
+        final Map<String,Long> folderSizes;
+        final long totalBytes;
+        final int folderCount;
+
+        private Presentation(List<FileEntry> rows,Map<String,Long> folderSizes,long totalBytes,int folderCount) {
+            this.rows=Collections.unmodifiableList(rows);
+            this.folderSizes=Collections.unmodifiableMap(folderSizes);
+            this.totalBytes=totalBytes;
+            this.folderCount=folderCount;
+        }
+
+        static Presentation build(List<Tile> tiles,boolean resultMap,Runnable checkForCancellation) {
+            List<FileEntry> rows=rowsOf(tiles);
+            Map<String,Long> folderSizes=resultMap?Collections.emptyMap():new java.util.HashMap<>();
+            long total=0;
+            int folders=0;
+            for(int i=0;i<tiles.size();i++) {
+                if((i&511)==0)checkForCancellation.run();
+                Tile tile=tiles.get(i);
+                if(!resultMap)folderSizes.put(tile.entry.path(),tile.bytes);
+                if(tile.entry.directory)folders++;
+                total=sum(total,Math.max(0,tile.bytes));
+            }
+            return new Presentation(rows,folderSizes,total,folders);
+        }
+    }
+
     /** A flat projection of file search. Indexed directories have no recursive byte total. */
     static final class ResultTiles {
         private final ArrayList<Tile> tiles = new ArrayList<>();

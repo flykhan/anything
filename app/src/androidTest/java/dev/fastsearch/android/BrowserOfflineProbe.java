@@ -32,21 +32,26 @@ import java.util.Set;
 public final class BrowserOfflineProbe extends Instrumentation {
     private static final String DEVICE="Android/sdk_phone64_x86_64/emu64x:15/AE3A.240806.019/12368160:userdebug/test-keys";
     private static final String PACKAGE="com.callcraftstudio.anything.browser.fresh";
-    private boolean disposable;
+    private boolean disposable, sealedPhysical;
     private int checks;
     private Activity browser;
     @Override public void onCreate(Bundle options){
         super.onCreate(options);
         disposable=options!=null&&"true".equals(options.getString("emulatorShared"));
+        sealedPhysical=options!=null&&"synthetic-browser-offline".equals(options.getString("guard"));
         start();
     }
     @Override public void onStart(){
         Bundle report=new Bundle();
         try{
             Context app=getTargetContext();
-            require(disposable&&BuildConfig.DEBUG&&Build.VERSION.SDK_INT==35&&"ranchu".equals(Build.HARDWARE)
-                    &&DEVICE.equals(Build.FINGERPRINT)&&PACKAGE.equals(app.getPackageName())
-                    &&(PACKAGE+".test").equals(getContext().getPackageName())
+            String appId=app.getPackageName();
+            boolean emulator=disposable&&"ranchu".equals(Build.HARDWARE)
+                    &&DEVICE.equals(Build.FINGERPRINT)&&PACKAGE.equals(appId);
+            boolean testPhone=sealedPhysical&&!"ranchu".equals(Build.HARDWARE)
+                    &&"com.callcraftstudio.anything.maphotfix.fresh".equals(appId);
+            require((emulator||testPhone)&&BuildConfig.DEBUG&&Build.VERSION.SDK_INT==35
+                    &&(appId+".test").equals(getContext().getPackageName())
                     &&android.os.Process.myUid()==app.getApplicationInfo().uid,
                     "pinned disposable fresh debug package");
             require(!android.security.NetworkSecurityPolicy.getInstance().isCleartextTrafficPermitted(),"cleartext disabled by app policy");
@@ -69,11 +74,10 @@ public final class BrowserOfflineProbe extends Instrumentation {
                         "restricted web settings active");
                 require(!CookieManager.getInstance().acceptThirdPartyCookies(web),"third-party cookies disabled");
                 EditText address=(EditText)field("address");
-                View go=button(browser.getWindow().getDecorView(),"Go");
-                require(go!=null,"browser toolbar present");
+                require(button(browser.getWindow().getDecorView(),"Page actions")!=null,"browser toolbar present");
                 for(String refused:Arrays.asList("file:///sdcard/test", "content://example.com/", "http://example.com/",
                         "intent://example.com/", "https://127.0.0.1/", "name@example.com", "example.com/secret file")){
-                    address.setText(refused);go.performClick();
+                    address.setText(refused);address.onEditorAction(EditorInfo.IME_ACTION_GO);
                     require(web.getUrl()==null,"unsupported address rejected without navigation");
                 }
                 require(field("browserBack")==null,"empty browser leaves system Back unclaimed");
@@ -85,9 +89,8 @@ public final class BrowserOfflineProbe extends Instrumentation {
                 require(!(boolean)field("showingQueue")&&field("browserBack")==null&&!browser.isFinishing(),
                         "Downloads Back restores browser and releases native callback");
                 openDownloads();
-                View toolbarBack=button(browser.getWindow().getDecorView(),"Back");
-                require(toolbarBack!=null&&toolbarBack.performClick()&&!(boolean)field("showingQueue")
-                        && !browser.isFinishing(),"toolbar Back also restores browser without leaving");
+                require(menuAction("Back to browser")&&!(boolean)field("showingQueue")
+                        && !browser.isFinishing(),"overflow action restores browser without leaving");
 
                 require(button(browser.getWindow().getDecorView(),"Add link")==null,
                         "browser toolbar does not waste a row on the download form");
@@ -109,7 +112,7 @@ public final class BrowserOfflineProbe extends Instrumentation {
                 AppSheet confirm=(AppSheet)field("approval");
                 require(confirm!=null&&confirm!=enter&&confirm.isShowing(),"public link remains unqueued until confirmation");
                 button(confirm.getWindow().getDecorView(),"Cancel").performClick();
-                require(toolbarBack.performClick()&&!(boolean)field("showingQueue"),"return to browser");
+                require(menuAction("Back to browser")&&!(boolean)field("showingQueue"),"return to browser");
             });
             waitForIdleSync();
             require(jobs(app).equals(before),"cancel left system queue unchanged");
@@ -133,6 +136,17 @@ public final class BrowserOfflineProbe extends Instrumentation {
         require(button(actions.getWindow().getDecorView(),"Downloads").performClick(),"open Downloads from browser actions");
     }
 
+    private boolean menuAction(String action){
+        View toolbar=browser.getWindow().getDecorView();
+        View overflow=button(toolbar,"Page actions");
+        if(overflow==null||!overflow.performClick())return false;
+        AppSheet sheet=(AppSheet)field("pagePicker");
+        if(sheet==null||!sheet.isShowing())return false;
+        View row=button(sheet.getWindow().getDecorView(),action);
+        if(row!=null&&row.isEnabled())return row.performClick();
+        sheet.dismiss();return false;
+    }
+
     private void searchAndTabs(){
         View toolbar=browser.getWindow().getDecorView();
         EditText address=(EditText)field("address");
@@ -142,10 +156,11 @@ public final class BrowserOfflineProbe extends Instrumentation {
         require(address.requestFocus(),"address bar accepts a typed query");
         address.setText("Android Developers WebView");
         require(first.getUrl()==null,"typing alone neither opens a page nor submits Google");
-        require(button(toolbar,"Go").performClick()&&!address.hasFocus()
+        address.onEditorAction(EditorInfo.IME_ACTION_GO);
+        require(!address.hasFocus()
                 &&"https://www.google.com/search?q=Android+Developers+WebView".contentEquals(address.getText()),
                 "Go submits the actual omnibox query and releases editing focus");
-        require(button(toolbar,"Browser tabs, 1 open").performClick(),"compact Tabs control opens");
+        require(menuAction("Browser tabs, 1 open"),"compact Tabs control opens");
         AppSheet picker=(AppSheet)field("tabPicker");
         require(picker!=null&&picker.isShowing(),"real tab picker visible");
         require(button(picker.getWindow().getDecorView(),"New tab").performClick(),"new tab chosen");
@@ -155,18 +170,15 @@ public final class BrowserOfflineProbe extends Instrumentation {
         require(button(toolbar,"Page actions").performClick(),"background actions are grouped in the overflow");
         AppSheet menu=(AppSheet)field("pagePicker");
         View panel=menu.getWindow().getDecorView();
-        require(button(panel,"Forward")==null&&!button(toolbar,"Reload").isEnabled()
-                &&button(panel,"Video downloads")==null,"blank tab has no navigation or video action");
+        require(button(panel,"Forward")==null&&button(panel,"Reload")==null&&button(panel,"Video downloads")==null
+                &&button(panel,"New tab")!=null&&button(panel,"Bookmarks")!=null&&button(panel,"Downloads")!=null,
+                "blank tab keeps browser tools in overflow and hides unavailable page actions");
         menu.dismiss();
         int dp=Math.round(browser.getResources().getDisplayMetrics().density*48);
-        View top=(View)field("addressChrome"),nav=(View)field("navigationChrome");
-        require(top.getHeight()+nav.getHeight()<=Math.round(browser.getResources().getDisplayMetrics().density*104)
-                &&address.getWidth()>=top.getWidth()*.60f&&button(toolbar,"Go").getWidth()>=dp
-                &&button(toolbar,"Back").getWidth()>=dp
-                &&button(toolbar,"Browser tabs, 2 open").getWidth()>=dp
-                &&button(toolbar,"Bookmarks").getWidth()>=dp
-                &&button(toolbar,"Reload").getWidth()>=dp&&button(toolbar,"Page actions").getWidth()>=dp,
-                "compact two-row chrome leaves at least 60% width to the address field");
+        android.view.ViewGroup top=(android.view.ViewGroup)field("addressChrome");
+        require(top.getChildCount()==2&&top.getHeight()<=Math.round(browser.getResources().getDisplayMetrics().density*52)
+                &&address.getWidth()>=top.getWidth()*.70f&&button(toolbar,"Page actions").getWidth()>=dp,
+                "single 52dp omnibox row has only address input and 48dp menu");
         second.getSettings().setBlockNetworkLoads(true);
         require(address.requestFocus(),"second tab address accepts focus");
         address.setText("example.com:8443/browser-test");
@@ -181,12 +193,14 @@ public final class BrowserOfflineProbe extends Instrumentation {
         require(field("web")==first&&second.getVisibility()==View.GONE
                 &&"https://www.google.com/search?q=isolated+background+notice".contentEquals(address.getText()),
                 "switch restores independent first tab address and WebView");
-        require(button(toolbar,"Browser tabs, 2 open").performClick(),"open switcher again");
+        require(menuAction("Browser tabs, 2 open"),"open switcher again");
         picker=(AppSheet)field("tabPicker");
         require(button(picker.getWindow().getDecorView(),"Close current").performClick(),"close current tab from switcher");
         require(field("web")==second&&first.getParent()==null&&second.getVisibility()==View.VISIBLE
-                &&"unsent tab draft".contentEquals(address.getText())&&button(toolbar,"Browser tabs, 1 open")!=null,
+                &&"unsent tab draft".contentEquals(address.getText()),
                 "closing removes previous WebView and restores remaining tab draft");
+        require(menuAction("Browser tabs, 1 open"),"menu count follows the switcher after closing");
+        ((AppSheet)field("tabPicker")).dismiss();
     }
 
     private void checkBookmarks(){
@@ -197,7 +211,7 @@ public final class BrowserOfflineProbe extends Instrumentation {
         String key="pages";
         android.content.SharedPreferences prefs=browser.getSharedPreferences("browser-bookmarks",Context.MODE_PRIVATE);
         require(prefs.getString(key,"").isEmpty(),"fresh synthetic bookmark test has no previous saved URLs");
-        require(button(toolbar,"Bookmarks").performClick(),"icon opens the branded bookmark sheet");
+        require(menuAction("Bookmarks"),"icon opens the branded bookmark sheet");
         AppSheet bookmarks=(AppSheet)field("bookmarkPicker");
         require(!button(bookmarks.getWindow().getDecorView(),"Save page").isEnabled()
                 &&prefs.getString(key,"").isEmpty(),"drafts cannot be bookmarked or persisted");
@@ -205,21 +219,21 @@ public final class BrowserOfflineProbe extends Instrumentation {
         String target="https://example.com/browser-bookmark-fixture";
         EditText editor=(EditText)field("address");
         editor.setText(target);
-        button(toolbar,"Go").performClick();
+        address.onEditorAction(EditorInfo.IME_ACTION_GO);
         // Simulate the success callback exactly for our own synthetic URL. No network/cache claims.
         current.getWebViewClient().onPageCommitVisible(current,target);
         require(prefs.getString(key,"").isEmpty(),"page commit alone does not save a bookmark");
-        require(button(toolbar,"Bookmarks").performClick(),"bookmark control still works after a commit");
+        require(menuAction("Bookmarks"),"bookmark control still works after a commit");
         bookmarks=(AppSheet)field("bookmarkPicker");
         require(button(bookmarks.getWindow().getDecorView(),"Save page").isEnabled()
                 &&button(bookmarks.getWindow().getDecorView(),"Save page").performClick()
                 &&prefs.getString(key,"").contains(target),"explicit Save page persisted the committed URL");
-        require(button(toolbar,"Bookmarks").performClick(),"reopen stored bookmarks");
+        require(menuAction("Bookmarks"),"reopen stored bookmarks");
         bookmarks=(AppSheet)field("bookmarkPicker");
         String title="example.com/browser-bookmark-fixture";
         require(button(bookmarks.getWindow().getDecorView(),title).performClick()&&target.contentEquals(address.getText()),
                 "open an exact saved bookmark in the active WebView");
-        require(button(toolbar,"Bookmarks").performClick(),"open bookmarks before removing sentinel");
+        require(menuAction("Bookmarks"),"open bookmarks before removing sentinel");
         bookmarks=(AppSheet)field("bookmarkPicker");
         require(button(bookmarks.getWindow().getDecorView(),"Remove bookmark: "+title).performClick()
                 &&prefs.getString(key,"").isEmpty(),"explicit remove restores the empty bookmark store");
@@ -232,13 +246,24 @@ public final class BrowserOfflineProbe extends Instrumentation {
             WebView current=(WebView)field("web");
             current.getSettings().setBlockNetworkLoads(true);
             current.loadDataWithBaseURL(target,"<!doctype html><meta name='viewport' content='width=device-width'>"
-                    +"<p>orchid one</p><p>orchid two</p><div style='height:3000px'>scroll fixture</div>","text/html","UTF-8",null);
+                    +"<p>orchid one</p><p>orchid two</p><div style='height:3000px'>scroll fixture</div>","text/html","UTF-8",target);
         });
-        await(()->{
-            WebView view=(WebView)field("web");
-            return target.equals(view.getUrl()) && view.getProgress()==100
-                    && ((View)field("notice")).getVisibility()!=View.VISIBLE && view.canScrollVertically(1);
-        },"synthetic WebView page loaded with network blocked");
+        try{
+            await(()->{
+                WebView view=(WebView)field("web");
+                return target.equals(view.getUrl()) && view.getProgress()==100
+                        && ((View)field("notice")).getVisibility()!=View.VISIBLE && view.canScrollVertically(1);
+            },"synthetic WebView page loaded with network blocked");
+        }catch(AssertionError failure){
+            java.util.concurrent.atomic.AtomicReference<String> diagnostic=new java.util.concurrent.atomic.AtomicReference<>();
+            runOnMainSync(()->{
+                WebView view=(WebView)field("web");
+                diagnostic.set(" url="+view.getUrl()+" progress="+view.getProgress()
+                        +" viewport="+view.getHeight()+" content="+view.getContentHeight()
+                        +" notice="+((android.widget.TextView)field("notice")).getText());
+            });
+            throw new AssertionError(failure.getMessage()+diagnostic.get(),failure);
+        }
         runOnMainSync(this::checkFullscreenHost);
         checkFullscreenAssistance();
         runOnMainSync(()->{
@@ -254,9 +279,9 @@ public final class BrowserOfflineProbe extends Instrumentation {
         });
         await(()->(boolean)field("controlsHidden"),"actual compact bar after controlled vertical scroll");
         runOnMainSync(()->{
-            View top=(View)field("addressChrome"),nav=(View)field("navigationChrome"),reveal=(View)field("revealChrome");
+            View top=(View)field("addressChrome"),reveal=(View)field("revealChrome");
             int expected=Math.round(reveal.getResources().getDisplayMetrics().density*48);
-            require(top.getVisibility()==View.GONE&&nav.getVisibility()==View.GONE&&reveal.isShown()&&reveal.getHeight()>=expected
+            require(top.getVisibility()==View.GONE&&reveal.isShown()&&reveal.getHeight()>=expected
                     &&reveal.getContentDescription().toString().contains("example.com"),
                     "minimum 48dp native host reveal remains visible");
             require(reveal.performClick()&&!(boolean)field("controlsHidden"),"tap reveal returns ordinary controls");
@@ -449,27 +474,27 @@ public final class BrowserOfflineProbe extends Instrumentation {
         old.getWebViewClient().onPageStarted(old,target+"/reset-fixture",null);
         old.getWebViewClient().onPageStarted(old,target,null);
         old.getWebViewClient().onPageCommitVisible(old,target);
-        require(button(decor,"Browser tabs, 1 open").performClick(),"open tab controls");
+        require(menuAction("Browser tabs, 1 open"),"open tab controls");
         AppSheet tabs=(AppSheet)field("tabPicker");
         require(button(tabs.getWindow().getDecorView(),"Close current").performClick(),"close committed fixture tab");
         WebView blank=(WebView)field("web");
         require(blank!=old&&old.getParent()==null&&blank.getUrl()==null,"closed WebView was destroyed, clean tab not restored automatically");
         // Reopening the last tab reuses this now-blocked blank view. Never permit an external request.
         blank.getSettings().setBlockNetworkLoads(true);
-        require(button(decor,"Browser tabs, 1 open").performClick(),"open tabs after close");
+        require(menuAction("Browser tabs, 1 open"),"open tabs after close");
         tabs=(AppSheet)field("tabPicker");
         require(button(tabs.getWindow().getDecorView(),"Reopen closed tab…").performClick(),"intentional reopen asks for review");
         review=(AppSheet)field("approval");
         require(review!=null&&button(review.getWindow().getDecorView(),"Cancel").performClick()
                 &&blank.getUrl()==null,"cancel does not consume or load address");
-        require(button(decor,"Browser tabs, 1 open").performClick(),"reopen review remains available after cancel");
+        require(menuAction("Browser tabs, 1 open"),"reopen review remains available after cancel");
         tabs=(AppSheet)field("tabPicker");
         button(tabs.getWindow().getDecorView(),"Reopen closed tab…").performClick();
         review=(AppSheet)field("approval");
         require(blank.getSettings().getBlockNetworkLoads()&&button(review.getWindow().getDecorView(),"Reopen page").performClick()
                 &&target.contentEquals(((EditText)field("address")).getText())&&field("web")==blank,
                 "only explicit review reopens exact latest address as a new page in the clean tab");
-        require(button(decor,"Browser tabs, 1 open").performClick(),"check closed queue after restore");
+        require(menuAction("Browser tabs, 1 open"),"check closed queue after restore");
         tabs=(AppSheet)field("tabPicker");
         require(button(tabs.getWindow().getDecorView(),"Reopen closed tab…")==null,"single remembered entry was consumed");
         tabs.dismiss();
@@ -492,7 +517,7 @@ public final class BrowserOfflineProbe extends Instrumentation {
     }
 
     private void switchFirst(View toolbar){
-        require(button(toolbar,"Browser tabs, 2 open").performClick(),"open tabs with two sessions");
+        require(menuAction("Browser tabs, 2 open"),"open tabs with two sessions");
         AppSheet picker=(AppSheet)field("tabPicker");
         require(button(picker.getWindow().getDecorView(),"1. www.google.com").performClick(),"choose first tab");
     }

@@ -136,7 +136,7 @@ final class HelpSheet {
         question("Files missing?", "Check the folder and filters first. In the three-dot menu, open Storage → File access, then refresh. A first scan can take a while; Index statistics shows progress.");
         question("How do I update?",
                 "Open the three-dot menu → Check for updates. "
-                        + "It shows the installed version and the update link for your edition. For a GitHub install, get the same-edition APK and open it in Android’s installer. Don’t uninstall first. Anything doesn’t download or install updates in the background."
+                        + "It checks GitHub for a newer build, or opens Google Play for the Play edition. For a GitHub install, get the same-edition APK and open it in Android’s installer. Don’t uninstall first. Anything doesn’t download or install updates in the background."
                         + (AppUpdates.installed(activity) == UpdateRoute.Edition.PREVIEW ? " This preview stays on its separate update channel." : ""));
         question("Does Anything need root?", "No. Shared storage works without root. Protected folders require root access that you explicitly grant in your root manager.");
         question("A file won’t preview?", "The file may be damaged or its format may not be supported. Use Open with to try another app, or report the issue if the file works elsewhere.");

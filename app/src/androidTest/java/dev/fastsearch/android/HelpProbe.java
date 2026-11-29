@@ -33,16 +33,8 @@ public final class HelpProbe extends Instrumentation {
             activity = (MainActivity) startActivitySync(new Intent(getTargetContext(), MainActivity.class)
                     .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("permissionProbe", true));
             MainActivity host = activity;
-            AtomicReference<Throwable> failure = new AtomicReference<>();
-            runOnMainSync(() -> {
-                try {
-                    exercise(host);
-                    appUpdates(host);
-                } catch (Throwable error) {
-                    failure.set(error);
-                }
-            });
-            if (failure.get() != null) throw failure.get();
+            onMain(() -> { exercise(host); return null; });
+            appUpdates(host);
             passed = true;
         } catch (Throwable error) {
             result.putString("stream", "\n" + android.util.Log.getStackTraceString(error));
@@ -107,75 +99,164 @@ public final class HelpProbe extends Instrumentation {
     }
 
     private void appUpdates(MainActivity host) throws Exception {
-        // Drive MainActivity's actual overflow action; opening it is strictly local.
-        java.lang.reflect.Method dispatch = MainActivity.class.getDeclaredMethod("action",String.class);
-        dispatch.setAccessible(true);
-        dispatch.invoke(host,"Check for updates");
-        java.lang.reflect.Field active = MainActivity.class.getDeclaredField("activeSheet");
-        active.setAccessible(true);
-        AppSheet actual = (AppSheet) active.get(host);
-        check(actual!=null&&actual.isShowing(),"main overflow opens local update sheet");
-        try {
-            View root = actual.getWindow().getDecorView();
-            check(findText(root,"Installed version "+BuildConfig.VERSION_NAME+" · build "+BuildConfig.VERSION_CODE)!=null,
-                    "shows the installed version and build");
-            check(findText(root,"Preview build")!=null,"separate package displays preview edition");
-            check(findText(root,"Get this APK")==null&&findText(root,"Open Google Play")==null,
-                    "preview cannot select an update for the production package");
-        } finally { actual.dismiss(); }
-
-        for(UpdateRoute.Edition edition:new UpdateRoute.Edition[]{UpdateRoute.Edition.STANDARD,UpdateRoute.Edition.SMS}) {
-            List<Intent> sent = new ArrayList<>();
-            AppSheet sheet = AppUpdates.dialog(host,edition,sent::add);
-            sheet.show();
+        // Drive MainActivity's actual overflow action. An isolated preview never checks for a production APK.
+        onMain(() -> {
+            java.lang.reflect.Method dispatch = MainActivity.class.getDeclaredMethod("action",String.class);
+            dispatch.setAccessible(true);
+            dispatch.invoke(host,"Check for updates");
+            java.lang.reflect.Field active = MainActivity.class.getDeclaredField("activeSheet");
+            active.setAccessible(true);
+            AppSheet actual = (AppSheet) active.get(host);
+            check(actual!=null&&actual.isShowing(),"main overflow opens the update sheet");
             try {
-                View root = sheet.getWindow().getDecorView();
+                View root = actual.getWindow().getDecorView();
+                check(findText(root,"Installed version "+BuildConfig.VERSION_NAME+" · build "+BuildConfig.VERSION_CODE)!=null,
+                        "shows the installed version and build");
+                check(findText(root,"Preview build")!=null,"separate package displays preview edition");
+                check(findText(root,AppUpdates.RELEASE_PAGE)!=null&&findText(root,AppUpdates.GET_APK)==null
+                        &&findText(root,"Open Google Play")==null,
+                        "preview can read release notes without installing a public APK");
+            } finally { actual.dismiss(); }
+            return null;
+        });
+
+        UpdateRoute.Release latest = UpdateRoute.Release.parse("v1.0.3-build.5");
+        for (UpdateRoute.Edition edition : new UpdateRoute.Edition[]{UpdateRoute.Edition.STANDARD,UpdateRoute.Edition.SMS}) {
+            List<Intent> sent = new ArrayList<>();
+            withReleaseSheet(() -> AppUpdates.dialog(host,edition,sent::add,"1.0.2",4,
+                    ignored -> GitHubReleaseLookup.decode(releaseJson(latest,edition,false,false,true),edition),Runnable::run),
+                    "Update available: 1.0.3 · build 5", (sheet,root) -> {
                 check(sent.isEmpty(),"showing the sheet never launches an external app");
-                check(findText(root,edition.label)!=null,"shows correct GitHub edition");
-                check(findText(root,"Update file: "+edition.asset)!=null,"shows exact matching APK");
-                click(root,"Release notes");
-                check(sent.size()==1&&UpdateRoute.GITHUB_RELEASE.equals(sent.get(0).getDataString()),
-                        "release notes are a separate action");
-                click(root,"Get this APK");
+                check(findText(root,edition.label)!=null,"shows the correct GitHub edition");
+                check(findPrefix(root,"Update available: 1.0.3 · build 5")!=null,"detects live-release-shaped upgrade");
+                click(root,AppUpdates.RELEASE_PAGE);
+                check(sent.size()==1&&latest.page().equals(sent.get(0).getDataString()),"release page is the checked tag");
+                click(root,AppUpdates.GET_APK);
                 check(sent.size()==2&&Intent.ACTION_VIEW.equals(sent.get(1).getAction())
-                        &&edition.download().equals(sent.get(1).getDataString())
-                        &&sent.get(1).getPackage()==null&&sent.get(1).getFlags()==0,
-                        "explicit download opens only the official same-edition HTTPS URL");
-            } finally { sheet.dismiss(); }
+                                &&sent.get(1).hasCategory(Intent.CATEGORY_BROWSABLE)
+                                &&latest.download(edition).equals(sent.get(1).getDataString())
+                                &&sent.get(1).getPackage()==null&&sent.get(1).getFlags()==0,
+                        "explicit download opens checked HTTPS APK in a browser, not an installer");
+            });
         }
 
+        UpdateRoute.Edition standard = UpdateRoute.Edition.STANDARD;
+        UpdateRoute.Edition sms = UpdateRoute.Edition.SMS;
+        verifyReleaseState(host,standard,"1.0.3",5,
+                ignored -> GitHubReleaseLookup.decode(releaseJson(latest,standard,false,false,true),standard),
+                "No newer update from GitHub.",latest.page());
+        verifyReleaseState(host,sms,"1.0.3",4,
+                ignored -> GitHubReleaseLookup.decode(releaseJson(latest,standard,false,false,true),sms),
+                "New release: 1.0.3 · build 5. No APK is listed for this edition.",latest.page());
+        verifyReleaseState(host,standard,"1.0.2",4,ignored -> { throw new java.io.IOException("offline"); },
+                "Couldn’t check GitHub.",UpdateRoute.GITHUB_RELEASE);
+        verifyReleaseState(host,standard,"1.0.2",4,
+                ignored -> GitHubReleaseLookup.decode(releaseJson(latest,standard,true,false,true),standard),
+                "Couldn’t check GitHub.",UpdateRoute.GITHUB_RELEASE);
+        verifyReleaseState(host,standard,"1.0.2",4,
+                ignored -> GitHubReleaseLookup.decode(releaseJson(latest,standard,false,true,true),standard),
+                "Couldn’t check GitHub.",UpdateRoute.GITHUB_RELEASE);
+        verifyReleaseState(host,standard,"1.0.2",4,
+                ignored -> GitHubReleaseLookup.decode(releaseJson(latest,standard,false,false,false),standard),
+                "New release: 1.0.3 · build 5. No APK is listed for this edition.",latest.page());
+        verifyReleaseState(host,standard,"1.0.2",4,
+                ignored -> GitHubReleaseLookup.decode("not JSON",standard),
+                "Couldn’t check GitHub.",UpdateRoute.GITHUB_RELEASE);
+        byte[] oversized=new byte[512*1024+1];
+        try { GitHubReleaseLookup.readBounded(new java.io.ByteArrayInputStream(oversized));
+            check(false,"oversize response is rejected");
+        } catch (java.io.IOException expected) { check(true,"oversize response is rejected"); }
+
         List<Intent> opened = new ArrayList<>();
-        AppSheet play = AppUpdates.dialog(host,UpdateRoute.Edition.PLAY,intent->{
+        withReleaseSheet(() -> AppUpdates.dialog(host,UpdateRoute.Edition.PLAY,intent->{
             opened.add(intent);
             if(intent.getPackage()!=null)throw new ActivityNotFoundException("synthetic missing store");
-        });
-        play.show();
-        try {
-            View root = play.getWindow().getDecorView();
-            check(findText(root,"Get this APK")==null,"Play edition offers no GitHub APK");
+        }, "1.0.3", 5, ignored -> { throw new AssertionError("Play must not query a GitHub APK"); }, Runnable::run),
+                null, (play,root) -> {
+            check(findText(root,AppUpdates.GET_APK)==null,"Play edition offers no GitHub APK");
             click(root,"Open Google Play");
             check(opened.size()==2&&UpdateRoute.PLAY_PACKAGE.equals(opened.get(0).getPackage())
                     &&opened.get(1).getPackage()==null
                     &&opened.stream().allMatch(intent->UpdateRoute.PLAY_LISTING.equals(intent.getDataString())),
                     "missing Google Play app falls back only to its exact HTTPS listing");
-        } finally { play.dismiss(); }
+            click(root,AppUpdates.RELEASE_PAGE);
+            check(opened.size()==3&&UpdateRoute.GITHUB_RELEASE.equals(opened.get(2).getDataString()),
+                    "Play has a separate GitHub release notes action");
+        });
         List<Intent> store = new ArrayList<>();
         check(AppUpdates.openPlay(store::add)&&store.size()==1
                 &&UpdateRoute.PLAY_PACKAGE.equals(store.get(0).getPackage()),
                 "available store is addressed directly without launching a fallback");
 
-        AppSheet unavailable = AppUpdates.dialog(host,UpdateRoute.Edition.STANDARD, intent->{
+        withReleaseSheet(() -> AppUpdates.dialog(host,standard,intent->{
             throw new ActivityNotFoundException("synthetic missing browser");
-        });
-        unavailable.show();
-        try {
-            View root = unavailable.getWindow().getDecorView();
-            click(root,"Get this APK");
+        }, "1.0.2", 4, ignored -> new GitHubReleaseLookup.Latest(latest,true), Runnable::run),
+                "Update available:", (unavailable,root) -> {
+            click(root,AppUpdates.GET_APK);
             check(findPrefix(root,"Couldn’t open the same-edition download.")!=null
                     &&unavailable.isShowing(),"no browser shows a readable error instead of switching editions");
-        } finally { unavailable.dismiss(); }
+        });
     }
 
+    private void verifyReleaseState(MainActivity host, UpdateRoute.Edition edition, String version, int build,
+            AppUpdates.ReleaseLookup lookup, String prefix, String page) throws Exception {
+        List<Intent> sent = new ArrayList<>();
+        withReleaseSheet(() -> AppUpdates.dialog(host,edition,sent::add,version,build,lookup,Runnable::run),
+                prefix, (sheet,root) -> {
+            check(findPrefix(root,prefix)!=null,"expected release result: "+prefix);
+            check(findText(root,AppUpdates.GET_APK)==null,"non-update state has no download");
+            click(root,AppUpdates.RELEASE_PAGE);
+            check(sent.size()==1&&page.equals(sent.get(0).getDataString()),"release page remains available: "+prefix);
+        });
+    }
+
+    private void withReleaseSheet(ProbeAction<AppSheet> factory, String ready, SheetCheck assertions) throws Exception {
+        AppSheet sheet = onMain(() -> {
+            AppSheet created = factory.run();
+            created.show();
+            return created;
+        });
+        try {
+            // Dialog.show() queues the view attachment for a later traversal. Let that and the
+            // lookup's result happen before asserting the state; never block the UI thread.
+            if (ready != null) {
+                long deadline = android.os.SystemClock.uptimeMillis() + 3_000L;
+                while (!onMain(() -> findPrefix(sheet.getWindow().getDecorView(),ready)!=null)) {
+                    if (android.os.SystemClock.uptimeMillis() >= deadline)
+                        throw new AssertionError("Timed out waiting for release state: " + ready);
+                    android.os.SystemClock.sleep(25L);
+                }
+            }
+            onMain(() -> { assertions.run(sheet,sheet.getWindow().getDecorView()); return null; });
+        } finally {
+            onMain(() -> { sheet.dismiss(); return null; });
+        }
+    }
+
+    private <T> T onMain(ProbeAction<T> action) throws Exception {
+        AtomicReference<T> result = new AtomicReference<>();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        runOnMainSync(() -> {
+            try { result.set(action.run()); }
+            catch (Throwable error) { failure.set(error); }
+        });
+        if (failure.get() instanceof Error) throw (Error) failure.get();
+        if (failure.get() instanceof Exception) throw (Exception) failure.get();
+        if (failure.get() != null) throw new AssertionError(failure.get());
+        return result.get();
+    }
+
+    private interface ProbeAction<T> { T run() throws Exception; }
+    private interface SheetCheck { void run(AppSheet sheet, View root); }
+
+    private static String releaseJson(UpdateRoute.Release release, UpdateRoute.Edition edition,
+            boolean draft, boolean prerelease, boolean official) throws org.json.JSONException {
+        org.json.JSONObject asset = new org.json.JSONObject().put("name",edition.asset).put("size",1234)
+                .put("state","uploaded").put("browser_download_url",
+                        official ? release.download(edition) : "https://untrusted.invalid/"+edition.asset);
+        return new org.json.JSONObject().put("draft",draft).put("prerelease",prerelease).put("tag_name",release.tag)
+                .put("assets",new org.json.JSONArray().put(asset)).toString();
+    }
     private void click(View root, String text) {
         View button = findText(root, text);
         if (button == null || !button.performClick()) throw new AssertionError("Could not click " + text);

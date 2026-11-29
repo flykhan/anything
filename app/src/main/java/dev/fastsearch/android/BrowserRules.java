@@ -67,6 +67,23 @@ final class BrowserRules {
         return false;
     }
 
+    static boolean typedGoogleSearch(URI uri){
+        return googleSearchHost(uri)&&"/search".equals(uri.getRawPath())
+                &&uri.getRawQuery()!=null&&uri.getRawQuery().matches("q=[^&]+")&&uri.getRawFragment()==null;
+    }
+
+    static boolean googleVerification(URI uri){
+        if(!googleSearchHost(uri))return false;
+        String path=uri.getRawPath();
+        return "/sorry".equals(path)||path.startsWith("/sorry/");
+    }
+
+    private static boolean googleSearchHost(URI uri){
+        return uri!=null&&"https".equalsIgnoreCase(uri.getScheme())&&uri.getRawUserInfo()==null
+                &&(uri.getPort()==-1||uri.getPort()==443)
+                &&("www.google.com".equalsIgnoreCase(uri.getHost())||"google.com".equalsIgnoreCase(uri.getHost()));
+    }
+
     static URI https(String address){return publicHttps(address,false);}
 
     /** Long-pressed page links do not implicitly carry query tokens or fragments to downloads. */

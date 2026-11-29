@@ -38,6 +38,7 @@
     <item type="id" name="preview_focus" />
     <item type="id" name="preview_minimize" />
     <item type="id" name="preview_reveal" />
+    <item name="preview_analyze" type="id" />
     <item type="id" name="preview_hex" />
     <item type="id" name="preview_resume" />
 

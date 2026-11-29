@@ -14,16 +14,39 @@ final class UpdateRouteTest {
         }
         check(UpdateRoute.installed(packageId,"other",false)==UpdateRoute.Edition.UNKNOWN,"future flavor fails closed");
         check(UpdateRoute.installed(packageId,null,false)==UpdateRoute.Edition.UNKNOWN,"missing flavor fails closed");
-        check("https://github.com/shamrat05/anything/releases/latest/download/anything.apk"
-                .equals(UpdateRoute.Edition.STANDARD.download()),"standard download");
-        check("https://github.com/shamrat05/anything/releases/latest/download/anything-with-sms.apk"
-                .equals(UpdateRoute.Edition.SMS.download()),"SMS download");
-        check(UpdateRoute.Edition.PLAY.download()==null,"Play has no APK link");
-        check(UpdateRoute.Edition.PREVIEW.download()==null,"preview has no production APK link");
-        check(UpdateRoute.Edition.UNKNOWN.download()==null,"unknown has no APK link");
+        UpdateRoute.Release current=UpdateRoute.Release.parse("v1.0.3-build.5");
+        check("https://github.com/shamrat05/anything/releases/tag/v1.0.3-build.5".equals(current.page()),"checked release page");
+        check("https://github.com/shamrat05/anything/releases/download/v1.0.3-build.5/anything.apk"
+                .equals(current.download(UpdateRoute.Edition.STANDARD)),"standard pinned download");
+        check("https://github.com/shamrat05/anything/releases/download/v1.0.3-build.5/anything-with-sms.apk"
+                .equals(current.download(UpdateRoute.Edition.SMS)),"SMS pinned download");
+        check(current.download(UpdateRoute.Edition.PLAY)==null,"Play has no APK link");
+        check(current.download(UpdateRoute.Edition.PREVIEW)==null,"preview has no production APK link");
+        check(current.download(UpdateRoute.Edition.UNKNOWN)==null,"unknown has no APK link");
         check("https://play.google.com/store/apps/details?id=com.callcraftstudio.anything"
                 .equals(UpdateRoute.PLAY_LISTING),"production Play listing");
+        verdict("v1.0.3-build.5","1.0.3",5,true,UpdateRoute.Result.CURRENT);
+        verdict("v1.0.3-build.5","1.0.3",4,true,UpdateRoute.Result.NEWER);
+        verdict("v1.0.3-build.5","1.0.3",6,true,UpdateRoute.Result.CURRENT);
+        verdict("v1.0.3-build.5","1.0.2",4,true,UpdateRoute.Result.NEWER);
+        verdict("v1.0.3-build.5","1.0.2",4,false,UpdateRoute.Result.NO_MATCHING_APK);
+        verdict("v1.0.10-build.25","1.0.9",24,true,UpdateRoute.Result.NEWER);
+        verdict("v1.2.10-build.250","1.3.0",220,true,UpdateRoute.Result.CURRENT);
+        verdict("v1.2.10-build.25","1.2.8",25,true,UpdateRoute.Result.CHECK_RELEASE_NOTES);
+        verdict("v1.2.10-build.23","1.2.8",25,true,UpdateRoute.Result.CHECK_RELEASE_NOTES);
+        verdict("v1.2.10","1.2.8",25,true,UpdateRoute.Result.CHECK_RELEASE_NOTES);
+        verdict("1.2.10-build.30","1.2.8-test",25,true,UpdateRoute.Result.CHECK_RELEASE_NOTES);
+        for(String invalid:new String[]{"v1.0.3-build.0","v1.0.3-build.-5","v1.0.3-build.05",
+                "v1.0.3-build.2147483648","v1.0.3-rc.1","../v1.0.3-build.6","v1.0.3-build.6#x","v1.0.3-build.6/sms",
+                "v1.0.03-build.5","latest","v1.0.3-build.5\n","https://untrusted.invalid/v1.0.3-build.5"})
+            check(UpdateRoute.Release.parse(invalid)==null,"reject malformed tag: "+invalid);
         System.out.println("PASS "+checks+" offline app update route assertions.");
+    }
+
+    private static void verdict(String tag, String installed, int build, boolean apk, UpdateRoute.Result expected) {
+        UpdateRoute.Release release=UpdateRoute.Release.parse(tag);
+        check(release!=null&&release.compare(installed,build,apk)==expected,
+                tag+" vs "+installed+"/"+build+" (matching APK "+apk+"): "+expected);
     }
 
     private static void check(boolean pass,String label) {

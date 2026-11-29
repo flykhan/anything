@@ -78,9 +78,12 @@ public final class PreviewUiProbe extends Instrumentation {
             tracker = new Tracker(); application.registerActivityLifecycleCallbacks(tracker);
             String phase=arguments==null?null:arguments.getString("phase");
             if("gzipPayload".equals(phase))check(target.getPackageName().endsWith(".archiveview.fresh"),"isolated gzip preview package required");
+            if("autoHide".equals(phase))check(BuildConfig.DEBUG
+                    &&!"com.callcraftstudio.anything".equals(target.getPackageName()),"isolated auto-hide debug package required");
             if(!"localSubtitles".equals(phase))fixtures();
             if("localSubtitles".equals(phase)){localSubtitlePlayback();passed=true;}
             else if("archive".equals(phase)){archive();collectActivities();passed=true;}
+            else if("autoHide".equals(phase)){viewerAutoHide();passed=true;}
             else if(arguments!=null&&"archiveNested".equals(arguments.getString("phase"))){nestedArchive();passed=true;}
             else if("gzipPayload".equals(phase)){gzipPayloadPreview();passed=true;}
             else if(arguments!=null&&"archiveFolders".equals(arguments.getString("phase"))){archiveFolders();passed=true;}
@@ -145,7 +148,8 @@ public final class PreviewUiProbe extends Instrumentation {
         if (arguments == null || !"false".equals(arguments.getString("video"))) {
             File video = new File(fixture, "synthetic.mp4");
             try {
-                if(arguments!=null&&"media".equals(arguments.getString("phase"))){
+                if(arguments!=null&&("media".equals(arguments.getString("phase"))
+                        ||"autoHide".equals(arguments.getString("phase")))){
                     // Synthetic 12-second H.264 test pattern, not sensitive media.
                     try(java.io.InputStream input=getContext().getAssets().open("samples/PlaybackProbe.mp4");
                         java.io.FileOutputStream outputStream=new java.io.FileOutputStream(video)){
@@ -176,6 +180,107 @@ public final class PreviewUiProbe extends Instrumentation {
         });
         return activity;
     }
+    private void viewerAutoHide() throws Exception {
+        final String key=ViewerAutoHidePolicy.PREFERENCE;
+        SharedPreferences prefs=target.getSharedPreferences("ui",Context.MODE_PRIVATE);
+        boolean previouslySet=prefs.contains(key);
+        int previous=prefs.getInt(key,ViewerAutoHidePolicy.DEFAULT_SECONDS);
+        android.view.accessibility.AccessibilityManager access=
+                target.getSystemService(android.view.accessibility.AccessibilityManager.class);
+        check(access!=null&&!access.isEnabled(),"device probe requires standard touch interaction");
+        check(videoAvailable,"the synthetic video fixture is available");
+        try{
+            check(prefs.edit().remove(key).commit(),"test the first-open default without writing to the production app");
+            FileViewerActivity photo=open(imageUri,"synthetic.png");
+            int before=chromeHeight(photo);
+            check(!chromeHidden(photo),"photo controls initially shown");
+            SystemClock.sleep(750);
+            check(!chromeHidden(photo),"photo controls do not disappear immediately");
+            await(()->chromeHidden(photo),5000,"photo controls auto-hide after the default delay");
+            await(()->chromeHeight(photo)>before,1500,"hiding file and photo tools expands the image viewport");
+            if(Build.VERSION.SDK_INT>=30)await(()->systemBarsHidden(photo),2000,"photo-only view hides system bars too");
+            main(()->check(snapshot(photo).image.performClick(),"the photo is a restore-controls target"));
+            await(()->!chromeHidden(photo),1000,"photo tap restores all controls");
+            chooseAutoHideOption(photo,1);
+            check(prefs.getInt(key,-1)==5&&ViewerAutoHideSettings.delay(photo)==5000,"the five-second duration is stored");
+            SystemClock.sleep(3300);
+            check(!chromeHidden(photo),"a five-second delay is not the default three seconds");
+            await(()->chromeHidden(photo),3500,"photo chrome hides after the selected duration");
+            main(()->snapshot(photo).image.performClick());
+            chooseAutoHideOption(photo,4);
+            check(prefs.getInt(key,-1)==0&&ViewerAutoHideSettings.delay(photo)==0,"Never disables the timer");
+            SystemClock.sleep(3350);
+            check(!chromeHidden(photo),"photo controls stay visible with Never");
+            chooseAutoHideOption(photo,0);
+            close(photo);
+
+            FileViewerActivity video=open(videoUri,"synthetic.mp4");
+            await(()->snapshot(video).playing,10000,"synthetic video starts on the real media player");
+            await(()->chromeHidden(video),5500,"the normal video viewer hides file chrome and playback controls together");
+            check(snapshot(video).playing,"quiet video continues playing");
+            if(Build.VERSION.SDK_INT>=30)await(()->systemBarsHidden(video),2000,"quiet video hides system bars without explicit full screen");
+            main(()->check(((View)field(video,"mediaAnchor")).performClick(),"the video is a restore-controls target"));
+            await(()->!chromeHidden(video),1000,"one video tap restores file and playback controls");
+            main(()->check(video.findViewById(R.id.media_play).performClick(),"Pause remains operable after restoring controls"));
+            await(()->!snapshot(video).playing,1500,"video paused");
+            SystemClock.sleep(3300);
+            check(!chromeHidden(video),"paused video leaves Play available");
+            close(video);
+        }finally{
+            SharedPreferences.Editor restore=prefs.edit();
+            if(previouslySet)restore.putInt(key,previous);else restore.remove(key);
+            restore.commit();
+        }
+    }
+
+    private void chooseAutoHideOption(FileViewerActivity viewer,int position){
+        AtomicReference<android.app.AlertDialog> opened=new AtomicReference<>();
+        main(()->opened.set(viewer.chooseMediaAutoHide()));
+        android.app.AlertDialog settings=opened.get();
+        await(()->{
+            AtomicBoolean focused=new AtomicBoolean();
+            main(()->focused.set(settings.getWindow().getDecorView().hasWindowFocus()));
+            return focused.get();
+        },3000,"the real duration picker takes window focus");
+        main(()->{
+            ListView choices=settings.getListView();
+            check(settings.isShowing()&&choices.performItemClick(null,position,choices.getAdapter().getItemId(position)),
+                    "the duration picker applies a selectable option");
+        });
+        await(()->{
+            AtomicBoolean focused=new AtomicBoolean();
+            main(()->focused.set(viewer.hasWindowFocus()));
+            return focused.get();
+        },3000,"the viewer regains window focus after setting its delay");
+    }
+
+    private boolean chromeHidden(FileViewerActivity viewer){
+        AtomicBoolean hidden=new AtomicBoolean();
+        main(()->{
+            MediaController controls=(MediaController)field(viewer,"controller");
+            View tools=(View)field(viewer,"photoTools");
+            hidden.set(!((View)field(viewer,"viewerBar")).isShown()
+                    &&!((View)field(viewer,"navigationDock")).isShown()
+                    &&(controls==null||!controls.isShowing())&&(tools==null||!tools.isShown()));
+        });
+        return hidden.get();
+    }
+
+    private int chromeHeight(FileViewerActivity viewer){
+        java.util.concurrent.atomic.AtomicInteger height=new java.util.concurrent.atomic.AtomicInteger();
+        main(()->height.set(((View)field(viewer,"stage")).getHeight()));
+        return height.get();
+    }
+
+    private boolean systemBarsHidden(FileViewerActivity viewer){
+        AtomicBoolean hidden=new AtomicBoolean();
+        main(()->{
+            android.view.WindowInsets insets=((View)field(viewer,"viewerRoot")).getRootWindowInsets();
+            hidden.set(Build.VERSION.SDK_INT>=30&&insets!=null&&!insets.isVisible(android.view.WindowInsets.Type.systemBars()));
+        });
+        return hidden.get();
+    }
+
     private void viewerDelete() throws Exception {
         java.util.List<FileEntry> entries=new ArrayList<>();
         for(String name:new String[]{"synthetic.png","literal.html"}){

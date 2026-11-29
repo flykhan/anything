@@ -14,6 +14,7 @@ public final class StorageMapDataTest {
         limits();
         rootSummary();
         searchResults();
+        largeSearchPresentation();
         System.out.println(checks+" storage map checks passed.");
     }
 
@@ -99,6 +100,34 @@ public final class StorageMapDataTest {
         expect(analysis.indexed&&analysis.largestFile.path().endsWith("Album2/Sunset.jpg")
                 &&analysis.scale.band(0)==0&&analysis.scale.band(40)==4,
                 "temperature scale measures all known files in the result set");
+    }
+
+    private static void largeSearchPresentation(){
+        int count=200_000;
+        List<StorageMapData.Tile> tiles=new java.util.ArrayList<>(count+2);
+        for(int i=0;i<count;i++){
+            FileEntry entry=file("/synthetic/"+(i/500)+"/sample-"+i+".bin",i);
+            tiles.add(new StorageMapData.Tile(entry,entry.size));
+        }
+        tiles.add(new StorageMapData.Tile(folder("/synthetic/folder"),-1));
+        tiles.add(new StorageMapData.Tile(file("/synthetic/unknown",-1),-1));
+        StorageMapData.Presentation flat=StorageMapData.Presentation.build(tiles,true,()->{});
+        expect(flat.rows.size()==count+2 && flat.rows.get(count-1)==tiles.get(count-1).entry,
+                "all matches stay addressable from the tile-backed rows");
+        expect(flat.folderSizes.isEmpty(),"large flat map does not allocate a second path-keyed index");
+        expect(flat.totalBytes==(long)count*(count-1)/2 && flat.folderCount==1,"known bytes and folder count stay exact");
+        StorageMapData.Presentation folder=StorageMapData.Presentation.build(
+                java.util.Arrays.asList(tiles.get(1),new StorageMapData.Tile(tiles.get(count).entry,42)),false,()->{});
+        expect(folder.folderSizes.get("/synthetic/folder")==42 && folder.totalBytes==43,
+                "storage map keeps recursive folder sizes");
+        int[] checks={0};
+        boolean canceled=false;
+        try{
+            StorageMapData.Presentation.build(tiles,true,()->{
+                if(++checks[0]==3)throw new java.util.concurrent.CancellationException();
+            });
+        }catch(java.util.concurrent.CancellationException expected){canceled=true;}
+        expect(canceled,"superseded large projections are cancelable");
     }
 
     private static FileEntry folder(String path){return new FileEntry(path,true,0,0);}

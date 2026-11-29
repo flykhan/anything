@@ -13,7 +13,8 @@ function tag(tagName, props = {}, parentElement = root, style = {}) {
         hasAttribute(attr) { return Object.hasOwn(props, attr); },
         mediaKeys: props.mediaKeys ?? null,
         srcObject: props.srcObject ?? null,
-        get currentSrc() { throw new Error('Inspect must not observe playback'); },
+        currentSrc: props.currentSrc ?? '', paused: props.paused ?? true,
+        ended: props.ended ?? false, readyState: props.readyState ?? 0,
         get contentDocument() { throw new Error('Inspect must not cross into frames'); }
     };
 }
@@ -74,4 +75,18 @@ check(evaluate(Array.from({length:40},(_,n)=>tag('VIDEO',{src:'clip'+n+'.mp4'}))
 check(evaluate([...Array.from({length:2048},()=>tag('DIV')),publicLink]),[]);
 check(evaluate([tag('VIDEO',{src:'x'.repeat(2050)+'.mp4'}),tag('VIDEO',{src:'/x.mp4','data-quality':'a'.repeat(41)})]),
       [['https://page.example.com/x.mp4','','']]);
+const playing = tag('VIDEO',{currentSrc:'https://page.example.com/lesson/playing.mp4',paused:false,readyState:4});
+const optOut = tag('VIDEO',{src:'private.mp4',controlslist:'nofullscreen NODOWNLOAD'});
+const missingDeclaration = tag('VIDEO',{currentSrc:'https://page.example.com/lesson/undeclared.mp4',paused:false,readyState:4});
+check(evaluate([direct,playing,tag('SOURCE',{src:'not-selected.webm'},playing),
+    tag('SOURCE',{src:'playing.mp4'},playing),optOut,missingDeclaration,
+    tag('VIDEO',{controlslist:'nodownload',src:'not-allowed.webm'}),
+    tag('VIDEO',{crossorigin:'Use-Credentials',src:'credentials.webm'})]), [
+    ['https://page.example.com/lesson/playing.mp4','',''],
+    ['https://page.example.com/single.mp4','',''],
+    ['https://page.example.com/lesson/not-selected.webm','','']
+]);
+check(evaluate([...Array.from({length:35},(_,i)=>tag('VIDEO',{src:'earlier'+i+'.mp4'})),
+    playing,tag('SOURCE',{src:'playing.mp4'},playing)])[0][0],
+    'https://page.example.com/lesson/playing.mp4');
 console.log('PASS '+checks+' bounded top-document fixture checks (no network or Android WebView)');

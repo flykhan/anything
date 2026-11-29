@@ -47,13 +47,14 @@ final class DualPaneManager {
             .thenComparing(e -> e.name, String.CASE_INSENSITIVE_ORDER).thenComparing(e -> e.name);
 
     interface FileIntent { void launch(FileEntry entry, boolean share, boolean external); }
+    interface Analyze { void open(String folder,List<FileEntry> selected); }
 
     static AppSheet open(Activity activity, FileIndex index, String scope, String internal,
                          Map<String, String> removable, boolean showHidden, Bundle previous,
                          Consumer<Bundle> remember, Consumer<Intent> preview, Consumer<AppSheet> dismissed,
-                         FileIntent fileIntent, Consumer<FileEntry> properties, Consumer<String> copyPath, AppOwnerBadges appOwnerBadges) {
+                         FileIntent fileIntent, Consumer<FileEntry> properties, Consumer<String> copyPath, AppOwnerBadges appOwnerBadges,Analyze analyze) {
         return new DualPaneManager(activity, index, scope, internal, removable, showHidden,
-                previous == null ? new Bundle() : previous, remember, preview, dismissed,fileIntent,properties,copyPath,appOwnerBadges).sheet;
+                previous == null ? new Bundle() : previous, remember, preview, dismissed,fileIntent,properties,copyPath,appOwnerBadges,analyze).sheet;
     }
 
     private final Activity activity;
@@ -64,6 +65,7 @@ final class DualPaneManager {
     private final Consumer<Bundle> remember;
     private final Consumer<Intent> preview;
     private final FileIntent fileIntent;
+    private final Analyze analyze;
     private final Consumer<FileEntry> properties;
     private final Consumer<String> copyPath;
     private final AppOwnerBadges appOwnerBadges;
@@ -91,14 +93,14 @@ final class DualPaneManager {
     private DualPaneManager(Activity activity, FileIndex index, String scope, String internal,
                             Map<String, String> removable, boolean showHidden, Bundle saved,
                             Consumer<Bundle> remember, Consumer<Intent> preview, Consumer<AppSheet> dismissed,
-                         FileIntent fileIntent, Consumer<FileEntry> properties, Consumer<String> copyPath, AppOwnerBadges appOwnerBadges) {
+                         FileIntent fileIntent, Consumer<FileEntry> properties, Consumer<String> copyPath, AppOwnerBadges appOwnerBadges,Analyze analyze) {
         this.activity = activity;
         this.index = index;
         this.useRoot = index.isRootEnabled();
         this.showHidden = showHidden;
         this.remember = remember;
         this.preview = preview;
-        this.fileIntent=fileIntent;this.properties=properties;this.copyPath=copyPath;this.appOwnerBadges=appOwnerBadges;
+        this.fileIntent=fileIntent;this.analyze=analyze;this.properties=properties;this.copyPath=copyPath;this.appOwnerBadges=appOwnerBadges;
         clipboardPresentAtOpen=FileClipboard.count(activity)>0;
         locations.put(internal, "Internal storage");
         for (Map.Entry<String, String> volume : removable.entrySet()) locations.put(volume.getValue(), volume.getKey());
@@ -364,6 +366,7 @@ final class DualPaneManager {
         model.add("Storage locations").setIcon(R.drawable.ic_locations);
         model.add("Refresh").setIcon(R.drawable.ic_refresh);
         boolean selectable=!opening&&!FileOperationService.getState().running&&current.ready;
+        model.add(AnalysisResults.ANALYZE_RESULTS).setIcon(R.drawable.ic_grid).setEnabled(selectable);
         String all=current.entries.size()>FileClipboard.MAX_ITEMS
                 ?"Select all (limit "+FileClipboard.MAX_ITEMS+")":"Select all";
         model.add(all).setIcon(R.drawable.ic_select).setEnabled(selectable&&!current.entries.isEmpty()
@@ -377,6 +380,7 @@ final class DualPaneManager {
             switch(choice){
                 case "Storage locations":chooseLocation(current);break;
                 case "Refresh":current.refresh();break;
+                case AnalysisResults.ANALYZE_RESULTS:analyze.open(current.path,null);break;
                 case "Clear selection":clearSelection();break;
                 case "Delete selected":deleteSelection();break;
             }
@@ -541,6 +545,7 @@ final class DualPaneManager {
         model.add("Move to other pane").setIcon(R.drawable.ic_cut).setEnabled(transfer);
         model.add("Rename").setIcon(R.drawable.ic_rename).setEnabled(ready);
         model.add("Delete selected").setIcon(R.drawable.ic_delete).setEnabled(ready);
+        model.add(AnalysisResults.ANALYZE_SELECTION).setIcon(R.drawable.ic_grid).setEnabled(ready);
         model.add("Clear selection").setIcon(R.drawable.ic_close).setEnabled(ready);
         MenuDialog next=new MenuDialog(activity,theme,row,model,
                 captured.size()==1?"1 item selected":captured.size()+" items selected",2,action->{
@@ -551,6 +556,7 @@ final class DualPaneManager {
                     prepare(pane,peer,captured,action.startsWith("Move"));break;
                 case "Rename":confirmRename(captured);break;
                 case "Delete selected":confirmDelete(captured);break;
+                case AnalysisResults.ANALYZE_SELECTION:analyze.open(pane.path,captured);break;
                 case "Clear selection":clearSelection();break;
             }
         });
@@ -595,12 +601,14 @@ final class DualPaneManager {
                 case "Rename":confirmRename(java.util.Collections.singletonList(entry));break;
                 case "Delete":confirmDelete(java.util.Collections.singletonList(entry));break;
                 case "Properties":properties.accept(entry);break;
+                case AnalysisResults.ANALYZE_ITEM:
+                    analyze.open(entry.directory?entry.path():entry.parent,entry.directory?null:java.util.Collections.singletonList(entry));break;
                 case "Copy path":copyPath.accept(entry.path());break;
                 case "Select items":if(!pane.selected.containsKey(entry.path()))pane.toggle(entry);break;
             }
         });
         List<FileEntry> shown=pane.entries;
-        target.withEdgeScroll(pane.list);
+        target.withAnalysis().withEdgeScroll(pane.list);
         target.withPreviewOrder(shown.size(),shown::get,e->fileTarget(pane,anchor,e));
         String destination=pane.path;
         if(!entry.directory&&clipboardPresentAtOpen&&destination.equals(entry.parent)&&!"/".equals(destination)){

@@ -11,7 +11,7 @@ INSTALLER = 'android.permission.REQUEST_INSTALL_PACKAGES'
 SMS = 'android.permission.READ_SMS'
 BROWSER = 'dev.fastsearch.android.BrowserActivity'
 BROWSER_FLAG = '--allow-reviewed-browser-network'
-REVIEWED_BROWSER_RELEASE = ('5', '1.0.3')
+REVIEWED_BROWSER_RELEASES = {('5', '1.0.3'), ('6', '1.0.3')}
 CORE = {
     'android.permission.MANAGE_EXTERNAL_STORAGE': {},
     'android.permission.READ_EXTERNAL_STORAGE': {A + 'maxSdkVersion': '29'},
@@ -102,8 +102,8 @@ def verify_manifest(root, identity, edition, browser_network, reported_permissio
     sdk = root.findall('uses-sdk')
     if len(sdk) != 1 or sdk[0].get(A + 'minSdkVersion') != '26' or sdk[0].get(A + 'targetSdkVersion') != '36':
         raise SystemExit('Release manifest must retain minimum API 26 and target API 36.')
-    if browser_network and (code, version) != REVIEWED_BROWSER_RELEASE:
-        raise SystemExit('Browser network approval covers only build 5 (1.0.3); review this version explicitly.')
+    if browser_network and (code, version) not in REVIEWED_BROWSER_RELEASES:
+        raise SystemExit('Browser network approval covers only builds 5 and 6 (1.0.3); review this version explicitly.')
     expected = dict(CORE)
     if edition != 'play':
         expected[INSTALLER] = {}

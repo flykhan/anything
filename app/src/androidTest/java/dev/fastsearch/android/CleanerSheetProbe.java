@@ -238,16 +238,21 @@ public final class CleanerSheetProbe extends Instrumentation {
                     fake,(java.util.function.Consumer<AppSheet>)ignored->dismissed.set(true),null));
             shown.set((AppSheet)get(panel.get(),"sheet"));
             shown.get().show();
-            check(button(shown.get().actions,"Scan storage").isEnabled()&&scans.get()==0,
+            Button scan=button(shown.get().actions,"Scan storage");
+            check(scan.isEnabled()&&scans.get()==0,
                     "storage scan is available without a folder and opening doesn’t scan");
+            check(scan.getLayoutParams().width==ViewGroup.LayoutParams.WRAP_CONTENT
+                            &&scan.getMinimumHeight()>=DesignSystem.dp(host,48),
+                    "scan action is content-width with an accessible touch target");
             View scopeControl=byDescription(shown.get().content,"Choose storage or folder");
             check(scopeControl instanceof Button&&scopeControl.isShown()&&scopeControl.isEnabled()
                     &&scopeControl.isClickable()&&get(panel.get(),"scope")==null
-                    &&((TextView)get(panel.get(),"scopeLabel")).getText().toString().contains("All accessible shared storage"),
+                    &&((TextView)get(panel.get(),"scopeLabel")).getVisibility()==View.GONE
+                    &&"Internal storage".contentEquals(scopeControl.getTooltipText()),
                     "enabled Scope picker is optional for the default all-storage scan");
             TextView readiness=(TextView)get(panel.get(),"status");
-            check(readiness.isShown()&&readiness.getText().toString().contains("No files are changed"),
-                    "the compact ready status describes the scan as non-mutating");
+            check(readiness.getVisibility()==View.GONE&&"Find files without changing them".contentEquals(scan.getTooltipText()),
+                    "there’s no idle banner; scan help still says it cannot change files");
             check(!CleanerSheet.allowedScope(Collections.singleton(volume),volume+"9/Download")
                     &&!CleanerSheet.allowedScope(Collections.singleton(volume),volume+"/Android/data"),
                     "lookalike and private folder rejected");
@@ -263,6 +268,8 @@ public final class CleanerSheetProbe extends Instrumentation {
             choose(panel.get(),scope);
             check(scans.get()==1&&button(shown.get().actions,"Scan folder").isEnabled(),
                     "choosing a shared folder narrows the next explicit scan");
+            check(((TextView)get(panel.get(),"scopeLabel")).getVisibility()==View.VISIBLE,
+                    "an explicit folder remains visible");
             button(shown.get().actions,"Scan folder").performClick();
         });
         await(()->readRows(panel.get())==2,"virtual result adapter receives both duplicates");
@@ -577,6 +584,11 @@ public final class CleanerSheetProbe extends Instrumentation {
                 check(find(panel.content,"Scope")!=null&&find(panel.content,"Filters")!=null
                         &&find(panel.content,"Backups")==null&&find(panel.content,"Archives")==null,
                         "review categories are separate and default controls remain visible");
+                check(find(panel.getWindow().getDecorView(),shortcut[0])!=null
+                        &&(byDescription(panel.getWindow().getDecorView(),"Anything’s thumbnail cache")!=null)
+                                =="Cleaner".equals(shortcut[0]),"the shortcut has its own title and only Cleaner puts Cache in the header");
+                check(button(panel.actions,"Scan storage").getLayoutParams().width==ViewGroup.LayoutParams.WRAP_CONTENT,
+                        "both entry points use the compact scan action");
                 panel.dismiss();
             });
         }

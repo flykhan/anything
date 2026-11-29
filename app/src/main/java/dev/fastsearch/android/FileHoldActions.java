@@ -27,6 +27,8 @@ final class FileHoldActions {
         final Consumer<String> action;
         String pasteDestination;
         Runnable confirmPaste;
+        boolean analysis;
+        Target withAnalysis(){analysis=true;return this;}
         AbsListView edgeList;
         Target withEdgeScroll(AbsListView list){edgeList=list;return this;}
         int orderSize;
@@ -357,7 +359,7 @@ final class FileHoldActions {
         // The source row might no longer be visible. Rebuild actions for the new file,
         // but never reapply the old row's highlight to a different file.
         target=next;
-        model=FileItemMenu.model(next.anchor,theme,next.entry,next.pane,next.transfer);
+        model=standardMenu(next);
         card=new FileActionCard(panel.getContext(),theme,this::activate,this::stop);
         card.bind(next.entry,model,false);card.hideStandaloneClose();
         installQuickPage(panel);
@@ -369,6 +371,12 @@ final class FileHoldActions {
         QuickPreviewCard preview=quickCard;quickCard=null;
         if(preview!=null)preview.close();
         if(panel!=null)panel.dismiss();
+    }
+
+    private Menu standardMenu(Target next){
+        Menu result=FileItemMenu.model(next.anchor,theme,next.entry,next.pane,next.transfer);
+        if(next.analysis)result.add(AnalysisResults.ANALYZE_ITEM).setIcon(R.drawable.ic_grid);
+        return result;
     }
 
     private void retarget(float x,float y){
@@ -386,7 +394,7 @@ final class FileHoldActions {
     private void bind(Target next){
         clearMarker();
         target=next;
-        model=next.menu==null?FileItemMenu.model(next.anchor,theme,next.entry,next.pane,next.transfer):next.menu;
+        model=next.menu==null?standardMenu(next):next.menu;
         card.bind(next.entry,model,tracking);
         if(next.menu!=null)return;
         marker=new GradientDrawable();

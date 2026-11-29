@@ -61,6 +61,18 @@ final class StorageMapView extends ListView {
     private int mapWidth, viewportHeight, bandCount;
     private int[] bandStarts = new int[1], bandHeights = new int[1];
     private double[] weights = new double[0];
+    private static final int INLINE_LAYOUT_LIMIT = 1024;
+    private static final java.util.concurrent.ThreadPoolExecutor LAYOUTS =
+            new java.util.concurrent.ThreadPoolExecutor(1,1,15,java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.LinkedBlockingQueue<>(), task -> {
+                        Thread thread=new Thread(task,"StorageMap-layout");
+                        thread.setDaemon(true);
+                        return thread;
+                    });
+    static { LAYOUTS.allowCoreThreadTimeOut(true); }
+    private List<StorageMapData.Tile> requestedTiles=java.util.Collections.emptyList();
+    private java.util.concurrent.Future<?> pendingLayout;
+    private int layoutRevision;
     private float zoom = 1, pendingZoom = 1, focusX, focusY, focusFraction, dragX, dragY;
     private int focusIndex;
     private boolean touching, scaling, inspecting, touchCancelled;
@@ -136,42 +148,90 @@ final class StorageMapView extends ListView {
     }
 
     void clear() {
-        if (tiles.isEmpty()) return;
+        cancelLayout();
+        requestedTiles=java.util.Collections.emptyList();
+        if(tiles.isEmpty()&&folder==null)return;
         finishInspection();
-        tiles = java.util.Collections.emptyList();
-        folder = null;
-        zoom = 1;
-        rebuildBands();
-        bands.notifyDataSetChanged();
+        folder=null;
+        zoom=1;
+        installLayout(requestedTiles,Layout.EMPTY);
     }
 
-    void show(String folder, List<StorageMapData.Tile> tiles, StorageMapData.Scale scale,
-            Consumer<FileEntry> open, java.util.function.BiPredicate<List<FileEntry>, FileEntry> openChild,
+    void show(String folder,List<StorageMapData.Tile> next,StorageMapData.Scale scale,
+            Consumer<FileEntry> open,java.util.function.BiPredicate<List<FileEntry>,FileEntry> openChild,
+            java.util.function.BiPredicate<View,FileEntry> hold,Consumer<FileEntry> preview){
+        show(folder,next,scale,false,open,openChild,hold,preview);
+    }
+
+    void show(String folder, List<StorageMapData.Tile> next, StorageMapData.Scale scale,
+            boolean fromTop,Consumer<FileEntry> open, java.util.function.BiPredicate<List<FileEntry>, FileEntry> openChild,
             java.util.function.BiPredicate<View,FileEntry> hold, Consumer<FileEntry> preview) {
         boolean sameFolder = Objects.equals(this.folder, folder);
         this.open = open;
         this.openChild = openChild;
         this.hold = hold;
         this.preview = preview;
-        if (sameFolder && this.tiles == tiles && scopeScale == scale) return;
-        scopeScale = scale;
-        int oldIndex = firstTile(), oldTop = getChildCount() == 0 ? getPaddingTop() : getChildAt(0).getTop();
-        String anchor = sameFolder && oldIndex < this.tiles.size() ? this.tiles.get(oldIndex).entry.path() : null;
-        if (!sameFolder) { finishInspection(); zoom = 1; }
-        this.folder = folder;
-        this.tiles = tiles;
-        rebuildWeights();
-        rebuildBands();
-        bands.notifyDataSetChanged();
-        if (sameFolder && bandCount > 0) {
-            int index = Math.min(oldIndex, tiles.size() - 1);
-            if (anchor != null) for (int i = 0; i < tiles.size(); i++) {
-                if (anchor.equals(tiles.get(i).entry.path())) { index = i; break; }
-            }
-            setSelectionFromTop(bandFor(index), oldTop - getPaddingTop());
-        } else {
-            setSelectionFromTop(0, 0);
+        if(sameFolder&&!fromTop&&requestedTiles==next&&scopeScale==scale)return;
+        scopeScale=scale;
+        boolean keepPosition=sameFolder&&!fromTop;
+        int index=keepPosition?firstTile():0;
+        int offset=keepPosition&&getChildCount()!=0?getChildAt(0).getTop()-getPaddingTop():0;
+        FileEntry anchor=keepPosition&&index<tiles.size()?tiles.get(index).entry:null;
+        if(!sameFolder){
+            finishInspection();
+            zoom=1;
+            installLayout(java.util.Collections.emptyList(),Layout.EMPTY);
         }
+        this.folder=folder;
+        requestedTiles=next;
+        requestLayoutData(index,anchor,offset,false,0,0);
+    }
+
+    private void cancelLayout(){
+        layoutRevision++;
+        if(pendingLayout!=null){pendingLayout.cancel(true);pendingLayout=null;LAYOUTS.purge();}
+    }
+
+    private void requestLayoutData(int index,FileEntry anchor,int offset,boolean zoomFocus,float y,float fraction){
+        cancelLayout();
+        int revision=layoutRevision,width=mapWidth,height=viewportHeight;
+        float layoutZoom=zoom;
+        List<StorageMapData.Tile> source=requestedTiles;
+        int folderFloor=Math.max(minBandHeight,tileCaptionHeight+dp(TILE_MARK_STRIP_DP)
+                +dp(NESTED_INSET_DP)+dp(NESTED_TARGET_DP)+dp(NESTED_GEOMETRY_SLACK_DP));
+        Runnable work=()->{
+            try{
+                Layout layout=buildLayout(source,width,height,minTileWidth,minBandHeight,folderFloor,layoutZoom);
+                int position=Math.max(0,Math.min(index,source.size()-1));
+                if(anchor!=null&&!source.isEmpty()&&source.get(position).entry.comparePath(anchor)!=0){
+                    for(int i=0;i<source.size();i++){
+                        if((i&511)==0)checkLayoutCanceled();
+                        if(source.get(i).entry.comparePath(anchor)==0){position=i;break;}
+                    }
+                }
+                int target=position;
+                Runnable render=()->{
+                    if(layoutRevision!=revision)return;
+                    pendingLayout=null;
+                    installLayout(source,layout);
+                    if(bandCount>0){
+                        int band=bandFor(target);
+                        setSelectionFromTop(band,zoomFocus?Math.round(y-fraction*bandHeight(band))-getPaddingTop():offset);
+                    }
+                };
+                if(android.os.Looper.myLooper()==android.os.Looper.getMainLooper())render.run();
+                else post(render);
+            }catch(java.util.concurrent.CancellationException ignored){
+                // A newer query, sort, resize, or zoom superseded this layout.
+            }
+        };
+        if(width<=0||source.size()<=INLINE_LAYOUT_LIMIT)work.run();
+        else pendingLayout=LAYOUTS.submit(work);
+    }
+
+    private void installLayout(List<StorageMapData.Tile> source,Layout layout){
+        tiles=source;weights=layout.weights;bandStarts=layout.starts;bandHeights=layout.heights;bandCount=layout.count;
+        bands.notifyDataSetChanged();
     }
 
     void updateSelection(Predicate<FileEntry> selected) {
@@ -235,11 +295,8 @@ final class StorageMapView extends ListView {
     private void applyZoom() {
         if (tiles.isEmpty() || Math.abs(pendingZoom - zoom) < .12f) return;
         zoom = pendingZoom;
-        rebuildBands();
-        bands.notifyDataSetChanged();
-        int band = bandFor(Math.min(focusIndex, tiles.size() - 1));
-        int top = Math.round(focusY - focusFraction * bandHeight(band));
-        setSelectionFromTop(band, top - getPaddingTop());
+        FileEntry anchor=focusIndex>=0&&focusIndex<tiles.size()?tiles.get(focusIndex).entry:null;
+        requestLayoutData(focusIndex,anchor,0,true,focusY,focusFraction);
     }
 
     @Override protected void dispatchDraw(Canvas canvas) {
@@ -277,7 +334,14 @@ final class StorageMapView extends ListView {
         finishInspection();
         touching = scaling = false;
         edge.clear();
+        cancelLayout();
         super.onDetachedFromWindow();
+    }
+
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        if(requestedTiles!=tiles||requestedTiles.size()>INLINE_LAYOUT_LIMIT)
+            requestLayoutData(firstTile(),null,0,false,0,0);
     }
 
     private int edgeScroll(float y) {
@@ -331,16 +395,32 @@ final class StorageMapView extends ListView {
             int first = firstTile();
             mapWidth = width;
             viewportHeight = height;
-            rebuildBands();
-            bands.notifyDataSetChanged();
-            if (bandCount > 0) setSelectionFromTop(bandFor(first), 0);
+            requestLayoutData(first,null,0,false,0,0);
         }
         super.onMeasure(widthSpec, heightSpec);
     }
 
-    private void rebuildWeights() {
-        if (weights.length < tiles.size()) weights = new double[tiles.size()];
-        for (int i = 0; i < tiles.size(); i++) {
+    private static final class Layout{
+        static final Layout EMPTY=new Layout(new double[0],new int[1],new int[0],0);
+        final double[] weights;
+        final int[] starts,heights;
+        final int count;
+        Layout(double[] weights,int[] starts,int[] heights,int count){
+            this.weights=weights;this.starts=starts;this.heights=heights;this.count=count;
+        }
+    }
+
+    private static void checkLayoutCanceled(){
+        if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
+    }
+
+    private static Layout buildLayout(List<StorageMapData.Tile> tiles,int mapWidth,int viewportHeight,
+            int minTileWidth,int minBandHeight,int folderFloor,float zoom){
+        int count=tiles.size();
+        if(mapWidth<=0||count==0)return Layout.EMPTY;
+        double[] weights=new double[count];
+        for(int i=0;i<count;i++){
+            if((i&511)==0)checkLayoutCanceled();
             double ratio = tiles.get(i).bytes / LABEL_FLOOR_BYTES;
             double weight = ratio <= 1 ? .8 + .2 * ratio : Math.pow(ratio, .7);
             // Preserve the size ranking at the high end while limiting the influence of outliers.
@@ -351,16 +431,8 @@ final class StorageMapView extends ListView {
             }
             weights[i] = weight;
         }
-    }
-
-    private void rebuildBands() {
-        bandCount = 0;
-        if (mapWidth <= 0 || tiles.isEmpty()) return;
-        int count = tiles.size();
-        if (bandStarts.length <= count) {
-            bandStarts = new int[count + 1];
-            bandHeights = new int[count];
-        }
+        int bandCount=0;
+        int[] bandStarts=new int[count+1],bandHeights=new int[count];
         int rowLimit = Math.max(1, Math.min(MAX_ROW_TILES, mapWidth / minTileWidth));
         int maxHeight = Math.max(minBandHeight, Math.round(viewportHeight * .46f));
         double scale = Math.min(minBandHeight * .5, maxHeight / MAX_ITEM_WEIGHT) * zoom;
@@ -368,10 +440,9 @@ final class StorageMapView extends ListView {
         // Sampled folders must reserve a real 48dp child hit target after both caption
         // lines, the icon/badge strip and the bottom inset. A short viewport can scroll
         // the band instead of silently changing a child tap into a folder tap.
-        int folderFloor=Math.max(minBandHeight, tileCaptionHeight+dp(TILE_MARK_STRIP_DP)
-                +dp(NESTED_INSET_DP)+dp(NESTED_TARGET_DP)+dp(NESTED_GEOMETRY_SLACK_DP));
         int folderMinHeight=Math.round(folderFloor*zoom);
         for (int start = 0; start < count;) {
+            if((bandCount&511)==0)checkLayoutCanceled();
             double weight = 0, smallest = Double.POSITIVE_INFINITY, largest = 0;
             double bestScore = Double.POSITIVE_INFINITY;
             int rowEnd = start + 1, rowHeight = minHeight;
@@ -399,6 +470,7 @@ final class StorageMapView extends ListView {
             start = rowEnd;
         }
         bandStarts[bandCount] = count;
+        return new Layout(weights,bandStarts,bandHeights,bandCount);
     }
 
     private int bandFor(int index) {

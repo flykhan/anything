@@ -88,9 +88,12 @@ public final class FileViewerActivity extends Activity {
     private int readerSize=16;
     private float playbackSpeed=1,appliedSpeed=1;
     private VideoControlsPolicy.Aspect videoAspect=VideoControlsPolicy.Aspect.FIT;
-    private boolean videoTurned,videoFullscreen,videoSystemHidden;
+    private boolean videoTurned,videoFullscreen,mediaSystemBarsHidden;
     private int queuedSeek=-1;
-    private View viewerBar;
+    private View viewerBar,photoTools;
+    private boolean mediaChromeHidden,viewerResumed,touchInProgress,hasViewerNotice;
+    private final Runnable hideMediaChrome=this::hideIdleMediaChrome;
+    private long mediaIdleSince;
     private LinearLayout viewerRoot;
     private int videoInsetLeft,videoInsetRight,videoInsetBottom,videoBackLeft,videoBackRight;
     private android.view.accessibility.AccessibilityManager videoAccessibility;
@@ -110,7 +113,7 @@ public final class FileViewerActivity extends Activity {
     static final long MAX_DOCUMENT_BYTES = 128L * 1024 * 1024;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ThreadPoolExecutor PREVIEWS = createExecutor();
-    static final String EXTRA_MINIMIZED = "preview.minimized", EXTRA_REVEAL = "preview.reveal";
+    static final String EXTRA_MINIMIZED = "preview.minimized", EXTRA_REVEAL = "preview.reveal", EXTRA_ANALYZE="preview.analyze";
     private static final String EXTRA_RESTORE = "preview.restore";
     private static final String EXTRA_CLEANER_REVIEW="preview.cleanerReview",
             EXTRA_CLEANER_REVISION="preview.cleanerRevision";
@@ -186,7 +189,7 @@ public final class FileViewerActivity extends Activity {
     private View viewerIdentity, navigationDock;
     private boolean focusMode;
     private Bundle minimizeResult;
-    private String revealResult;
+    private String revealResult,analysisResult;
     private LinearLayout fileNavigation;
     private ImageButton previousFile, nextFile, selectFile, copyFile, moveFile, deleteSelected;
     private View navigationPlaceholder;
@@ -307,6 +310,14 @@ public final class FileViewerActivity extends Activity {
     private void handleBack(){if(previewActions!=null&&previewActions.isOpen()){previewActions.stop();return;}if(viewerGuide!=null){stopViewerGuide();return;}if(videoFullscreen){setVideoFullscreen(false);return;}if(focusMode){setFocusMode(false);return;}if(session!=null&&!session.selected.isEmpty()){session.selected.clear();updateFileControls();return;}if(archiveLocation!=null&&archiveLocation.parent!=null){moveArchiveFolder(archiveLocation.parent);return;}finish();}
     @Override public boolean dispatchKeyEvent(KeyEvent event){int key=event.getKeyCode();
         if(event.getAction()==KeyEvent.ACTION_DOWN&&event.getRepeatCount()==0&&!selectionBusy&&viewerGuide==null){
+            if(mediaChromeHidden&&key!=KeyEvent.KEYCODE_BACK){
+                showController();
+                if(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_TAB){
+                    if(controller instanceof PlaybackControls)((PlaybackControls)controller).playTarget().requestFocus();
+                    else focusAction.requestFocus();
+                    return true;
+                }
+            }
             if(key==KeyEvent.KEYCODE_ESCAPE&&videoFullscreen){setVideoFullscreen(false);return true;}
             if(isVideoFullscreen()&&controller instanceof PlaybackControls&&!controller.isShowing()
                     &&(key==KeyEvent.KEYCODE_DPAD_UP||key==KeyEvent.KEYCODE_DPAD_DOWN||key==KeyEvent.KEYCODE_TAB)){
@@ -317,9 +328,24 @@ public final class FileViewerActivity extends Activity {
                 navigate(key==KeyEvent.KEYCODE_DPAD_LEFT?-1:1);return session!=null&&session.entries.size()>1;
             }
         }
+        if(event.getAction()==KeyEvent.ACTION_UP)scheduleMediaAutoHide();
         if(controller!=null&&(key==KeyEvent.KEYCODE_HEADSETHOOK||key==KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE||key==KeyEvent.KEYCODE_SPACE
                 ||key==KeyEvent.KEYCODE_MEDIA_PLAY||key==KeyEvent.KEYCODE_MEDIA_STOP||key==KeyEvent.KEYCODE_MEDIA_PAUSE))return controller.dispatchKeyEvent(event);
         return super.dispatchKeyEvent(event);}
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            touchInProgress=true;
+            ui.removeCallbacks(hideMediaChrome);
+        }
+        try{return super.dispatchTouchEvent(event);}
+        finally{
+            if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL){
+                touchInProgress=false;
+                scheduleMediaAutoHide();
+            }
+        }
+    }
     private static void registerCacheCallbacks(Context context){
         if(!CACHE_CALLBACKS.compareAndSet(false,true))return;
         context.registerComponentCallbacks(new ComponentCallbacks2(){
@@ -363,12 +389,22 @@ public final class FileViewerActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        viewerResumed=true;
         sharingArchiveEntry = false;
-        syncVideoChrome();
+        showController();
+    }
+
+    @Override protected void onPause(){
+        viewerResumed=false;
+        touchInProgress=false;
+        ui.removeCallbacks(hideMediaChrome);
+        super.onPause();
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus){
-        super.onWindowFocusChanged(hasFocus);if(hasFocus)syncVideoChrome();
+        super.onWindowFocusChanged(hasFocus);
+        if(hasFocus)showController();
+        else{touchInProgress=false;ui.removeCallbacks(hideMediaChrome);}
     }
 
     @Override protected void onActivityResult(int request,int result,Intent data){
@@ -431,7 +467,7 @@ public final class FileViewerActivity extends Activity {
             if(Build.VERSION.SDK_INT>=29){
                 android.graphics.Insets edge=insets.getSystemGestureInsets();videoBackLeft=edge.left;videoBackRight=edge.right;
             }
-            if(isVideoFullscreen())view.setPadding(0,0,0,0);
+            if(isVideoFullscreen()||mediaChromeHidden)view.setPadding(0,0,0,0);
             else view.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),
                     insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());
             updateVideoControlInsets();
@@ -496,8 +532,7 @@ public final class FileViewerActivity extends Activity {
         focusMode=enabled;
         viewerIdentity.setVisibility(enabled?View.INVISIBLE:View.VISIBLE);
         location.setVisibility(enabled?View.GONE:View.VISIBLE);
-        navigationDock.setVisibility(enabled||cleanerReview||isVideoFullscreen()?View.GONE:View.VISIBLE);
-        selectedTray.setVisibility(!enabled&&!isVideoFullscreen()&&session!=null&&!session.selected.isEmpty()?View.VISIBLE:View.GONE);
+        syncViewerChrome();scheduleMediaAutoHide();
         focusAction.setImageResource(enabled?R.drawable.ic_preview_exit_focus:R.drawable.ic_preview_focus);
         String action=enabled?"Exit focus mode":"Enter focus mode";
         focusAction.setContentDescription(action);focusAction.setTooltipText(action);focusAction.setSelected(enabled);
@@ -511,6 +546,9 @@ public final class FileViewerActivity extends Activity {
         state.putBoolean("playing",false);state.putBoolean("videoFullscreen",false);
         minimizeResult=state;finish();
     }
+    private boolean canAnalyzeFile(){return canReturnFile()&&uri==null&&!incomingReview&&archiveLocation==null;}
+    private void analyzeFile(){if(canAnalyzeFile()){analysisResult=path;finish();}}
+
     private void revealFile(){
         if(!canReturnFile())return;
         revealResult=path;finish();
@@ -577,7 +615,10 @@ public final class FileViewerActivity extends Activity {
         android.view.Menu menu=theme.popup(this,anchor).getMenu();
         if(cleanerReview){
             menu.add("Properties");
-            previewActions.begin(new FileHoldActions.Target(anchor,currentEntry(),false,false,menu,label->showProperties()));
+            if(isVisualMedia())menu.add(ViewerAutoHideSettings.TITLE);
+            previewActions.begin(new FileHoldActions.Target(anchor,currentEntry(),false,false,menu,label->{
+                if(ViewerAutoHideSettings.TITLE.equals(label))chooseMediaAutoHide();else showProperties();
+            }));
             return;
         }
         boolean toPane=availablePeerTarget(),hasPath=!path.isEmpty();
@@ -598,6 +639,7 @@ public final class FileViewerActivity extends Activity {
         if(ArchiveIntegrity.supports(name))
             menu.add(0,ArchiveIntegrity.MENU_ID,4,"Test archive integrity").setEnabled(uri!=null||session!=null);
         menu.add(0,R.id.preview_reveal,4,"Show in Anything Files").setVisible(session!=null).setEnabled(canReturnFile());
+        if(canAnalyzeFile())menu.add(0,R.id.preview_analyze,4,AnalysisResults.ANALYZE_ITEM).setIcon(R.drawable.ic_grid);
         menu.add(0,1,5,"Open in another app").setVisible(kind!=Kind.OFFICE||shown==null||shown.office==null)
                 .setEnabled(uri!=null||session!=null);
         menu.add(0,R.id.preview_minimize,6,"Minimize preview").setVisible(session!=null).setEnabled(canReturnFile());
@@ -607,6 +649,7 @@ public final class FileViewerActivity extends Activity {
             menu.add(0,R.id.preview_delete_selected,9,"Delete selected").setEnabled(canDeleteSelected());
         menu.add(0,R.id.preview_paste,9,"Paste into folder").setVisible(FileClipboard.count(this)>0);
         menu.add(0,4,10,"Viewer guide");
+        if(isVisualMedia())menu.add(0,R.id.viewer_autohide,10,ViewerAutoHideSettings.TITLE);
         FileEntry entry=currentEntry();
         boolean localHex=session!=null&&!entry.directory&&path.startsWith("/")&&entry.pathEquals(path);
         boolean scanPage=uri==null&&!cleanerReview&&!incomingReview&&localHex&&shown!=null&&shown.identity!=null
@@ -631,6 +674,7 @@ public final class FileViewerActivity extends Activity {
             if(itemId==1)openExternal();
             else if(itemId==2)renameCurrent();
             else if(itemId==R.id.preview_reveal)revealFile();
+            else if(itemId==R.id.preview_analyze)analyzeFile();
             else if(itemId==R.id.preview_minimize)minimize();
             else if(itemId==R.id.preview_delete)deleteCurrent();
             else if(itemId==R.id.preview_delete_selected)deleteSelectedFiles();
@@ -641,6 +685,7 @@ public final class FileViewerActivity extends Activity {
             else if(itemId==R.id.preview_extract_audio)extractAudio();
             else if(itemId==R.id.preview_soundtrack)editSoundtrack();
             else if(itemId==4)stage.post(this::showViewerGuide);
+            else if(itemId==R.id.viewer_autohide)chooseMediaAutoHide();
             else if(itemId==5)showProperties();
             else if(itemId==R.id.pdf_export_xlsx&&canExportPdfTable())
                 startActivity(PdfWorkbookActivity.intent(this,path,shown.identity,page));
@@ -737,12 +782,17 @@ public final class FileViewerActivity extends Activity {
         }
     }
     private void showTransferNotice(String message){
-        notice.setText(message==null?"The file operation could not be completed.":message);notice.setVisibility(View.VISIBLE);
+        note(message==null?"The file operation could not be completed.":message);
     }
     private void showViewerGuide(){
         if(destroyed||isFinishing()||!started)return;
-        stopViewerGuide();setFocusMode(false);
-        SpotlightTour.Step focus=new SpotlightTour.Step("Give the file more room","Focus mode hides the file controls. Back exits focus without closing the preview.",()->focusAction);
+        stopViewerGuide();
+        if(isVideoFullscreen())setVideoFullscreen(false);
+        else showController();
+        setFocusMode(false);
+        SpotlightTour.Step focus=new SpotlightTour.Step("Give the file more room",isVisualMedia()
+                ?"Tap the photo or playing video to hide or show controls. Change the idle timer under More file actions."
+                :"Focus mode hides the file controls. Back exits focus without closing the preview.",()->focusAction);
         SpotlightTour.Step original=new SpotlightTour.Step("Find the original file","Tap the location for the full path. When opened from Files or Search, you can jump back to the file.",()->location);
         SpotlightTour.Step more=new SpotlightTour.Step("More file actions","Tap these three dots for actions on the current file. For JPGs, the actions open in two columns with the current file's details.",()->moreAction);
         ArrayList<SpotlightTour.Step> quick=new ArrayList<>();
@@ -811,7 +861,8 @@ public final class FileViewerActivity extends Activity {
         actions.add(new SpotlightTour.Step("Copy, move, rename or delete","More file actions has a separate action for each. If a second pane is open, you can choose it as the destination.",()->moreAction));
         if(multiple)actions.add(new SpotlightTour.Step("Select neighboring files","Use the selection control or hold the image. Choose other files before using the actions for the selection.",()->selectFile));
         topics.add(new SpotlightTour.Topic("Preview file actions","Inspect, share or manage files from the viewer.",actions.toArray(new SpotlightTour.Step[0])));
-        viewerGuide=new SpotlightTour(this,()->{viewerGuide=null;if(started&&controller!=null)showController();},topics,null,quick.toArray(new SpotlightTour.Step[0]));
+        viewerGuide=new SpotlightTour(this,()->{viewerGuide=null;if(started)showController();},topics,null,quick.toArray(new SpotlightTour.Step[0]));
+        ui.removeCallbacks(hideMediaChrome);
         viewerGuide.start();
     }
     private View viewerGuideControl(View current,String label){
@@ -852,7 +903,8 @@ public final class FileViewerActivity extends Activity {
         selectFile.setEnabled(!selectionBusy);copyFile.setEnabled(!selectionBusy);moveFile.setEnabled(!selectionBusy);
         selectionProgress.setVisibility(selectionBusy?View.VISIBLE:View.GONE);
         selectedStrip.removeAllViews();int count=session==null?0:session.selected.size();
-        selectedTray.setVisibility(count>0&&!focusMode&&!isVideoFullscreen()?View.VISIBLE:View.GONE);
+        selectedTray.setVisibility(count>0&&!focusMode&&!isVideoFullscreen()&&!mediaChromeHidden?View.VISIBLE:View.GONE);
+        scheduleMediaAutoHide();
         deleteSelected.setEnabled(canDeleteSelected());
         deleteSelected.setContentDescription(deleteSelected.isEnabled()?"Delete selected files":"Selected files cannot be deleted from here");
         deleteSelected.setAlpha(deleteSelected.isEnabled()?1f:.4f);
@@ -929,6 +981,7 @@ public final class FileViewerActivity extends Activity {
         if(session!=null)result.putExtra(PreviewSession.EXTRA,session.id);
         if(minimizeResult!=null)result.putExtra(EXTRA_MINIMIZED,minimizeResult);
         if(revealResult!=null)result.putExtra(EXTRA_REVEAL,revealResult);
+        if(analysisResult!=null)result.putExtra(EXTRA_ANALYZE,analysisResult);
         setResult(RESULT_OK,result);super.finish();
         if(Build.VERSION.SDK_INT<34)overridePendingTransition(0,R.anim.preview_exit);}
 
@@ -1072,7 +1125,10 @@ public final class FileViewerActivity extends Activity {
     private void load() {
         if (!started || destroyed || isFinishing()) return;
         cancelLoad(); clearShown(); image=null;textScroll=null;resetArchiveNavigation();formatGuideTarget=null;mediaLoading=null;
-        notice.setVisibility(View.GONE);((PreviewStage)stage).reset();stage.removeAllViews();
+        photoTools=null;hasViewerNotice=false;
+        setMediaChromeHidden(false);
+        ui.removeCallbacks(hideMediaChrome);
+        ((PreviewStage)stage).reset();stage.removeAllViews();
         stage.setBackgroundColor(stageColor(kind));
         previewContent=new PreviewContent(this);stage.addView(previewContent,new FrameLayout.LayoutParams(-1,-1));
         if ((uri == null && session == null) || (uri != null && (!"content".equals(uri.getScheme()) || !(getPackageName() + ".files").equals(uri.getAuthority())))) {
@@ -1134,6 +1190,7 @@ public final class FileViewerActivity extends Activity {
         else showMedia(result);
         if(result.tableMalformed)note("The table has incomplete or invalid quoting. Showing source text.");
         if(cleanerReview)hideReviewTransfers(previewContent);
+        scheduleMediaAutoHide();
         if(cover!=null&&shown==result){
             PreviewContent current=previewContent;boolean waitsForFrame=kind==Kind.VIDEO&&playWhenReady;
             current.coverWith(cover,waitsForFrame);
@@ -1175,7 +1232,10 @@ public final class FileViewerActivity extends Activity {
 
     private void showImage(PreviewResult result) {
         LinearLayout column = new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
-        image = new ZoomPreviewView(this); image.setContentDescription(name + ". Pinch or double tap to zoom. Drag to pan.");
+        image = new ZoomPreviewView(this);
+        image.setContentDescription(name + ". Pinch or double tap to zoom. Drag to pan."
+                +(isVisualMedia()?" Tap to show or hide controls.":""));
+        if(isVisualMedia())image.setOnClickListener(v->toggleMediaChrome());
         image.setBackgroundColor(stageColor(kind));
         image.setOnLongClickListener(view->{selectCurrent();return true;});
         if(result.picture!=null)image.setPicture(result.picture);else image.setImage(result.bitmap, result.orientation); image.restore(zoom, centerX, centerY);
@@ -1205,7 +1265,8 @@ public final class FileViewerActivity extends Activity {
             ImageButton more=actionIcon(R.drawable.ic_viewer_zoom_in,"Zoom in",View.NO_ID);more.setOnClickListener(v->image.zoomBy(1.25f));tools.addView(more);
             formatGuideTarget=fit;
             if(kind==Kind.SVG){
-                Button source=button("Source");source.setOnClickListener(v->{rememberView();readerSource=true;previewContent.removeAllViews();image=null;showDocument(result);});
+                Button source=button("Source");source.setOnClickListener(v->{rememberView();readerSource=true;photoTools=null;
+                    setMediaChromeHidden(false);scheduleMediaAutoHide();previewContent.removeAllViews();image=null;showDocument(result);});
                 tools.addView(source,new LinearLayout.LayoutParams(dp(76),dp(48)));
             }
             boolean localPhoto=kind==Kind.IMAGE&&!cleanerReview&&uri==null&&session!=null&&result.identity!=null;
@@ -1240,10 +1301,12 @@ public final class FileViewerActivity extends Activity {
                 tools.addView(extract);
             }
             addViewerTools(column,tools);
+            photoTools=tools;
             if(result.width>0&&result.height>0)details.setText(metadata() + " · " + result.width + " × " + result.height);
             if (name.toLowerCase(Locale.ROOT).endsWith(".gif")) note("Still image preview. Use Open for animation.");
         }
         previewContent.addView(column, new FrameLayout.LayoutParams(-1, -1));
+        if(isVisualMedia())scheduleMediaAutoHide();
     }
 
     private void addViewerTools(LinearLayout column, LinearLayout tools) {
@@ -1467,7 +1530,7 @@ public final class FileViewerActivity extends Activity {
             mode.setText(readerSource?"Table view":"Source text");
             if(readerSource&&preview.text.truncated)note("Source preview limited to the first 128 KiB or 2,000 lines.");
             else if(!readerSource&&table.limited)note("Showing a limited table preview. Open the full file for all cells.");
-            else notice.setVisibility(View.GONE);
+            else clearNotice();
         };
         show.run();mode.setOnClickListener(v->{readerSource=!readerSource;show.run();});
         previewContent.addView(column,new FrameLayout.LayoutParams(-1,-1));
@@ -1514,7 +1577,7 @@ public final class FileViewerActivity extends Activity {
             }
             if(result.truncated)note("Showing the first 128 KiB or 2,000 lines. Use Open for the full file.");
             else if(!rich&&preview.code!=null&&preview.code.limited)note("Syntax colors are limited for dense files. All preview text is visible.");
-            else notice.setVisibility(View.GONE);
+            else clearNotice();
         };bind.run();
         if(preview.formatted!=null||kind==Kind.SVG){Button mode=button(kind==Kind.SVG?"Image":readerSource?"Read":"Source");
             mode.setContentDescription(kind==Kind.SVG?"Show SVG image":readerSource?"Show formatted document":"Show source text");
@@ -2838,7 +2901,11 @@ public final class FileViewerActivity extends Activity {
         button.setPadding(0,0,dp(8),0);button.setMinHeight(dp(48));button.setOnClickListener(v->action.run());
         column.addView(button,new LinearLayout.LayoutParams(-2,-2));
     }
-    private void note(String message) { notice.setText(message); notice.setVisibility(View.VISIBLE); }
+    private void note(String message) {
+        notice.setText(message);hasViewerNotice=true;
+        showController();
+    }
+    private void clearNotice(){hasViewerNotice=false;notice.setVisibility(View.GONE);}
 
     private void openExternal() {
         sendCurrentFile(false);
@@ -2995,14 +3062,12 @@ public final class FileViewerActivity extends Activity {
                 ()->adjustMedia(true),this::choosePlaybackSpeed,
                 ()->{videoTurned=!videoTurned;changeVideoPresentation();},
                 ()->{videoAspect=videoAspect.next();changeVideoPresentation();},
-                ()->setVideoFullscreen(!videoFullscreen),this::showPlaybackOptions,this::canAutoHideVideoControls,this::syncVideoChrome);
+                ()->setVideoFullscreen(!videoFullscreen),this::showPlaybackOptions,this::syncViewerChrome);
         controller.setAnchorView(mediaAnchor);
         controller.setMediaPlayer(new MediaControls(this));controller.setEnabled(false);
-        updateVideoPresentation();syncVideoChrome();
+        updateVideoPresentation();syncViewerChrome();
         mediaAnchor.setOnClickListener(view->{
-            if(controller!=null&&kind==Kind.VIDEO&&controller.isShowing()&&canAutoHideVideoControls()&&isPlaying())
-                controller.hide();
-            else showController();
+            if(kind==Kind.VIDEO)toggleMediaChrome();else showController();
         });
         try{
             player=new MediaPlayer();
@@ -3042,8 +3107,8 @@ public final class FileViewerActivity extends Activity {
         }
         if(!added)sheet.content.addView(sheet.text("There are no additional options for this preview.",13,theme.muted));
         sheet.action("Close",false,false,null);
-        sheet.setOnDismissListener(d->{if(activeSheet==sheet)activeSheet=null;syncVideoChrome();});
-        sheet.show();syncVideoChrome();
+        sheet.setOnDismissListener(d->{if(activeSheet==sheet)activeSheet=null;syncViewerChrome();});
+        sheet.show();syncViewerChrome();
     }
     private void playbackOption(AppSheet sheet,String label,Runnable action){
         Button option=button(label);option.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
@@ -3131,18 +3196,51 @@ public final class FileViewerActivity extends Activity {
     private boolean isVideoFullscreen(){return started&&kind==Kind.VIDEO&&videoFullscreen
             &&(videoTexture!=null||videoPlainSurface!=null);}
     private boolean accessibleVideo(){return videoAccessibility!=null&&videoAccessibility.isEnabled();}
-    private boolean canAutoHideVideoControls(){
-        return kind==Kind.VIDEO&&prepared&&!accessibleVideo()&&!levelApplied&&viewerGuide==null
-                &&(activeSheet==null||!activeSheet.isShowing());
+    private boolean isVisualMedia(){return kind==Kind.IMAGE||kind==Kind.SVG&&!readerSource||kind==Kind.VIDEO;}
+    private boolean canHideMediaChrome(boolean manual){
+        boolean showing=shown!=null&&(kind==Kind.VIDEO?prepared&&isPlaying():isVisualMedia()&&image!=null&&photoTools!=null);
+        boolean keyboard=viewerRoot!=null&&!viewerRoot.isInTouchMode()&&getCurrentFocus()!=null;
+        boolean busy=!started||!viewerResumed||!hasWindowFocus()||isFinishing()||destroyed
+                ||isInPictureInPictureMode()||levelApplied||seeking||selectionBusy||viewerTransfer
+                ||hasSelectedFiles()||viewerGuide!=null||(activeSheet!=null&&activeSheet.isShowing())
+                ||(previewActions!=null&&previewActions.isOpen())
+                ||(previewSelectionMenu!=null&&previewSelectionMenu.isShowing())
+                ||controller instanceof PlaybackControls&&((PlaybackControls)controller).isScrubbing();
+        return ViewerAutoHidePolicy.canHide(showing,accessibleVideo(),keyboard,!manual&&touchInProgress,busy);
     }
+    private void scheduleMediaAutoHide(){
+        ui.removeCallbacks(hideMediaChrome);
+        if(!mediaChromeHidden&&canHideMediaChrome(false)){
+            mediaIdleSince=android.os.SystemClock.uptimeMillis();
+            int delay=ViewerAutoHideSettings.delay(this);
+            if(delay>0)ui.postAtTime(hideMediaChrome,mediaIdleSince+delay);
+        }
+    }
+    private void hideIdleMediaChrome(){
+        int delay=ViewerAutoHideSettings.delay(this);
+        if(delay==0||mediaChromeHidden||!canHideMediaChrome(false))return;
+        long due=mediaIdleSince+delay;
+        // A preference change must never let a previously queued shorter delay hide the controls early.
+        if(android.os.SystemClock.uptimeMillis()<due)ui.postAtTime(hideMediaChrome,due);
+        else setMediaChromeHidden(true);
+    }
+    private void toggleMediaChrome(){
+        if(mediaChromeHidden||!canHideMediaChrome(true))showController();
+        else setMediaChromeHidden(true);
+    }
+    private void setMediaChromeHidden(boolean hidden){
+        ui.removeCallbacks(hideMediaChrome);
+        mediaChromeHidden=hidden;
+        if(hidden&&controller!=null)controller.hide();
+        syncViewerChrome();
+    }
+    AlertDialog chooseMediaAutoHide(){return ViewerAutoHideSettings.choose(this,this::showController);}
     private void videoAccessChanged(){
-        if(kind!=Kind.VIDEO)return;
-        if(accessibleVideo())showController();
-        syncVideoChrome();
+        if(isVisualMedia())showController();
     }
     private void setVideoFullscreen(boolean enabled){
         if(enabled&&(kind!=Kind.VIDEO||videoTexture==null&&videoPlainSurface==null))return;
-        videoFullscreen=enabled;updateVideoPresentation();syncVideoChrome();showController();
+        videoFullscreen=enabled;updateVideoPresentation();syncViewerChrome();showController();
     }
     private void updateVideoControlInsets(){
         if(controller instanceof PlaybackControls){
@@ -3157,23 +3255,24 @@ public final class FileViewerActivity extends Activity {
         }
     }
     @SuppressWarnings("deprecation")
-    private void syncVideoChrome(){
+    private void syncViewerChrome(){
         if(viewerRoot==null)return;
-        boolean full=isVideoFullscreen();
+        boolean hidden=mediaChromeHidden,full=isVideoFullscreen()||hidden;
         if(viewerBar!=null)viewerBar.setVisibility(full?View.GONE:View.VISIBLE);
         if(navigationDock!=null)navigationDock.setVisibility(full||focusMode||cleanerReview?View.GONE:View.VISIBLE);
-        if(selectedTray!=null)selectedTray.setVisibility(!full&&!focusMode&&session!=null&&!session.selected.isEmpty()?View.VISIBLE:View.GONE);
+        if(selectedTray!=null)selectedTray.setVisibility(!full&&!focusMode&&hasSelectedFiles()?View.VISIBLE:View.GONE);
+        if(photoTools!=null)photoTools.setVisibility(hidden?View.GONE:View.VISIBLE);
+        if(notice!=null)notice.setVisibility(hasViewerNotice&&!hidden?View.VISIBLE:View.GONE);
         if(full&&(viewerRoot.getPaddingTop()!=0||viewerRoot.getPaddingBottom()!=0
                 ||viewerRoot.getPaddingLeft()!=0||viewerRoot.getPaddingRight()!=0))viewerRoot.setPadding(0,0,0,0);
         viewerRoot.requestApplyInsets();updateVideoControlInsets();
-        boolean hidden=full&&isPlaying()&&canAutoHideVideoControls()&&controller!=null&&!controller.isShowing();
         if(Build.VERSION.SDK_INT>=30){
             android.view.WindowInsetsController bars=getWindow().getInsetsController();
             if(bars!=null){
                 if(full)bars.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
                 if(hidden)bars.hide(android.view.WindowInsets.Type.systemBars());
-                else if(videoSystemHidden)bars.show(android.view.WindowInsets.Type.systemBars());
-                videoSystemHidden=hidden;
+                else if(mediaSystemBarsHidden)bars.show(android.view.WindowInsets.Type.systemBars());
+                mediaSystemBarsHidden=hidden;
             }
         }else{
             final int mask=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
@@ -3183,7 +3282,7 @@ public final class FileViewerActivity extends Activity {
             int flags=decor.getSystemUiVisibility()&~mask;
             if(full)flags|=View.SYSTEM_UI_FLAG_LAYOUT_STABLE|View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN;
             if(hidden)flags|=View.SYSTEM_UI_FLAG_FULLSCREEN|View.SYSTEM_UI_FLAG_HIDE_NAVIGATION|View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
-            decor.setSystemUiVisibility(flags);videoSystemHidden=hidden;
+            decor.setSystemUiVisibility(flags);mediaSystemBarsHidden=hidden;
         }
     }
     private void maybeStart(){
@@ -3195,9 +3294,9 @@ public final class FileViewerActivity extends Activity {
         try{
             if(!player.isPlaying())player.start();
             if(mediaAnchor!=null&&kind==Kind.VIDEO)mediaAnchor.setKeepScreenOn(true);
-            applyPlaybackSpeed();refreshLocalSubtitles();notice.setVisibility(View.GONE);
+            applyPlaybackSpeed();refreshLocalSubtitles();clearNotice();
             if(controller instanceof PlaybackControls)((PlaybackControls)controller).playbackChanged();
-            syncVideoChrome();
+            syncViewerChrome();scheduleMediaAutoHide();
         }catch(RuntimeException invalid){mediaFailure();}
     }
     private void pausePlayer(){
@@ -3205,7 +3304,7 @@ public final class FileViewerActivity extends Activity {
         if(mediaAnchor!=null)mediaAnchor.setKeepScreenOn(false);
         if(!prepared||player==null)return;
         try{if(player.isPlaying())player.pause();snapshotMedia();}catch(RuntimeException ignored){}
-        refreshLocalSubtitles();syncVideoChrome();
+        refreshLocalSubtitles();syncViewerChrome();scheduleMediaAutoHide();
     }
     private void snapshotMedia(){
         if(mediaCompleted){mediaPosition=0;return;}
@@ -3217,12 +3316,13 @@ public final class FileViewerActivity extends Activity {
         if(seeking){queuedSeek=mediaPosition;return;}
         seeking=true;refreshLocalSubtitles();
         try{player.seekTo((long)mediaPosition,MediaPlayer.SEEK_CLOSEST);}
-        catch(RuntimeException ignored){seeking=false;queuedSeek=-1;refreshLocalSubtitles();}
+        catch(RuntimeException ignored){seeking=false;queuedSeek=-1;refreshLocalSubtitles();scheduleMediaAutoHide();}
     }
     private void showController(){
+        if(mediaChromeHidden)setMediaChromeHidden(false);
         if(controller!=null&&prepared&&started&&!destroyed&&!isFinishing()&&mediaAnchor!=null&&mediaAnchor.getWindowToken()!=null)
-            try{controller.show(kind==Kind.AUDIO||!isPlaying()||accessibleVideo()?0:3500);}catch(RuntimeException ignored){}
-        syncVideoChrome();
+            try{controller.show();}catch(RuntimeException ignored){}
+        syncViewerChrome();scheduleMediaAutoHide();
     }
     private boolean isPlaying(){
         if(!prepared||player==null)return false;
@@ -3248,7 +3348,7 @@ public final class FileViewerActivity extends Activity {
         if(videoOutput!=null){videoOutput.release();videoOutput=null;}
         videoTexture=null;videoPlainSurface=null;
         appliedSpeed=1;prepared=false;seeking=false;queuedSeek=-1;surfaceReady=false;videoWidth=videoHeight=0;
-        abandonFocus();syncVideoChrome();
+        abandonFocus();setMediaChromeHidden(false);
     }
 
     private AudioAttributes audioAttributes() {
@@ -3333,7 +3433,7 @@ public final class FileViewerActivity extends Activity {
         });
         controls.content.addView(slider,new LinearLayout.LayoutParams(-1,dp(56)));controls.action("Done",true,false,null);
         controls.setOnDismissListener(d->{if(activeSheet==controls)activeSheet=null;showController();});
-        controls.show();syncVideoChrome();
+        controls.show();syncViewerChrome();
     }
     private void choosePlaybackSpeed(){
         if(!prepared||player==null)return;
@@ -3362,7 +3462,7 @@ public final class FileViewerActivity extends Activity {
         reset.setOnClickListener(v->{setRequestedSpeed(100);applyPlaybackSpeed();});
         sheet.action("Done",true,false,null);
         sheet.setOnDismissListener(d->{if(activeSheet==sheet)activeSheet=null;speedSlider=null;speedReadout=null;showController();});
-        updateSpeedLabel();sheet.show();syncVideoChrome();
+        updateSpeedLabel();sheet.show();syncViewerChrome();
     }
     private void setRequestedSpeed(int rate){
         playbackSpeed=VideoControlsPolicy.snap(rate)/100f;updateSpeedLabel();
@@ -3621,6 +3721,7 @@ public final class FileViewerActivity extends Activity {
             }else activity.maybeStart();
             activity.refreshLocalSubtitles();
             if(activity.controller instanceof PlaybackControls)((PlaybackControls)activity.controller).playbackChanged();
+            activity.scheduleMediaAutoHide();
         }
         @Override public void onVideoSizeChanged(MediaPlayer media, int width, int height) {
             FileViewerActivity activity = active(media); if (activity != null) { activity.videoWidth = width; activity.videoHeight = height; activity.layoutVideo(); }

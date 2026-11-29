@@ -1,11 +1,17 @@
 package dev.fastsearch.android;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /** Edition, not the installer package reported by Android, selects the update channel. */
 final class UpdateRoute {
     static final String PRODUCTION_ID = "com.callcraftstudio.anything";
-    static final String GITHUB_RELEASE = "https://github.com/shamrat05/anything/releases/latest";
+    private static final String RELEASES = "https://github.com/shamrat05/anything/releases";
+    static final String GITHUB_RELEASE = RELEASES + "/latest";
+    static final String GITHUB_API = "https://api.github.com/repos/shamrat05/anything/releases/latest";
     static final String PLAY_LISTING = "https://play.google.com/store/apps/details?id=" + PRODUCTION_ID;
     static final String PLAY_PACKAGE = "com.android.vending";
+    private static final Pattern TAG = Pattern.compile("v?(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})\\.(0|[1-9][0-9]{0,9})(?:-build\\.([1-9][0-9]{0,9}))?");
 
     enum Edition {
         STANDARD("Standard · GitHub", "anything.apk"),
@@ -21,9 +27,53 @@ final class UpdateRoute {
             this.label = label;
             this.asset = asset;
         }
+    }
 
-        String download() {
-            return asset == null ? null : GITHUB_RELEASE + "/download/" + asset;
+    enum Result { CURRENT, NEWER, NO_MATCHING_APK, CHECK_RELEASE_NOTES }
+
+    static final class Release {
+        final String tag, version;
+        final int build;
+        private final int major, minor, patch;
+
+        private Release(String tag, int major, int minor, int patch, int build) {
+            this.tag = tag;
+            this.major = major;
+            this.minor = minor;
+            this.patch = patch;
+            this.build = build;
+            version = major + "." + minor + "." + patch;
+        }
+
+        static Release parse(String tag) {
+            if (tag == null || tag.length() > 64) return null;
+            Matcher parts = TAG.matcher(tag);
+            if (!parts.matches()) return null;
+            try {
+                return new Release(tag, Integer.parseInt(parts.group(1)), Integer.parseInt(parts.group(2)),
+                        Integer.parseInt(parts.group(3)), parts.group(4) == null ? 0 : Integer.parseInt(parts.group(4)));
+            } catch (NumberFormatException malformed) {
+                return null;
+            }
+        }
+
+        String page() { return RELEASES + "/tag/" + tag; }
+
+        String download(Edition edition) {
+            return edition.asset == null ? null : RELEASES + "/download/" + tag + "/" + edition.asset;
+        }
+
+        String display() { return build == 0 ? version : version + " · build " + build; }
+
+        Result compare(String installedVersion, int installedBuild, boolean matchingApk) {
+            Release installed = parse(installedVersion);
+            if (installed == null || installedBuild <= 0) return Result.CHECK_RELEASE_NOTES;
+            int order = Integer.compare(major, installed.major);
+            if (order == 0) order = Integer.compare(minor, installed.minor);
+            if (order == 0) order = Integer.compare(patch, installed.patch);
+            if (order < 0 || order == 0 && (build == 0 || build <= installedBuild)) return Result.CURRENT;
+            if (build <= installedBuild) return Result.CHECK_RELEASE_NOTES;
+            return matchingApk ? Result.NEWER : Result.NO_MATCHING_APK;
         }
     }
 

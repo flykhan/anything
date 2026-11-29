@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_updates_check_play">Check Google Play for an update to this edition.</string>
+    <string name="app_updates_preview_only">Use a matching preview build to update. The public APK is not an update for this build.</string>
+    <string name="app_updates_same_source">Update from the same source you used to install this build.</string>
+    <string name="app_updates_checking_github">Checking GitHub…</string>
+    <string name="app_updates_github_failed">Couldn’t check GitHub. Try again later or open the release page.</string>
+    <string name="app_updates_ready">Update available: %1$s\nOpen the APK in Android’s installer. Don’t uninstall first.</string>
+    <string name="app_updates_no_edition_apk">New release: %1$s. No APK is listed for this edition.</string>
+    <string name="app_updates_verify_manually">Latest release: %1$s. The update could not be verified for this build. See GitHub releases.</string>
+    <string name="app_updates_current">No newer update from GitHub.\nLatest release: %1$s</string>
+</resources>

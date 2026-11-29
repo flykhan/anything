@@ -52,17 +52,16 @@ final class AppUpdates {
         launchStatus.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
 
         if (edition == UpdateRoute.Edition.PLAY) {
-            releaseStatus.setText("Check Google Play for an update to this edition.");
+            releaseStatus.setText(R.string.app_updates_check_play);
             action(sheet, RELEASE_PAGE, false, () -> releasePage(launch, launchStatus, UpdateRoute.GITHUB_RELEASE));
             action(sheet, "Open Google Play", true, () -> renderStatus(launchStatus, openPlay(launch),
                     "Couldn’t open Google Play. Open the store and search for Anything."));
         } else if (edition.asset == null) {
             releaseStatus.setText(edition == UpdateRoute.Edition.PREVIEW
-                    ? "Use a matching preview build to update. The public APK is not an update for this build."
-                    : "Update from the same source you used to install this build.");
+                    ? R.string.app_updates_preview_only : R.string.app_updates_same_source);
             action(sheet, RELEASE_PAGE, true, () -> releasePage(launch, launchStatus, UpdateRoute.GITHUB_RELEASE));
         } else {
-            releaseStatus.setText("Checking GitHub…");
+            releaseStatus.setText(R.string.app_updates_checking_github);
             String[] currentPage = {UpdateRoute.GITHUB_RELEASE};
             String[] matchingDownload = {null};
             action(sheet, RELEASE_PAGE, false, () -> releasePage(launch, launchStatus, currentPage[0]));
@@ -85,7 +84,7 @@ final class AppUpdates {
                         if (!Thread.currentThread().isInterrupted()) activity.runOnUiThread(() -> {
                             if (!attached.isAttachedToWindow() || activity.isDestroyed()) return;
                             if (result == null) {
-                                releaseStatus.setText("Couldn’t check GitHub. Try again later or open the release page.");
+                                releaseStatus.setText(R.string.app_updates_github_failed);
                                 return;
                             }
                             UpdateRoute.Release release = result.release;
@@ -93,20 +92,18 @@ final class AppUpdates {
                             String latestVersion = release.display();
                             switch (release.compare(versionName, versionCode, result.matchingApk)) {
                                 case NEWER:
-                                    releaseStatus.setText("Update available: " + latestVersion
-                                            + "\nOpen the APK in Android’s installer. Don’t uninstall first.");
+                                    releaseStatus.setText(activity.getString(R.string.app_updates_ready, latestVersion));
                                     matchingDownload[0] = release.download(edition);
                                     download.setVisibility(View.VISIBLE);
                                     break;
                                 case NO_MATCHING_APK:
-                                    releaseStatus.setText("New release: " + latestVersion + ". No APK is listed for this edition.");
+                                    releaseStatus.setText(activity.getString(R.string.app_updates_no_edition_apk, latestVersion));
                                     break;
                                 case CHECK_RELEASE_NOTES:
-                                    releaseStatus.setText("Latest release: " + latestVersion
-                                            + ". The update could not be verified for this build. See GitHub releases.");
+                                    releaseStatus.setText(activity.getString(R.string.app_updates_verify_manually, latestVersion));
                                     break;
                                 case CURRENT:
-                                    releaseStatus.setText("No newer update from GitHub.\nLatest release: " + latestVersion);
+                                    releaseStatus.setText(activity.getString(R.string.app_updates_current, latestVersion));
                                     break;
                             }
                         });

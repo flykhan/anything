@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="analysis_switch_to_root">Switch back to root to reopen these results</string>
+    <string name="analysis_switch_to_shared">Switch back to shared storage to reopen these results</string>
+    <string name="analysis_needs_file_access">Allow file access to use Analysis</string>
+    <string name="analysis_allow_file_access">Allow file access</string>
+    <string name="analysis_no_matching_files">No matching files</string>
+</resources>

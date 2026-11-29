@@ -2501,10 +2501,10 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         skeleton.setVisibility(waiting?View.VISIBLE:View.GONE);empty.setVisibility(noResults&&!waiting?View.VISIBLE:View.GONE);emptyAction.setVisibility(View.GONE);if(!noResults)return;
         int c=category.getSelectedItemPosition();
         if(analysisResults!=null&&analysisResults.root!=index.isRootEnabled())
-            emptyText.setText("Switch back to "+(analysisResults.root?"root":"shared storage")+" to reopen these results");
+            emptyText.setText(analysisResults.root?R.string.analysis_switch_to_root:R.string.analysis_switch_to_shared);
         else if(analysisResults!=null&&probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this)){
-            emptyText.setText("Allow file access to use Analysis");emptyAction.setText("Allow file access");emptyAction.setVisibility(View.VISIBLE);
-        }else if(analysisResults!=null&&analysisResults.directSource(folderScope)!=null)emptyText.setText("No matching files");
+            emptyText.setText(R.string.analysis_needs_file_access);emptyAction.setText(R.string.analysis_allow_file_access);emptyAction.setVisibility(View.VISIBLE);
+        }else if(analysisResults!=null&&analysisResults.directSource(folderScope)!=null)emptyText.setText(R.string.analysis_no_matching_files);
         else if(isFolderView()&&!mapSearchResults){
             if(probeIndex!=index&&!index.isRootEnabled()&&!FileIndex.hasAccess(this)){
                 emptyText.setText(storageMap?"Allow access to map storage":"Allow access to browse files");

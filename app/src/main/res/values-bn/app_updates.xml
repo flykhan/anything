@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_updates_check_play">এই সংস্করণের আপডেটের জন্য Google Play দেখুন।</string>
+    <string name="app_updates_preview_only">আপডেট করতে একই ধরনের প্রিভিউ বিল্ড ব্যবহার করুন। পাবলিক APK দিয়ে এই বিল্ড আপডেট করা যাবে না।</string>
+    <string name="app_updates_same_source">যে উৎস থেকে এই বিল্ডটি ইনস্টল করেছেন, সেখান থেকেই আপডেট করুন।</string>
+    <string name="app_updates_checking_github">GitHub-এ আপডেট খোঁজা হচ্ছে…</string>
+    <string name="app_updates_github_failed">GitHub-এ আপডেট খোঁজা যায়নি। পরে আবার চেষ্টা করুন অথবা রিলিজ পেজ খুলুন।</string>
+    <string name="app_updates_ready">আপডেট পাওয়া গেছে: %1$s\nAndroid-এর ইনস্টলারে APK খুলুন। আগে অ্যাপ আনইনস্টল করবেন না।</string>
+    <string name="app_updates_no_edition_apk">নতুন রিলিজ: %1$s। এই সংস্করণের জন্য কোনো APK তালিকাভুক্ত নেই।</string>
+    <string name="app_updates_verify_manually">সর্বশেষ রিলিজ: %1$s। এই বিল্ডের জন্য আপডেটটি যাচাই করা যায়নি। GitHub-এর রিলিজ পেজ দেখুন।</string>
+    <string name="app_updates_current">GitHub-এ নতুন কোনো আপডেট নেই।\nসর্বশেষ রিলিজ: %1$s</string>
+</resources>

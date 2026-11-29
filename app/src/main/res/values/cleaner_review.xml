@@ -38,4 +38,5 @@
     <string name="cleaner_review_unchanged">No files changed.</string>
     <string name="cleaner_review_system_error">Could not open Android Trash. No files changed.</string>
     <string name="cleaner_review_busy">Cleaner is busy. No files changed.</string>
+    <plurals name="cleaner_result_group_copies"><item quantity="one">%1$s · %2$s copy</item><item quantity="other">%1$s · %2$s copies</item></plurals>
 </resources>

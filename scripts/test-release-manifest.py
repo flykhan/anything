@@ -45,11 +45,11 @@ class ReleaseManifestTests(unittest.TestCase):
 
     def test_review_is_version_specific(self):
         newer = (PUBLIC_PACKAGE, '6', '1.0.4')
-        with self.assertRaisesRegex(SystemExit, 'covers only builds 5 and 6'):
+        with self.assertRaisesRegex(SystemExit, 'limited to explicitly reviewed'):
             verify_manifest(fixture('standard', True, newer), newer, 'standard', True)
 
     def test_hotfix_retains_the_reviewed_release_permissions(self):
-        hotfix = (PUBLIC_PACKAGE, '6', '1.0.3')
+        hotfix = (PUBLIC_PACKAGE, '7', '1.0.3')
         for edition in ('standard', 'sms', 'play'):
             self.assertEqual(verify_manifest(fixture(edition, True), VERSION, edition, True),
                              verify_manifest(fixture(edition, True, hotfix), hotfix, edition, True))

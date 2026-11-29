@@ -37,12 +37,76 @@ public final class OperationUpdateProbe extends Instrumentation {
     @Override public void onStart(){boolean passed=false;
         try{target=getTargetContext();
             check(BuildConfig.DEBUG&&target.getPackageName().endsWith(".fresh"),"isolated debug package only");
-            confirmedDeleteKeepsDiscoveryWatermark();recentDates();exercise(false);if(includeRoot)exercise(true);passed=true;}
+            storageScopeRefresh();confirmedDeleteKeepsDiscoveryWatermark();recentDates();exercise(false);if(includeRoot)exercise(true);passed=true;}
         catch(Throwable error){java.io.StringWriter trace=new java.io.StringWriter();error.printStackTrace(new java.io.PrintWriter(trace));report.append(trace);}
         finally{try{cleanup();}catch(Exception error){passed=false;report.append(error);}}
         Bundle result=new Bundle();result.putBoolean("passed",passed);result.putInt("assertions",assertions);
         result.putString("stream",report.append(passed?"PASS ":"FAIL ").append(assertions).append(" operation-index assertions.\n").toString());
         finish(passed?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
+    }
+    private void storageScopeRefresh() throws Exception {
+        id="IndexProbeScope"+SystemClock.elapsedRealtimeNanos();
+        fixture=new File(target.getCacheDir(),"IndexProbe-Scope-"+SystemClock.elapsedRealtimeNanos()).getCanonicalFile();
+        check(fixture.mkdir(),"owned synthetic scope fixture");
+        File downloads=directory(fixture,"Download");
+        File sentinel=new File(downloads,"scope-existing.txt");
+        write(sentinel,"initial");
+        index=FileIndex.forProbe(target,fixture,id);
+        index.setProbeLiveWatching(false);
+        index.setRootEnabled(false);
+        index.refreshStorageScope();
+        await(()->!index.hasPendingWork()&&index.getState().lastScanMillis>0&&find(sentinel)!=null,
+                "uninitialized shared scope takes the existing cold build");
+        check(index.fullScanStartsForProbe()==1,"cold storage switch starts one build");
+        FileIndex.State shared=index.getState();
+        long savedScan=shared.lastScanMillis;
+        check(index.isCurrentStorage(shared),"published shared snapshot matches selected scope");
+
+        // Open the separate probe database without running or requesting root access.
+        index.setRootEnabled(true);
+        check(!index.isCurrentStorage(shared),"previous published shared rows fail closed immediately");
+        await(()->index.isCurrentStorage(index.getState())&&index.getState().status.startsWith("Root index is empty"),
+                "load only the separate empty probe root database");
+        FileIndex.State rootState=index.getState();
+        File incoming=new File(downloads,"arrived-screenshot.png");
+        write(incoming,"synthetic payload copied in with old mtime");
+        check(incoming.setLastModified(978_307_200_000L)&&downloads.setLastModified(System.currentTimeMillis()+5_000),
+                "known older file mtime and changed parent watermark");
+        long sourceModified=incoming.lastModified();
+        index.setRootEnabled(false);
+        check(!index.isCurrentStorage(rootState),"old root callback cannot populate the Shared view");
+        index.refreshStorageScope();
+        await(()->index.isCurrentStorage(index.getState())&&!index.hasPendingWork()&&find(incoming)!=null,
+                "warm shared selection discovers the new local screenshot");
+        check(index.fullScanStartsForProbe()==1&&index.getState().lastScanMillis>=savedScan,
+                "warm scope never starts a replacement build");
+        check(index.wholeReconcileStartsForProbe()==1&&index.folderCatchUpRowsForProbe()>0
+                &&index.folderCatchUpRowsForProbe()<index.getState().entries.size(),
+                "warm selection performs one directory-only catch-up, not full leaf verification");
+        long warmScan=index.getState().lastScanMillis;
+        check(find(incoming).modified==sourceModified&&find(sentinel)!=null,
+                "warm catch-up keeps prior coverage and source modification time");
+
+        index.shutdown();
+        check(index.awaitShutdown(15_000),"close synthetic scope before simulating a failed cache read");
+        index=FileIndex.forProbe(target,fixture,id);
+        index.setProbeLiveWatching(false);
+        index.setRootEnabled(false);
+        index.setCacheLoadProbe(()->{throw new IllegalStateException("isolated unreadable scope");});
+        index.refreshStorageScope();
+        await(()->index.isCurrentStorage(index.getState())&&index.getState().loaded&&!index.hasPendingWork(),
+                "failed read reports current-scope error");
+        check(!index.getState().error.isEmpty()&&index.fullScanStartsForProbe()==0
+                &&index.wholeReconcileStartsForProbe()==0,"failed read does not rebuild or reconcile");
+        index.shutdown();
+        check(index.awaitShutdown(15_000),"close failed read before reopening preserved saved scope");
+        index=FileIndex.forProbe(target,fixture,id);
+        index.setProbeLiveWatching(false);
+        index.setRootEnabled(false);
+        index.load();
+        await(()->find(incoming)!=null&&!index.hasPendingWork(),"failed read did not replace saved store");
+        check(find(sentinel)!=null&&index.getState().lastScanMillis==warmScan,"preserved saved generation reopens");
+        cleanup();
     }
     private void confirmedDeleteKeepsDiscoveryWatermark()throws Exception{
         id="IndexProbeWatermark"+SystemClock.elapsedRealtimeNanos();

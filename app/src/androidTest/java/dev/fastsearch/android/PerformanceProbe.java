@@ -25,15 +25,87 @@ import java.util.function.BooleanSupplier;
 public final class PerformanceProbe extends Instrumentation {
     private static final int ROWS=100_000;
     private Context target;private File fixture;private String id;private FileIndex index;
-    private MainActivity activity;private int assertions;private Map<String,?> saved;
+    private MainActivity activity;private int assertions;private boolean scanPhases;private Map<String,?> saved;
     private final List<String> ids=new ArrayList<>();private final StringBuilder report=new StringBuilder();
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    @Override public void onCreate(Bundle args){
+        super.onCreate(args);
+        scanPhases=args!=null&&"scanPhases".equals(args.getString("phase"));
+        start();
+    }
     @Override public void onStart(){boolean passed=false;
-        try{target=getTargetContext();saved=target.getSharedPreferences("ui",0).getAll();savedCache();liveUpdates();passed=true;}
+        try{
+            target=getTargetContext();
+            if(scanPhases){
+                if(!BuildConfig.DEBUG||!target.getPackageName().endsWith(".fresh"))
+                    throw new IllegalStateException("Scan measurements require an isolated test app.");
+                coldAndWarmScan();
+            }else{
+                saved=target.getSharedPreferences("ui",0).getAll();savedCache();liveUpdates();
+            }
+            passed=true;
+        }
         catch(Throwable failure){java.io.StringWriter trace=new java.io.StringWriter();failure.printStackTrace(new java.io.PrintWriter(trace));report.append(trace);}
         finally{try{cleanup();}catch(Throwable failure){passed=false;report.append("Cleanup: ").append(failure).append('\n');}}
         Bundle result=new Bundle();result.putBoolean("passed",passed);result.putInt("assertions",assertions);
         result.putString("stream",report.append(passed?"PASS ":"FAIL ").append(assertions).append(" performance/correctness assertions.\n").toString());finish(passed?Activity.RESULT_OK:Activity.RESULT_CANCELED,result);
+    }
+    /** A new index over real synthetic files; this is not a device-wide or cold-kernel benchmark. */
+    private void coldAndWarmScan()throws Exception{
+        final int folders=20,perFolder=500,expected=folders*(perFolder+1)+1;
+        long[] firstIndex=new long[3],databaseRead=new long[3],nativeWalk=new long[3];
+        final String executable=new File(target.getApplicationInfo().nativeLibraryDir,"librootindex.so").getPath();
+        check(new File(executable).canExecute(),"packaged native traverser");
+        for(int trial=0;trial<firstIndex.length;trial++){
+            prepare("Phases");
+            for(int d=0;d<folders;d++){
+                File folder=new File(fixture,"fixture-"+d);
+                if(!folder.mkdir())throw new java.io.IOException("Synthetic directory could not be created");
+                for(int n=0;n<perFolder;n++)
+                    if(!new File(folder,"entry-"+n+".txt").createNewFile())
+                        throw new java.io.IOException("Synthetic file could not be created");
+            }
+            index=FileIndex.forProbe(target,fixture,id);
+            index.setProbeLiveWatching(false);
+            long opened=SystemClock.elapsedRealtimeNanos();
+            index.startScan();
+            await(()->index.getState().loaded&&index.getState().lastScanMillis>0
+                    &&!index.getState().scanning,"first shared fixture index");
+            firstIndex[trial]=elapsed(opened);
+            check(index.getState().entries.size()==expected&&index.fullScanStartsForProbe()==1,
+                    "fresh shared index contains all synthetic rows");
+            close();
+            index=FileIndex.forProbe(target,fixture,id);
+            index.setProbeLiveWatching(false);
+            opened=SystemClock.elapsedRealtimeNanos();
+            index.load();
+            await(()->index.getState().loaded,"reopen saved fixture index");
+            databaseRead[trial]=elapsed(opened);
+            check(index.getState().entries.size()==expected&&index.fullScanStartsForProbe()==0,
+                    "reopened exact rows without walking the tree");
+            close();
+            int[] nativeRows={0};
+            // Same native traversal implementation as Root mode, with an unprivileged launcher
+            // and a single absolute fixture scope. Never run su or pass a device storage root.
+            IndexRootScanner scanner=new IndexRootScanner(target.getCacheDir(),executable,"/system/bin/sh");
+            opened=SystemClock.elapsedRealtimeNanos();
+            IndexRootScanner.Result result=scanner.scan((path,directory,size,modified)->{
+                if(!path.equals(fixture.getPath())&&!path.startsWith(fixture.getPath()+"/"))
+                    throw new IllegalStateException("Traversal escaped the synthetic fixture");
+                nativeRows[0]++;
+            },fixture.getPath());
+            nativeWalk[trial]=elapsed(opened);
+            check(nativeRows[0]==expected&&result.accessErrors==0&&result.otherErrors==0,
+                    "native traversal returns all and only the synthetic rows");
+            delete(fixture);
+            fixture=null;
+        }
+        report.append("10,000 real synthetic files plus 21 directory rows; three trials.\n");
+        report.append("First shared index, traversal through SQLite publication (ms): ")
+                .append(Arrays.toString(firstIndex)).append('\n');
+        report.append("Saved shared index reopen in same process, no traversal (ms): ")
+                .append(Arrays.toString(databaseRead)).append('\n');
+        report.append("Root native walker and stream decoding, no privilege, sorting, or SQLite (ms): ")
+                .append(Arrays.toString(nativeWalk)).append('\n');
     }
     private void savedCache()throws Exception{
         prepare("Startup");index=FileIndex.forProbe(target,fixture,id);index.setProbeLiveWatching(false);index.startScan();

@@ -4,7 +4,9 @@ import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -43,11 +45,13 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -80,6 +84,18 @@ final class FolderPathDialog {
     private final TextView status;
     private final LinearLayout content;
     private final Button mode;
+    private final LinearLayout toolbar;
+    private final FileIndex.Listener sizeListener=ignored->refreshSizeIndex();
+    private final Map<String,String> roots;
+    private final Map<String,StorageMapData.Scale> sizeScales=new HashMap<>();
+    private Button sizeSort;
+    private ScheduledThreadPoolExecutor sizeWorker;
+    private Future<?> sizeJob;
+    private FolderScopeSizes sizes=FolderScopeSizes.EMPTY;
+    private List<FileEntry> sizeSnapshot;
+    private int sizeTicket,sizeGeneration=-1,sort;
+    private boolean sizesPending,sizeDisabled;
+    private String[] sortLabels;
     private final View up;
     private Button overview;
     private final ListView list;
@@ -131,7 +147,7 @@ final class FolderPathDialog {
         this.opened = opened;
         this.allowed = allowed;
         this.showHidden = showHidden;
-        Map<String, String> roots = new LinkedHashMap<>();
+        roots = new LinkedHashMap<>();
         for (Map.Entry<String, String> location : locations.entrySet()) {
             String folder = normalize(location.getKey());
             if (folder != null && allowed.test(folder)) roots.putIfAbsent(folder, location.getValue());
@@ -163,7 +179,7 @@ final class FolderPathDialog {
             content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
         }
         content.setFocusableInTouchMode(true);
-        LinearLayout toolbar = new LinearLayout(context);
+        toolbar = new LinearLayout(context);
         toolbar.setGravity(Gravity.CENTER_VERTICAL);
         TextView location = text(current == null ? "Choose a folder" : current, 13);
         location.setSingleLine(); location.setEllipsize(TextUtils.TruncateAt.START);
@@ -282,6 +298,11 @@ final class FolderPathDialog {
             cancelRequest();
             cancelTreeReads();
             worker.shutdownNow();
+            if(sizeWorker!=null){
+                index.removeListener(sizeListener);
+                cancelSizes();
+                sizeWorker.shutdownNow();
+            }
             ui.removeCallbacksAndMessages(null);
             dismissed.run();
         });
@@ -327,8 +348,87 @@ final class FolderPathDialog {
         content.addView(overview,1,new LinearLayout.LayoutParams(-1,dp(48)));
     }
 
+    /** Opt-in for Cleaner and Duplicate Finder only. This reads the filename index, not the disk. */
+    FolderPathDialog withIndexedSizes() {
+        if(sizeSort!=null)return this;
+        sortLabels=context.getResources().getStringArray(R.array.folder_scope_sort_options);
+        sizeSort=new Button(context);
+        sizeSort.setText(R.string.folder_scope_sort);
+        sizeSort.setAllCaps(false);
+        sizeSort.setMinWidth(dp(48));sizeSort.setMinimumWidth(dp(48));
+        sizeSort.setPadding(dp(8),0,dp(8),0);
+        describeSort();
+        sizeSort.setOnClickListener(this::chooseSort);
+        toolbar.addView(sizeSort,new LinearLayout.LayoutParams(-2,dp(48)));
+        sizeWorker=new ScheduledThreadPoolExecutor(1,action->new Thread(action,"folder-scope-sizes"));
+        sizeWorker.setRemoveOnCancelPolicy(true);
+        sizeWorker.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+        sizesPending=true;
+        return this;
+    }
+
+    private void describeSort() {
+        sizeSort.setContentDescription(context.getString(R.string.folder_scope_sort_description,sortLabels[sort]));
+        sizeSort.setTooltipText(sortLabels[sort]);
+    }
+
+    private void chooseSort(View view) {
+        if(committing||closed)return;
+        new AlertDialog.Builder(context).setTitle(R.string.folder_scope_sort_title)
+                .setSingleChoiceItems(sortLabels,sort,(choice,position)->{
+                    sort=position;describeSort();refreshSizeRows();choice.dismiss();
+                }).setNegativeButton(android.R.string.cancel,null).show();
+    }
+
+    private void cancelSizes() {
+        sizeTicket++;
+        if(sizeJob!=null)sizeJob.cancel(true);
+        sizeJob=null;
+    }
+
+    private void refreshSizeIndex() {
+        if(closed||sizeWorker==null)return;
+        FileIndex.State snapshot=index.getState();
+        int generation=index.folderSizeGeneration();
+        boolean root=index.isRootEnabled();
+        boolean sharedReadable=index.canUseFolderScopeSizeIndex();
+        boolean usable=sharedReadable&&index.safeFolderSizeSnapshot(snapshot,root)&&snapshot.lastScanMillis>0;
+        if(!usable){
+            boolean pending=sharedReadable&&(!snapshot.loaded&&snapshot.error.isEmpty()||snapshot.scanning);
+            if(!sizeDisabled||sizesPending!=pending){
+                cancelSizes();sizeSnapshot=null;sizeDisabled=true;sizes=FolderScopeSizes.EMPTY;
+                sizesPending=pending;refreshSizeRows();
+            }
+            return;
+        }
+        if(!sizeDisabled&&sizeSnapshot==snapshot.entries&&sizeGeneration==generation)return;
+        cancelSizes();sizeDisabled=false;sizeSnapshot=snapshot.entries;sizeGeneration=generation;
+        // Drop stale totals as soon as the index changes. The ordinary folder chooser stays usable.
+        sizes=FolderScopeSizes.EMPTY;sizesPending=true;refreshSizeRows();
+        Map<String,String> mappings=new LinkedHashMap<>();
+        for(String folder:roots.keySet())mappings.put(folder,index.folderSizeIndexPath(folder));
+        int ticket=sizeTicket;
+        sizeJob=sizeWorker.submit(()->{
+            try{
+                FolderScopeSizes loaded=FolderScopeSizes.calculate(snapshot.entries,mappings,allowed,()->{
+                    if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
+                });
+                ui.post(()->{
+                    if(closed||ticket!=sizeTicket)return;
+                    if(generation!=index.folderSizeGeneration()||snapshot.entries!=index.getState().entries
+                            ||!index.canUseFolderScopeSizeIndex()){refreshSizeIndex();return;}
+                    sizes=loaded;sizesPending=false;sizeJob=null;refreshSizeRows();
+                });
+            }catch(java.util.concurrent.CancellationException ignored){ /* A newer snapshot owns the view. */ }
+        });
+    }
+
     void show() {
         dialog.show();
+        if(sizeWorker!=null){
+            index.addListener(sizeListener);
+            refreshSizeIndex();
+        }
         if (compact) {
             android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
             dialog.getWindow().setLayout(Math.min(metrics.widthPixels - dp(16), dp(560)),
@@ -620,13 +720,69 @@ final class FolderPathDialog {
         return found;
     }
 
+    private int compareFolders(String a,String nameA,String b,String nameB) {
+        if(sort>=2){
+            int order=FolderScopeSizes.compareSize(sizes.bytes(a),sizes.bytes(b),sort==2);
+            if(order!=0)return order;
+        }
+        int order=String.CASE_INSENSITIVE_ORDER.compare(nameA,nameB);
+        if(order==0)order=a.compareTo(b);
+        return sort==1?-Integer.signum(order):order;
+    }
+
+    private void refreshSizeRows() {
+        if(choosingLocation||committing)return;
+        if(typed){
+            String input=path.getText().toString();
+            int slash=input.lastIndexOf('/');
+            if(slash>=0&&listedFolder!=null&&listedFolder.equals(normalize(input.substring(0,slash+1))))
+                showSuggestions(input.substring(slash+1).toLowerCase(Locale.ROOT));
+        }else renderTree();
+    }
+
+    private String siblingGroup(String folder,boolean root) {
+        if(root)return "";
+        int slash=folder.lastIndexOf('/');
+        return slash<=0?"/":folder.substring(0,slash);
+    }
+
+    private void rebuildSizeScales(){
+        if(sizeSort==null)return;
+        sizeScales.clear();
+        if(typed){
+            for(FileEntry entry:suggestions)addSizeScale(entry.path(),false);
+        }else{
+            for(FolderTree.Row entry:treeRows)if(entry.node!=null)addSizeScale(entry.node.path,entry.depth==0);
+        }
+    }
+
+    private void addSizeScale(String folder,boolean root){
+        long bytes=sizes.bytes(folder);
+        if(bytes<0)return;
+        String group=siblingGroup(folder,root);
+        StorageMapData.Scale previous=sizeScales.get(group);
+        sizeScales.put(group,previous==null?new StorageMapData.Scale(bytes,bytes)
+                :new StorageMapData.Scale(Math.min(previous.min,bytes),Math.max(previous.max,bytes)));
+    }
+
     private void renderTree() {
         if (typed || choosingLocation) return;
-        treeRows = tree.rows();
+        String anchor=null;
+        int first=list.getFirstVisiblePosition();
+        int top=list.getChildCount()==0?0:list.getChildAt(0).getTop()-list.getPaddingTop();
+        if(sizeSort!=null&&first>=0&&first<treeRows.size()&&treeRows.get(first).node!=null)
+            anchor=treeRows.get(first).node.path;
+        treeRows = sizeSort==null||sort==0?tree.rows():
+                tree.rows((a,b)->compareFolders(a.path,a.name,b.path,b.name));
+        rebuildSizeScales();
         if (!committing) setStatus(!openError.isEmpty() ? openError : treeRows.size() >= FolderTree.MAX_ROWS
                 ? "Collapse a branch to show more folders."
                 : treeRows.isEmpty() ? "No readable locations" : "");
         adapter.notifyDataSetChanged();
+        if(anchor!=null)for(int i=0;i<treeRows.size();i++){
+            FolderTree.Node item=treeRows.get(i).node;
+            if(item!=null&&anchor.equals(item.path)){list.setSelectionFromTop(i,top);break;}
+        }
     }
 
     private void suggest(String input) {
@@ -727,7 +883,12 @@ final class FolderPathDialog {
     }
 
     private void showDirectories(List<FileEntry> found, String message) {
-        suggestions = found;
+        if(sizeSort!=null&&sort!=0&&found.size()>1){
+            ArrayList<FileEntry> ordered=new ArrayList<>(found);
+            ordered.sort((a,b)->compareFolders(a.path(),a.name,b.path(),b.name));
+            suggestions=ordered;
+        }else suggestions = found;
+        rebuildSizeScales();
         adapter.notifyDataSetChanged();
         setStatus(message);
     }
@@ -743,6 +904,30 @@ final class FolderPathDialog {
         if (pending != null) pending.cancel(true);
     }
 
+    private final class SizeShade extends View {
+        private final Paint fill=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private long bytes=FolderScopeSizes.UNKNOWN;
+        private StorageMapData.Scale scale;
+        SizeShade(){super(context);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
+        void show(long value,StorageMapData.Scale range){bytes=value;scale=range;invalidate();}
+        @Override protected void onDraw(Canvas canvas){
+            float radius=getHeight()/2f;
+            fill.setColor(StorageMapView.fillColor(theme.dark,StorageMapData.UNKNOWN));
+            canvas.drawRoundRect(0,0,getWidth(),getHeight(),radius,radius,fill);
+            if(scale==null||bytes<=0)return;
+            fill.setColor(StorageMapView.fillColor(theme.dark,scale.band(bytes)));
+            float width=getWidth()*FolderScopeSizes.barFraction(bytes,scale.max);
+            float left=getLayoutDirection()==LAYOUT_DIRECTION_RTL?getWidth()-width:0;
+            canvas.drawRoundRect(left,0,left+width,getHeight(),radius,radius,fill);
+        }
+    }
+
+    private String sizeLabel(String folder,long bytes){
+        if(bytes<0)return context.getString(sizesPending?R.string.folder_scope_size_pending:R.string.folder_scope_size_unknown);
+        return context.getString(sizes.partial(folder)?R.string.folder_scope_size_partial:R.string.folder_scope_size_indexed,
+                android.text.format.Formatter.formatShortFileSize(context,bytes));
+    }
+
     private final class Rows extends BaseAdapter {
         @Override public int getCount() { return typed ? suggestions.size() : treeRows.size(); }
         @Override public Object getItem(int position) { return typed ? suggestions.get(position) : treeRows.get(position); }
@@ -751,7 +936,9 @@ final class FolderPathDialog {
         @Override public View getView(int position, View convert, ViewGroup parent) {
             LinearLayout row;
             ImageButton caret;
-            TextView label;
+            TextView label,detail=null;
+            SizeShade bar=null;
+            View target;
             if (convert == null) {
                 row = new LinearLayout(context);
                 row.setGravity(Gravity.CENTER_VERTICAL);
@@ -762,13 +949,36 @@ final class FolderPathDialog {
                 caret.setPadding(dp(14), dp(14), dp(14), dp(14));
                 row.addView(caret, new LinearLayout.LayoutParams(dp(48), dp(48)));
                 label = text("", 14);
-                label.setMinHeight(dp(48)); label.setSingleLine(true); label.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-                label.setPadding(dp(3), 0, dp(5), 0);
-                row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+                label.setMinHeight(dp(sizeSort==null?48:28)); label.setSingleLine(true);
+                label.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                label.setPadding(dp(3),0,dp(5),0);
+                if(sizeSort==null){
+                    target=label;
+                    row.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+                }else{
+                    LinearLayout summary=new LinearLayout(context);
+                    summary.setOrientation(LinearLayout.VERTICAL);summary.setGravity(Gravity.CENTER_VERTICAL);
+                    summary.setMinimumHeight(dp(52));summary.setPaddingRelative(0,dp(4),dp(8),dp(5));
+                    label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    detail=text("",11);detail.setTextColor(theme.muted);
+                    detail.setSingleLine(true);detail.setEllipsize(TextUtils.TruncateAt.END);
+                    detail.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                    LinearLayout labels=new LinearLayout(context);labels.setGravity(Gravity.CENTER_VERTICAL);
+                    labels.addView(label,new LinearLayout.LayoutParams(0,-2,1));
+                    labels.addView(detail,new LinearLayout.LayoutParams(-2,-2));
+                    summary.addView(labels,new LinearLayout.LayoutParams(-1,-2));
+                    bar=new SizeShade();LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(-1,dp(4));
+                    line.setMarginStart(dp(27));line.topMargin=dp(3);summary.addView(bar,line);
+                    summary.setTag(new View[]{label,detail,bar});
+                    row.addView(summary,new LinearLayout.LayoutParams(0,-2,1));
+                    target=summary;
+                }
             } else {
                 row = (LinearLayout) convert;
                 caret = (ImageButton) row.getChildAt(0);
-                label = (TextView) row.getChildAt(1);
+                target = row.getChildAt(1);
+                if(sizeSort==null)label=(TextView)target;
+                else{View[] fields=(View[])target.getTag();label=(TextView)fields[0];detail=(TextView)fields[1];bar=(SizeShade)fields[2];}
             }
             FolderTree.Row item = typed ? null : treeRows.get(position);
             FolderTree.Node node = item == null ? null : item.node;
@@ -776,38 +986,49 @@ final class FolderPathDialog {
                     node!=null&&node.path.equals(current));
             row.setPaddingRelative(dp(item == null ? 0 : Math.min(5, item.depth) * 12), 0, 0, 0);
             caret.setVisibility(node != null && node.canExpand() ? View.VISIBLE : View.INVISIBLE);
-            label.setFocusable(true);
+            target.setFocusable(true);
             if(typed||node!=null){
                 android.graphics.drawable.Drawable folder=context.getDrawable(UiTheme.fileIcon(context,2)).mutate();
                 folder.setBounds(0,0,dp(16),dp(16));
                 label.setCompoundDrawablesRelative(folder,null,null,null);label.setCompoundDrawablePadding(dp(8));
             }else label.setCompoundDrawablesRelative(null,null,null,null);
+            if(detail!=null){
+                String folder=typed?suggestions.get(position).path():node==null?null:node.path;
+                long bytes=folder==null?FolderScopeSizes.UNKNOWN:sizes.bytes(folder);
+                detail.setText(folder==null?"":sizeLabel(folder,bytes));
+                detail.setVisibility(folder==null?View.GONE:View.VISIBLE);
+                bar.setVisibility(folder==null?View.GONE:View.VISIBLE);
+                bar.show(bytes,folder==null?null:sizeScales.get(siblingGroup(folder,item!=null&&item.depth==0)));
+            }
+            String size=detail==null?"":", "+detail.getText();
             if (typed) {
                 FileEntry entry = suggestions.get(position);
-                style(label, false, entry.name);
-                label.setContentDescription("Browse " + entry.name);
-                label.setOnClickListener(v -> { if (!committing) browseTyped(entry.path()); });
+                style(target,label, false, entry.name);
+                target.setContentDescription("Browse " + entry.name+size);
+                target.setOnClickListener(v -> { if (!committing) browseTyped(entry.path()); });
             } else if (node == null) {
-                style(label, false, item.status);
-                label.setTextColor(theme.muted); label.setContentDescription(null);
-                label.setOnClickListener(null); label.setClickable(false); label.setFocusable(false);
+                style(target,label, false, item.status);
+                label.setTextColor(theme.muted); target.setContentDescription(null);
+                target.setOnClickListener(null); target.setClickable(false); target.setFocusable(false);
+                if(detail!=null)label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
             } else {
                 boolean currentFolder = node.path.equals(current);
-                style(label, currentFolder, node.name);
-                label.setContentDescription((currentFolder ? "Current folder: " : "Choose folder: ") + node.name);
-                label.setOnClickListener(v -> request(node.path, "", true));
+                style(target,label, currentFolder, node.name);
+                target.setContentDescription((currentFolder ? "Current folder: " : "Choose folder: ") + node.name+size);
+                target.setOnClickListener(v -> request(node.path, "", true));
                 caret.setRotation(node.expanded ? 90f : 0f);
                 caret.setOnClickListener(v -> toggle(node));
                 caret.setContentDescription((node.expanded ? "Collapse " : "Expand ") + node.name);
             }
+            if(detail!=null&&(typed||node!=null))label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             return row;
         }
 
-        private void style(TextView label, boolean selected, String value) {
+        private void style(View target,TextView label, boolean selected, String value) {
             label.setText(value); label.setTextColor(theme.ink);
             label.setTypeface(context.getResources().getFont(selected ? R.font.inter_medium : R.font.inter), Typeface.NORMAL);
-            label.setBackground(ripple(selected ? theme.selected : Color.TRANSPARENT));
-            label.setSelected(selected);
+            target.setBackground(ripple(selected ? theme.selected : Color.TRANSPARENT));
+            target.setSelected(selected);
         }
     }
 }

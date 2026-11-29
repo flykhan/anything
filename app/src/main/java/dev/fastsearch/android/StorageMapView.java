@@ -488,9 +488,11 @@ final class StorageMapView extends ListView {
         return extension.isEmpty() ? "File" : extension.toUpperCase(Locale.ROOT) + " file";
     }
 
-    int fillColor(int sizeBand) {
-        return sizeBand < 0 ? (theme.dark ? 0xFF323743 : 0xFFE2E6ED)
-                : (theme.dark ? DARK_COLORS : LIGHT_COLORS)[sizeBand];
+    int fillColor(int sizeBand) { return fillColor(theme.dark,sizeBand); }
+
+    static int fillColor(boolean dark,int sizeBand) {
+        return sizeBand < 0 ? (dark ? 0xFF323743 : 0xFFE2E6ED)
+                : (dark ? DARK_COLORS : LIGHT_COLORS)[sizeBand];
     }
 
     private final class Band extends ViewGroup {

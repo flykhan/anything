@@ -10,4 +10,5 @@
     <string name="browser_fullscreen_review_title">Allow fullscreen?</string>
     <string name="browser_fullscreen_review_text">This page asked to enter fullscreen. Exit and the website name will remain visible.</string>
     <string name="browser_fullscreen_review_allow">Enter fullscreen</string>
+    <plurals name="browser_hls_queue_progress"><item quantity="one">%1$s · %2$d/%3$d segment · %4$s</item><item quantity="other">%1$s · %2$d/%3$d segments · %4$s</item></plurals>
 </resources>

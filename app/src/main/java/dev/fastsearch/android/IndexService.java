@@ -11,6 +11,7 @@ import android.os.IBinder;
 /** Owns the user-started scan; queries never start this service. */
 public final class IndexService extends Service implements FileIndex.Listener {
     public static final String CANCEL = "dev.fastsearch.android.CANCEL";
+    static final String STORAGE_SWITCH = "dev.fastsearch.android.STORAGE_SWITCH";
     private FileIndex index;
     private boolean sawScan;
     private long notified;
@@ -30,7 +31,8 @@ public final class IndexService extends Service implements FileIndex.Listener {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if(intent!=null&&intent.getBooleanExtra("rebuild",false))index.startScan();
+        if(intent!=null&&STORAGE_SWITCH.equals(intent.getAction()))index.refreshStorageScope();
+        else if(intent!=null&&intent.getBooleanExtra("rebuild",false))index.startScan();
         else if(intent!=null&&intent.getBooleanExtra("updates",false))index.reconcile(intent.getBooleanExtra("force",false));
         else index.refresh();
         return START_NOT_STICKY;
@@ -46,7 +48,7 @@ public final class IndexService extends Service implements FileIndex.Listener {
 
     @Override public void onChanged(FileIndex.State state) {
         // A queued completion can belong to the previous storage scope.
-        if (!state.scanning && index.getState().scanning) return;
+        if (!index.isCurrentStorage(state) || !state.scanning && index.getState().scanning) return;
         if (state.scanning) {
             sawScan = true;
             long now = android.os.SystemClock.elapsedRealtime();

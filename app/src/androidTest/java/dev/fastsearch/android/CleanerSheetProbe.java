@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.ListView;
 import android.widget.TextView;
 import dev.fastsearch.core.FileEntry;
+import dev.fastsearch.core.DuplicateFinder;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
@@ -42,7 +43,8 @@ public final class CleanerSheetProbe extends Instrumentation {
                 exerciseInPlacePreview(host);
             }else{
                 if(realShared){exerciseSharedEngine();exerciseThumbnailCache();exerciseDownloadRecommendations();}
-                exerciseReviewCategories();exerciseDesignAccessibility(host);exercise(host);exerciseDuplicateReview(host);verifySidebar(host);
+                exerciseReviewCategories();exerciseDesignAccessibility(host);exercise(host);exerciseDuplicateReview(host);
+                exerciseOrdinaryResults(host);exerciseSavedDuplicateReview(host);verifySidebar(host);
             }
             passed=true;
             result.putString("stream","PASS "+checks+" Cleaner UI assertions."+System.lineSeparator());
@@ -326,7 +328,9 @@ public final class CleanerSheetProbe extends Instrumentation {
             ListView files=(ListView)get(screen,"files");
             DuplicateReview.Group group=(DuplicateReview.Group)files.getAdapter().getItem(0);
             View heading=files.getAdapter().getView(0,null,files);
-            check(find(heading,"Exact match 1  ·  4 copies")!=null
+            String rendered=host.getResources().getQuantityString(R.plurals.cleaner_result_group_copies,
+                    4,"Exact match 1",java.text.NumberFormat.getIntegerInstance().format(4));
+            check(find(heading,rendered)!=null&&group.proof.members.size()==4
                     &&group.possibleBytes()==8L,"header identifies exact group and logical extras");
             check(screen.duplicateReview.snapshot().isEmpty(),"scanning selects nothing automatically");
             button(shown.get().content,"Select extras").performClick();
@@ -402,6 +406,147 @@ public final class CleanerSheetProbe extends Instrumentation {
                     "clearing the selection restores the scan action");
             shown.get().dismiss();
         });
+    }
+
+    private void exerciseOrdinaryResults(Activity host)throws Exception {
+        String volume="/storage/emulated/0";
+        String fixture=volume+"/AnythingCleanerSynthetic-"+SystemClock.elapsedRealtimeNanos();
+        FileEntry first=new FileEntry(fixture+"/Download/small.crdownload",false,120,1);
+        FileEntry second=new FileEntry(fixture+"/Download/large.crdownload",false,960,2);
+        FileEntry backup=new FileEntry(fixture+"/Backup/sample.bak",false,480,2);
+        CleanerSheet.Row a=new CleanerSheet.Row(first,"Synthetic partial",true),b=new CleanerSheet.Row(second,"Synthetic partial",true);
+        CleanerSheet.Row protectedRow=new CleanerSheet.Row(backup,"Synthetic backup",true);
+        check(CleanerRemoval.eligible(CleanerSheet.Mode.TEMP_CACHE,a,Collections.singleton(volume),null,Collections.emptyList())
+                &&!CleanerRemoval.eligible(CleanerSheet.Mode.TEMP_CACHE,protectedRow,Collections.singleton(volume),null,Collections.emptyList())
+                &&!CleanerRemoval.eligible(CleanerSheet.Mode.DUPLICATES,b,Collections.singleton(volume),null,Collections.emptyList()),
+                "ordinary delete is distinct from duplicate Trash and excludes backups");
+        AtomicReference<CleanerSheet> panel=new AtomicReference<>();
+        AtomicReference<AppSheet> shown=new AtomicReference<>();
+        main(()->{
+            panel.set(createSynthetic(host,false,volume,(request,cancel,progress)->
+                    new CleanerSheet.Result(Arrays.asList(a,b,protectedRow),3,0,false)));
+            shown.set((AppSheet)get(panel.get(),"sheet"));shown.get().show();
+            call(panel.get(),"select",new Class<?>[]{CleanerSheet.Mode.class},CleanerSheet.Mode.TEMP_CACHE);
+            button(shown.get().actions,"Scan storage").performClick();
+        });
+        await(()->readRows(panel.get())==3,"Cleaner returns synthetic ordinary rows");
+        main(()->{
+            CleanerSheet screen=panel.get();
+            chooseReviewItem(screen,"Sort: Scan order","Largest first");
+            ListView files=(ListView)get(screen,"files");
+            check(files.getAdapter().getItem(0)==b,"size sort applies in the existing Cleaner result view");
+            chooseReviewItem(screen,"View: List","Grid");
+            check(files.getCount()==2&&get(screen,"resultView").equals(2),"Grid pairs cards and retains all three results");
+            chooseReviewItem(screen,"View: Grid","Compact list");
+            check(files.getCount()==3&&get(screen,"resultView").equals(1),"Compact list keeps all results");
+            View row=files.getAdapter().getView(0,null,files);
+            View mark=byDescription(row,"Select "+second.name+" for review");
+            check(mark!=null&&mark.performClick(),"ordinary result is selectable without leaving Cleaner");
+            DesignSystem.ActionFooter footer=(DesignSystem.ActionFooter)get(screen,"duplicateFooter");
+            check(footer.isShown()&&button(footer,"Review deletion").isEnabled(),"ordinary Cleaner uses explicit deletion review");
+            // No test proceeds through a destructive button. Unavailable synthetic input must be refused.
+            if(android.os.Build.VERSION.SDK_INT>=30)button(footer,"Review deletion").performClick();
+        });
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            await(()->mainCondition(()->{
+                AppSheet confirm=(AppSheet)get(panel.get(),"secondary");
+                return confirm!=null&&find(confirm.content,"A file changed or is unavailable. Scan again.")!=null;
+            }),"nonexistent synthetic file fails revalidation");
+            main(()->{
+                AppSheet confirm=(AppSheet)get(panel.get(),"secondary");
+                check(!button(confirm.actions,"Delete permanently").isEnabled(),"unverified file does not enable deletion");
+                button(confirm.actions,"Cancel").performClick();
+            });
+        }
+        main(()->shown.get().dismiss());
+    }
+
+    private void exerciseSavedDuplicateReview(Activity host)throws Exception{
+        String volume="/storage/emulated/0";
+        FileEntry original=new FileEntry(volume+"/CleanerSavedSynthetic/Originals/note.txt",false,4,10);
+        FileEntry copy=new FileEntry(volume+"/CleanerSavedSynthetic/Download/note-copy.txt",false,4,10);
+        AtomicReference<String> revision=new AtomicReference<>("first-revision");
+        DuplicateFinder.Access access=new DuplicateFinder.Access(){
+            @Override public boolean eligible(FileEntry entry){return true;}
+            @Override public DuplicateFinder.ReadFile open(FileEntry entry){
+                DuplicateFinder.Stamp stamp=new DuplicateFinder.Stamp(entry.path(),revision.get(),4,1);
+                return new DuplicateFinder.ReadFile(){
+                    @Override public DuplicateFinder.Stamp stamp(){return stamp;}
+                    @Override public java.io.InputStream stream(){return new java.io.ByteArrayInputStream(new byte[]{1,2,3,4});}
+                    @Override public boolean stillSame(DuplicateFinder.Stamp expected){return stamp.same(expected);}
+                    @Override public void close(){}
+                };
+            }
+        };
+        CleanerSheet.Scanner fake=(request,cancel,progress)->CleanerReviewScanner.duplicates(
+                DuplicateFinder.scan(Arrays.asList(original,copy),access,DuplicateFinder.Limits.DEFAULT,cancel),
+                new CleanerReviewScanner.WalkTotals(),cancel);
+        AtomicReference<CleanerSheet> panel=new AtomicReference<>();
+        AtomicReference<AppSheet> shown=new AtomicReference<>();
+        java.io.File saved=new java.io.File(host.getNoBackupFilesDir(),"duplicate-review-v1.json");
+        // This probe is guarded to an isolated app ID; never touch a normal user's saved review.
+        android.util.AtomicFile savedFile=new android.util.AtomicFile(saved);
+        savedFile.delete();
+        try{
+            main(()->{
+                panel.set(createSynthetic(host,true,volume,fake));
+                shown.set((AppSheet)get(panel.get(),"sheet"));shown.get().show();
+                button(shown.get().actions,"Scan storage").performClick();
+            });
+            await(()->readRows(panel.get())==3,"initial duplicate fixture scan");
+            main(()->{
+                button(shown.get().content,"Select extras").performClick();
+                chooseReviewItem(panel.get(),"Sort: Scan order","Newest first");
+                chooseReviewItem(panel.get(),"View: List","Grid");
+                chooseReviewItem(panel.get(),"Save review",null);
+            });
+            await(()->mainCondition(()->Boolean.TRUE.equals(get(panel.get(),"hasSavedReview"))
+                    &&Boolean.FALSE.equals(get(panel.get(),"savedBusy"))),"write app-private saved review");
+            for(boolean stale:new boolean[]{false,true}){
+                if(stale)revision.set("replacement");
+                main(()->{
+                    shown.get().dismiss();panel.set(createSynthetic(host,true,volume,fake));
+                    shown.set((AppSheet)get(panel.get(),"sheet"));shown.get().show();
+                    check(panel.get().duplicateReview.selectedCount()==0,"opening the tool never auto-restores or deletes files");
+                    chooseReviewItem(panel.get(),"Resume saved review",null);
+                });
+                await(()->mainCondition(()->Boolean.TRUE.equals(get(panel.get(),"hasResults"))),"resume rescans");
+                main(()->{
+                    check(get(panel.get(),"resultView").equals(2)&&get(panel.get(),"resultSort").equals(4),
+                            "saved Grid and sort are restored in the existing Duplicate Finder");
+                    check(panel.get().duplicateReview.selectedCount()==(stale?0:1),
+                            stale?"changed duplicate isn’t restored":"identical selected extra is restored");
+                    check(!FileOperationService.getState().running,"resume never starts deletion");
+                });
+            }
+        }finally{
+            main(()->{if(shown.get()!=null&&shown.get().isShowing())shown.get().dismiss();});
+            savedFile.delete();
+        }
+    }
+
+    private static CleanerSheet createSynthetic(Activity host,boolean duplicates,String volume,CleanerSheet.Scanner fake)throws Exception{
+        java.lang.reflect.Constructor<CleanerSheet> ctor=CleanerSheet.class.getDeclaredConstructor(Activity.class,
+                FileIndex.class,java.util.Map.class,CleanerSheet.Scanner.class,java.util.function.Consumer.class,
+                java.util.function.Consumer.class,boolean.class);
+        ctor.setAccessible(true);
+        return ctor.newInstance(host,FileIndex.get(host),Collections.singletonMap(volume,"Internal storage"),fake,null,null,duplicates);
+    }
+
+    private void chooseReviewItem(CleanerSheet panel,String menuEntry,String option)throws Exception{
+        ((View)get(panel,"reviewOptions")).performClick();
+        AppSheet menu=(AppSheet)get(panel,"secondary");
+        button(menu.content,menuEntry).performClick();
+        if(option!=null){
+            AppSheet choices=(AppSheet)get(panel,"secondary");
+            button(choices.content,option).performClick();
+        }
+    }
+
+    private static Object call(Object target,String name,Class<?>[] types,Object... args)throws Exception{
+        java.lang.reflect.Method method=target.getClass().getDeclaredMethod(name,types);
+        method.setAccessible(true);
+        return method.invoke(target,args);
     }
 
     private void exerciseInPlacePreview(Activity host)throws Exception {

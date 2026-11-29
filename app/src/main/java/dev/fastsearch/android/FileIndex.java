@@ -72,11 +72,12 @@ public final class FileIndex {
         public final String error;
         /** Discovered rows in the current scan, separate from the committed index. */
         public final long discoveredItems;
+        private final Boolean storageRoot;
 
         private State(List<FileEntry> entries, boolean scanning, boolean loaded,
                       int scannedDirectories, int deniedDirectories, int watchCount,
                       int totalDirectories, long lastScanMillis, long scanDurationMillis,
-                      String status, String error, long discoveredItems) {
+                      String status, String error, long discoveredItems, Boolean storageRoot) {
             this.entries = entries;
             this.scanning = scanning;
             this.loaded = loaded;
@@ -89,6 +90,7 @@ public final class FileIndex {
             this.status = status;
             this.error = error == null ? "" : error;
             this.discoveredItems = discoveredItems;
+            this.storageRoot = storageRoot;
         }
     }
 
@@ -152,6 +154,8 @@ public final class FileIndex {
     private final AtomicBoolean cancelRequested = new AtomicBoolean();
     private final AtomicBoolean scopeScanPending = new AtomicBoolean();
     private final AtomicInteger scopeVersion = new AtomicInteger();
+    private final AtomicInteger storageRefreshVersion = new AtomicInteger(-1);
+    private final AtomicInteger scanCancellationVersion = new AtomicInteger();
     private final Object eventsLock = new Object();
     private final Map<String, Integer> pendingEvents = new LinkedHashMap<>();
     private final Map<String, DirectoryObserver> observers = new HashMap<>();
@@ -165,7 +169,7 @@ public final class FileIndex {
     private volatile boolean probeLiveWatching=true;
     private volatile List<String> rootPaths;
     private volatile State state = new State(Collections.emptyList(), false, false,
-            0, 0, 0, 0, 0, 0, "Index has not been loaded.", "", 0);
+            0, 0, 0, 0, 0, 0, "Index has not been loaded.", "", 0, null);
     private long discoveredItems;
     // The following fields belong exclusively to the worker.
     private volatile Boolean activeRootMode;
@@ -307,7 +311,7 @@ public final class FileIndex {
     FolderSizes folderSizes(){return folderSizes;}
     int folderSizeGeneration(){return scopeVersion.get();}
     boolean safeFolderSizeSnapshot(State candidate,boolean root){
-        return candidate.loaded&&Boolean.valueOf(root).equals(activeRootMode)&&rootEnabled==root;
+        return candidate.loaded&&Boolean.valueOf(root).equals(candidate.storageRoot)&&Boolean.valueOf(root).equals(activeRootMode)&&rootEnabled==root;
     }
 
     String passiveRootFolderAlias(String path){
@@ -315,6 +319,7 @@ public final class FileIndex {
         return FolderSizeWalk.sharedFolderAlias(path,backingPrefix(),sharedAlias());
     }
     String folderSizeIndexPath(String path){return indexPath(path);}
+    boolean canUseFolderScopeSizeIndex(){return !closed&&sharedAccess();}
 
     FolderSizes.Result measurePassiveRootFolder(String alias,android.os.CancellationSignal cancellation,long deadline){
         return measureLocalFolder(alias,sharedAlias(),true,FolderSizes.PASSIVE_ENTRY_LIMIT,cancellation,deadline);
@@ -361,8 +366,9 @@ public final class FileIndex {
 
     /** One catch-up per loaded scope/process; returning from a preview never repeats it. */
     public boolean needsCatchUp() { return !closed && !cacheLoadFailed && (!scannedThisProcess || reconcileNeeded); }
-    boolean hasPendingWork() { return discoveryQueued.get() || scanQueued.get() || loadQueued.get() || catchUpQueued.get() || scopeScanPending.get(); }
+    boolean hasPendingWork() { return discoveryQueued.get() || scanQueued.get() || loadQueued.get() || catchUpQueued.get() || scopeScanPending.get() || storageRefreshVersion.get()>=0; }
     public boolean isRootEnabled() { return rootEnabled; }
+    boolean isCurrentStorage(State candidate) { return candidate!=null&&Boolean.valueOf(rootEnabled).equals(candidate.storageRoot); }
     public List<String> roots() { return rootPaths; }
 
     List<FileEntry> listFolder(String path,android.os.CancellationSignal cancellation)throws IOException{
@@ -513,7 +519,7 @@ public final class FileIndex {
         execute(() -> {
             try {
                 ensureLoaded();
-                if (restartScan && !closed && scopeScanPending.get()) refresh();
+                if (restartScan && !closed && scopeScanPending.get()) refreshStorageScope();
             } finally {
                 scopeScanPending.set(false);
                 if (!scanQueued.get() && !closed) {
@@ -564,6 +570,7 @@ public final class FileIndex {
     }
 
     public void cancelScan() {
+        scanCancellationVersion.incrementAndGet();
         scopeScanPending.set(false);
         requestCancellation();
     }
@@ -580,6 +587,40 @@ public final class FileIndex {
         reconcile(false);
     }
     public void refresh(){reconcile(true);}
+
+    /** Display a valid saved scope, check nearby folders first, and then catch up in the background. */
+    void refreshStorageScope(){
+        int version=scopeVersion.get(), cancellation=scanCancellationVersion.get();
+        if(closed||storageRefreshVersion.getAndSet(version)==version)return;
+        try{worker.execute(()->{
+            boolean ownsScan=false;
+            try{
+                if(closed||version!=scopeVersion.get()||cancellation!=scanCancellationVersion.get()||scanQueued.get())return;
+                cancelRequested.set(false);
+                // Failure to read a saved index is not evidence of an empty scope.
+                if(!ensureLoaded()||closed||version!=scopeVersion.get()||cancellation!=scanCancellationVersion.get()||cancelRequested.get())return;
+                if(lastScanMillis==0){
+                    ownsScan=scanQueued.compareAndSet(false,true);
+                    if(ownsScan&&!cancelRequested.get()&&version==scopeVersion.get())scan();
+                }else{
+                    discoverOnOpen(null);
+                    checkChanges();
+                }
+            }finally{
+                if(ownsScan){
+                    updateProcess=null;scanQueued.set(false);
+                    if(version==scopeVersion.get())cancelRequested.set(false);
+                }
+                storageRefreshVersion.compareAndSet(version,-1);
+                if(!closed&&version==scopeVersion.get()){
+                    State completed=state;
+                    publish(false,completed.scannedDirectories,completed.deniedDirectories,
+                            completed.totalDirectories,completed.status,completed.error);
+                }
+                if(ownsScan&&reconcileAfterScan.getAndSet(false))reconcile(true);
+            }
+        });}catch(RejectedExecutionException stopped){storageRefreshVersion.compareAndSet(version,-1);}
+    }
     /** Cached results stay usable during the one automatic folder catch-up. */
     public void checkChanges(){checkChanges(false);}
 
@@ -1050,6 +1091,7 @@ public final class FileIndex {
         stopObservers();
         synchronized (eventsLock) { pendingEvents.clear(); eventGap = false; }
         if (database != null) database.close();
+        if(activeRootMode==null||activeRootMode!=requestedRoot)lastReconcileElapsed=0;
         activeRootMode = requestedRoot;
         rootPaths = selectedRoots(requestedRoot);
         database = new Database(context, requestedRoot, databasePrefix);
@@ -1658,7 +1700,7 @@ public final class FileIndex {
     private void publish(boolean scanning, int scanned, int denied, int total, String status, String error) {
         // A foreground service must remain alive through cache preparation and scan commit.
         State next = new State(snapshot, scanning || scanQueued.get() || scopeScanPending.get(), loaded, scanned, denied, observers.size(), total,
-                lastScanMillis, scanDurationMillis, status, error, scanning ? discoveredItems : snapshot.size());
+                lastScanMillis, scanDurationMillis, status, error, scanning ? discoveredItems : snapshot.size(), activeRootMode);
         state = next;
         main.post(() -> {
             for (Listener listener : listeners) listener.onChanged(next);

@@ -1,0 +1,16 @@
+<resources>
+    <string name="folder_scope_title">Choose scan folder</string>
+    <string name="folder_scope_sort">Sort</string>
+    <string name="folder_scope_sort_title">Sort folders</string>
+    <string name="folder_scope_sort_description">Sort folders, %1$s</string>
+    <string-array name="folder_scope_sort_options">
+        <item>Name A–Z</item>
+        <item>Name Z–A</item>
+        <item>Largest first</item>
+        <item>Smallest first</item>
+    </string-array>
+    <string name="folder_scope_size_pending">Size pending</string>
+    <string name="folder_scope_size_unknown">Size unknown</string>
+    <string name="folder_scope_size_indexed">%1$s indexed</string>
+    <string name="folder_scope_size_partial">%1$s+ indexed</string>
+</resources>

@@ -10,4 +10,5 @@
     <string name="browser_fullscreen_review_title">পূর্ণ স্ক্রিন চালু করবেন?</string>
     <string name="browser_fullscreen_review_text">এই পৃষ্ঠাটি পূর্ণ স্ক্রিন চালু করতে চায়। বের হওয়ার বোতাম এবং ওয়েবসাইটের নাম দেখা যাবে।</string>
     <string name="browser_fullscreen_review_allow">পূর্ণ স্ক্রিন চালু করুন</string>
+    <plurals name="browser_hls_queue_progress"><item quantity="one">%1$s · %2$d/%3$d খণ্ড · %4$s</item><item quantity="other">%1$s · %2$d/%3$d খণ্ড · %4$s</item></plurals>
 </resources>

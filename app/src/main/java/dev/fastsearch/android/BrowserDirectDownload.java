@@ -2,28 +2,18 @@ package dev.fastsearch.android;
 
 import android.content.Context;
 import android.os.StatFs;
-import java.io.BufferedInputStream;
-import java.io.Closeable;
 import java.io.EOFException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.io.RandomAccessFile;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Proxy;
-import java.net.ProxySelector;
 import java.net.Socket;
 import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
-import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import javax.net.ssl.SSLParameters;
-import javax.net.ssl.SSLSocket;
-import javax.net.ssl.SSLSocketFactory;
 
 /** Activity-bound, one-request-at-a-time, anonymous HTTPS download. Never persists URL or partial state. */
 @android.annotation.TargetApi(29)
@@ -71,7 +61,7 @@ final class BrowserDirectDownload implements AutoCloseable {
     synchronized void pause(){
         if(!pauseAvailable())return;
         pause=true;state=State.PAUSING;message="Pausing…";
-        shut(active);
+        BrowserPublicTls.shut(active);
     }
     synchronized void background(){
         if(pauseAvailable())pause();
@@ -80,7 +70,7 @@ final class BrowserDirectDownload implements AutoCloseable {
     synchronized void cancel(){
         if(finished())return;
         cancel=true;state=State.CANCELLING;message="Cancelling…";
-        shut(active);
+        BrowserPublicTls.shut(active);
         if(!running)end(State.CANCELLED,"Cancelled",true);
     }
     @Override public synchronized void close(){closed=true;cancel();}
@@ -93,7 +83,7 @@ final class BrowserDirectDownload implements AutoCloseable {
             URI target;
             synchronized(this){target=uri;}
             check();
-            try(Link socket=connect(target)){
+            try(BrowserPublicTls.Link socket=BrowserPublicTls.open(target,this::check,this::attachSocket)){
                 socket.output().write(BrowserDownloadProtocol.request(target,requested,start==0?null:identity.tag));
                 socket.output().flush();
                 BrowserDownloadProtocol.Head head=BrowserDownloadProtocol.readHead(new java.io.FilterInputStream(socket.input){
@@ -122,7 +112,7 @@ final class BrowserDirectDownload implements AutoCloseable {
 
     /** Publish a stable resumable state only after this run relinquishes its socket and worker flag. */
     private synchronized void finishTransfer(Exception failure){
-        shut(active);active=null;running=false;
+        BrowserPublicTls.shut(active);active=null;running=false;
         // Cancel may arrive while the previous transfer is unwinding, including after a pause.
         if(finished())return;
         if(cancel){
@@ -166,35 +156,8 @@ final class BrowserDirectDownload implements AutoCloseable {
         if(System.nanoTime()-deadline>=0)throw new SocketTimeoutException("Direct request timed out.");
     }
 
-    private Link connect(URI target)throws Exception{
-        if(target==null)throw BrowserDownloadProtocol.reject("Missing download address.");
-        ProxySelector proxies=ProxySelector.getDefault();
-        List<Proxy> choices=proxies==null?null:proxies.select(target);
-        if(choices!=null)for(Proxy proxy:choices)if(proxy!=null&&proxy.type()!=Proxy.Type.DIRECT)
-            throw BrowserDownloadProtocol.reject("This network uses a proxy. Choose Android download instead.");
-        InetAddress[] addresses=InetAddress.getAllByName(target.getHost());
-        if(addresses.length==0||addresses.length>32)throw BrowserDownloadProtocol.reject("Couldn’t verify a public server address.");
-        for(InetAddress address:addresses)if(!BrowserDownloadProtocol.publicAddress(address))
-            throw BrowserDownloadProtocol.reject("The address is not a public HTTPS server.");
-        Socket raw=new Socket(Proxy.NO_PROXY);
-        synchronized(this){try{check();active=raw;}catch(IOException stopped){shut(raw);throw stopped;}}
-        SSLSocket tls=null;
-        try{
-            // Connect to exactly the vetted address; validation isn't a separate, racy DNS lookup.
-            raw.connect(new InetSocketAddress(addresses[0],443),6500);
-            raw.setSoTimeout(6500);check();
-            SSLSocketFactory factory=(SSLSocketFactory)SSLSocketFactory.getDefault();
-            tls=(SSLSocket)factory.createSocket(raw,target.getHost(),443,true);
-            SSLParameters params=tls.getSSLParameters();
-            params.setEndpointIdentificationAlgorithm("HTTPS");
-            tls.setSSLParameters(params);
-            java.util.ArrayList<String> secure=new java.util.ArrayList<>();
-            for(String version:tls.getSupportedProtocols())
-                if("TLSv1.3".equals(version)||"TLSv1.2".equals(version))secure.add(version);
-            if(secure.isEmpty())throw new IOException("TLS 1.2 or newer is required.");
-            tls.setEnabledProtocols(secure.toArray(new String[0]));tls.setSoTimeout(6500);tls.startHandshake();check();
-            return new Link(tls);
-        }catch(Exception failure){shut(raw);shut(tls);throw failure;}
+    private synchronized void attachSocket(Socket socket)throws IOException{
+        check();active=socket;
     }
 
     private void save()throws Exception{
@@ -208,13 +171,5 @@ final class BrowserDirectDownload implements AutoCloseable {
                 else end(State.REVIEW_DOWNLOADS,"Android could not confirm the final file. Check Downloads.",true);
             }
         }
-    }
-    private static void shut(Closeable close){if(close!=null)try{close.close();}catch(IOException ignored){}}
-    private static final class Link implements AutoCloseable{
-        final SSLSocket socket;
-        final BufferedInputStream input;
-        Link(SSLSocket socket)throws IOException{this.socket=socket;input=new BufferedInputStream(socket.getInputStream(),32*1024);}
-        java.io.OutputStream output()throws IOException{return socket.getOutputStream();}
-        @Override public void close(){shut(socket);}
     }
 }

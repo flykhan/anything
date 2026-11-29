@@ -38,4 +38,5 @@
     <string name="cleaner_review_unchanged">কোনো ফাইল বদলায়নি।</string>
     <string name="cleaner_review_system_error">Android ট্র্যাশ খোলা যায়নি। কোনো ফাইল বদলায়নি।</string>
     <string name="cleaner_review_busy">ক্লিনার এখন ব্যস্ত। কোনো ফাইল বদলায়নি।</string>
+    <plurals name="cleaner_result_group_copies"><item quantity="one">%1$s · %2$s কপি</item><item quantity="other">%1$s · %2$s কপি</item></plurals>
 </resources>

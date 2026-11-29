@@ -52,6 +52,7 @@ public final class UiProbe extends Instrumentation {
     private boolean quickPopupOnly,navigationViaTap,holdEdgeOnly,menuDragOnly,ambientOnly,pullOnly,filterGridOnly,previewWindowsOnly,gridSelectionOnly;
     private boolean mapStressOnly,mapMillionOnly,analysisOnly;
     private Map<String, ?> savedUi, savedClipboard;
+    private boolean cleanerScopeOnly;
     private final StringBuilder report = new StringBuilder();
 
     @Override public void onCreate(Bundle args) { super.onCreate(args); pinchOnly=args!=null&&"true".equals(args.getString("pinchOnly"));
@@ -64,7 +65,8 @@ public final class UiProbe extends Instrumentation {
         freshnessOnly=args!=null&&"true".equals(args.getString("freshnessOnly"));
         mapMillionOnly=args!=null&&"true".equals(args.getString("mapMillionOnly"));
         mapStressOnly=mapMillionOnly||args!=null&&"true".equals(args.getString("mapStressOnly"));
-        resultMapOnly=mapStressOnly||args!=null&&"true".equals(args.getString("resultMapOnly"));
+        cleanerScopeOnly=args!=null&&"true".equals(args.getString("cleanerScopeOnly"));
+        resultMapOnly=cleanerScopeOnly||mapStressOnly||args!=null&&"true".equals(args.getString("resultMapOnly"));
         storageOverviewOnly=args!=null&&"true".equals(args.getString("storageOverviewOnly"));
         nestedMapOnly=args!=null&&"true".equals(args.getString("nestedMapOnly"));
         mapOnly=args!=null&&"true".equals(args.getString("mapOnly"));
@@ -171,7 +173,7 @@ public final class UiProbe extends Instrumentation {
             write(new File(pictures,"Same note.txt"),"Private synthetic bravo");
         }
         index = FileIndex.forProbe(target, fixture, id); index.setRootEnabled(false);
-        if(freshnessOnly||mapStressOnly)index.setProbeLiveWatching(false);
+        if(freshnessOnly||mapStressOnly||cleanerScopeOnly)index.setProbeLiveWatching(false);
         index.startScan();
         await(() -> index.getState().loaded && !index.getState().scanning && index.getState().lastScanMillis > 0, "fixture index built");
         check(index.getState().entries.size() >= (ambientOnly||menuDragOnly||folderSizeOnly||typoOnly||gridSelectionOnly||quickPopupOnly||previewWindowsOnly||bulkDeleteOnly||freshnessOnly||navigationOnly||paneOnly||contextOnly||treeOnly||toolbarOnly||searchMenuBeforeOnly||searchMenuOnly||nestedMapOnly||storageOverviewOnly||resultMapOnly?28:70), "only bounded fixture indexed");
@@ -206,6 +208,7 @@ public final class UiProbe extends Instrumentation {
         if(storageOverviewOnly){verifyStorageOverview(documents);return;}
         if(nestedMapOnly){verifyNestedMap(documents);return;}
         if(mapStressOnly){verifyLargeResultMap();return;}
+        if(cleanerScopeOnly){verifyCleanerScopeSizes();return;}
         if(resultMapOnly){verifyResultMap(pictures);return;}
         if(mapOnly){persistentResultsAndMap(documents);shortMapBand();return;}
         check((Boolean)onMain(()->field(activity,"descending")),"descending is the default direction");
@@ -1832,6 +1835,87 @@ public final class UiProbe extends Instrumentation {
             try{if(node.getText()!=null&&node.getText().toString().startsWith(text))return true;}
             finally{node.recycle();}
         }return false;}finally{root.recycle();}
+    }
+
+    private void verifyCleanerScopeSizes()throws Exception{
+        check(target.getPackageName().endsWith(".fresh"),"Cleaner scope probe uses only its isolated app/cache");
+        File small=new File(fixture,"A Scope fixture small"),large=new File(fixture,"Z Scope fixture large");
+        check(small.mkdir()&&large.mkdir(),"create synthetic scope folders");
+        try(java.io.RandomAccessFile out=new java.io.RandomAccessFile(new File(small,"known.bin"),"rw")){out.setLength(16);}
+        try(java.io.RandomAccessFile out=new java.io.RandomAccessFile(new File(large,"known.bin"),"rw")){out.setLength(640_000);}
+        // The Activity's foreground discovery ticks independently of file observers. Give the
+        // picker its own real, isolated index so the test can prove an actually unindexed row.
+        String pickerId=id+"ScopePicker";
+        FileIndex pickerIndex=FileIndex.forProbe(target,fixture,pickerId);
+        pickerIndex.setProbeLiveWatching(false);
+        pickerIndex.setRootEnabled(false);
+        FolderPathDialog picker=null;
+        try {
+            pickerIndex.startScan();
+            String smallFile=new File(small,"known.bin").getAbsolutePath();
+            String largeFile=new File(large,"known.bin").getAbsolutePath();
+            await(()->pickerIndex.getState().lastScanMillis>0&&!pickerIndex.getState().scanning
+                    &&pickerIndex.getState().entries.stream().anyMatch(e->e.pathEquals(smallFile)&&e.size==16)
+                    &&pickerIndex.getState().entries.stream().anyMatch(e->e.pathEquals(largeFile)&&e.size==640_000),
+                    "synthetic size rows committed with the actual fixture sizes");
+            File newFolder=new File(fixture,"M Scope fixture not indexed");
+            check(newFolder.mkdir(),"a live folder not in the isolated index exists");
+            check(pickerIndex.getState().entries.stream().noneMatch(e->e.pathEquals(newFolder.getAbsolutePath())),
+                    "new folder is absent from the committed index, not merely zero bytes");
+            java.util.concurrent.atomic.AtomicReference<String> chosen=new java.util.concurrent.atomic.AtomicReference<>();
+            String root=fixture.getAbsolutePath();
+            FolderPathDialog shown=onMain(()->{
+                FolderPathDialog dialog=new FolderPathDialog(activity,pickerIndex,"Choose scan folder",root,value->value,
+                        chosen::set,()->{},java.util.Collections.singletonMap(root,"Test storage"),
+                        value->value.equals(root)||value.startsWith(root+"/"),false,true,false).withIndexedSizes();
+                dialog.show();return dialog;
+            });
+            picker=shown;
+            await(()->onMain(()->!(Boolean)field(shown,"sizesPending")
+                    &&scopeRows(shown).contains(newFolder.getName())),"folder rows usable with size index and an unknown folder");
+            int beforeSmall=onMain(()->scopeRows(shown).indexOf(small.getName()));
+            int beforeLarge=onMain(()->scopeRows(shown).indexOf(large.getName()));
+            check(beforeSmall>=0&&beforeLarge>beforeSmall,"name order initially");
+            long[] totals=onMain(()->{
+                FolderScopeSizes sizes=(FolderScopeSizes)field(shown,"sizes");
+                return new long[]{sizes.bytes(small.getPath()),sizes.bytes(large.getPath()),sizes.bytes(newFolder.getPath())};
+            });
+            check(java.util.Arrays.equals(totals,new long[]{16,640_000,FolderScopeSizes.UNKNOWN}),
+                    "known totals and unknown size distinct: "+java.util.Arrays.toString(totals));
+            check(onMain(()->{
+                LinearLayout toolbar=(LinearLayout)field(shown,"toolbar");
+                return toolbar.indexOfChild((View)field(shown,"mode"))+1
+                        ==toolbar.indexOfChild((View)field(shown,"sizeSort"));
+            }),"Sort is immediately beside Type path");
+            runOnMainSync(()->((View)field(shown,"sizeSort")).performClick());
+            clickText(activity.getResources().getStringArray(R.array.folder_scope_sort_options)[2]);
+            List<String> sorted=onMain(()->scopeRows(shown));
+            check(sorted.indexOf(large.getName())<sorted.indexOf(small.getName())
+                    &&sorted.indexOf(newFolder.getName())>sorted.indexOf(small.getName()),"size sort known largest to smallest then unknown");
+            runOnMainSync(()->{
+                ((View)field(shown,"mode")).performClick();
+                ((EditText)field(shown,"path")).setText(large.getAbsolutePath());
+            });
+            runOnMainSync(()->((android.app.AlertDialog)field(shown,"dialog"))
+                    .getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick());
+            await(()->large.getAbsolutePath().equals(chosen.get()),"typed folder still validates and opens exact scope");
+        } finally {
+            if(picker!=null){FolderPathDialog closing=picker;runOnMainSync(closing::dismiss);}
+            pickerIndex.shutdown();
+            if(!pickerIndex.awaitShutdown(15_000))throw new java.io.IOException("Picker fixture index did not stop");
+            target.deleteDatabase(pickerId+"-root-filenames.db");
+            target.deleteDatabase(pickerId+"-shared-filenames.db");
+            target.deleteSharedPreferences(pickerId+"-filename-index");
+        }
+    }
+
+    private static List<String> scopeRows(FolderPathDialog picker){
+        List<String> names=new ArrayList<>();
+        for(Object value:(List<?>)field(picker,"treeRows")){
+            FolderTree.Row row=(FolderTree.Row)value;
+            if(row.node!=null)names.add(row.node.name);
+        }
+        return names;
     }
 
     private void verifyAnalysis(File documents,File pictures)throws Exception{

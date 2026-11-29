@@ -1,0 +1,16 @@
+<resources>
+    <string name="folder_scope_title">স্ক্যানের ফোল্ডার বেছে নিন</string>
+    <string name="folder_scope_sort">সাজান</string>
+    <string name="folder_scope_sort_title">ফোল্ডার সাজান</string>
+    <string name="folder_scope_sort_description">ফোল্ডার সাজান, %1$s</string>
+    <string-array name="folder_scope_sort_options">
+        <item>নাম: ঊর্ধ্বক্রম</item>
+        <item>নাম: অধঃক্রম</item>
+        <item>বড় থেকে ছোট</item>
+        <item>ছোট থেকে বড়</item>
+    </string-array>
+    <string name="folder_scope_size_pending">আকার জানা হচ্ছে</string>
+    <string name="folder_scope_size_unknown">আকার অজানা</string>
+    <string name="folder_scope_size_indexed">%1$s (সূচি অনুযায়ী)</string>
+    <string name="folder_scope_size_partial">%1$s+ (সূচি অনুযায়ী)</string>
+</resources>

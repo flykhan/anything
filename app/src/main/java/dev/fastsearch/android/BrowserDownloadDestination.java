@@ -39,10 +39,14 @@ final class BrowserDownloadDestination implements AutoCloseable {
     private boolean newlyEmpty,verified,committed;
 
     static BrowserDownloadDestination reserve(Context context,String filename)throws IOException{
+        return reserve(context,filename,"application/octet-stream");
+    }
+
+    static BrowserDownloadDestination reserve(Context context,String filename,String mime)throws IOException{
         ContentResolver resolver=context.getContentResolver();
         ContentValues values=new ContentValues();
         values.put(MediaStore.MediaColumns.DISPLAY_NAME,filename);
-        values.put(MediaStore.MediaColumns.MIME_TYPE,"application/octet-stream");
+        values.put(MediaStore.MediaColumns.MIME_TYPE,mime);
         values.put(MediaStore.MediaColumns.RELATIVE_PATH,PATH);
         values.put(MediaStore.MediaColumns.IS_PENDING,1);
         Uri item=resolver.insert(COLLECTION,values);
@@ -60,14 +64,24 @@ final class BrowserDownloadDestination implements AutoCloseable {
     Uri uri(){return item;}
     String displayName(){return display;}
 
-    void verifyCopy(File stage,long size,BrowserDownloadProtocol.Gate gate)throws Exception{
-        if(verified||committed||stage==null||size<0||size>BrowserDownloadProtocol.MAX_BYTES)
-            throw new IOException("Invalid private download stage.");
-        gate.check();assertPending();
+    /** Pin a proven empty pending item immediately, before the next cancellable copy step. */
+    void prepareOwnedEmpty()throws Exception{
+        assertPending();
         // rw never truncates a file. Refuse anything other than the newly allocated empty inode.
         if(pinned!=null)throw new IOException("This pending file was already opened.");
         pinned=resolver.openFileDescriptor(item,"rw");
         if(pinned==null)throw new IOException("Android Downloads could not open its pending file.");
+        StructStat initial=Os.fstat(pinned.getFileDescriptor());
+        if(!regular(initial)||initial.st_size!=0)throw new IOException("The output was not a new empty Downloads file.");
+        assertPending();newlyEmpty=true;
+    }
+
+    void verifyCopy(File stage,long size,BrowserDownloadProtocol.Gate gate)throws Exception{
+        if(verified||committed||stage==null||size<0||size>BrowserDownloadProtocol.MAX_BYTES)
+            throw new IOException("Invalid private download stage.");
+        gate.check();assertPending();
+        if(pinned==null)prepareOwnedEmpty();
+        if(!newlyEmpty)throw new IOException("The pending Downloads identity was not proven.");
         ParcelFileDescriptor fd=pinned;
         try(FileInputStream source=new FileInputStream(stage)){
             StructStat original=Os.fstat(fd.getFileDescriptor());
@@ -77,7 +91,7 @@ final class BrowserDownloadDestination implements AutoCloseable {
                 throw new IOException("The output was not a new empty Downloads file.");
             MessageDigest expected=MessageDigest.getInstance("SHA-256"),actual=MessageDigest.getInstance("SHA-256");
             byte[] buffer=new byte[64*1024];
-            assertPending();newlyEmpty=true;
+            assertPending();
             try(ParcelFileDescriptor.AutoCloseOutputStream sink=new ParcelFileDescriptor.AutoCloseOutputStream(
                     ParcelFileDescriptor.dup(fd.getFileDescriptor()))){
                 for(long written=0;written<size;){

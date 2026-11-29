@@ -147,21 +147,29 @@ public final class FileOperationWorker {
         Set<String> identities=new HashSet<>();
         // Validate all confirmed top-level identities before removing the first item.
         for(int i=0;i<entries.length();i++){control.check(true);JSONObject item=entries.getJSONObject(i);String path=requirePath(item.getString("path"));
-            try(Pinned source=Pinned.absolute(path,item.getBoolean("directory"))){verify(item,source.stat);protectSource(path,source.stat,true);
+            try(Pinned source=Pinned.absolute(path,item.getBoolean("directory"))){verify(item,source.stat);verifyCleanerRevision(source.stat,item.optString("cleanerRevision",null));protectSource(path,source.stat,true);
                 if(!identities.add(source.stat.st_dev+":"+source.stat.st_ino))throw new IOException("The selection contains duplicate filesystem items.");}}
         for(int i=0;i<entries.length();i++){control.check(true);JSONObject item=entries.getJSONObject(i);String path=requirePath(item.getString("path"));
             try (Pinned parent = Pinned.absolute(parent(path), true)) {
                 String name = basename(path);
                 try (Pinned source = Pinned.raw(parent.proc() + "/" + name, item.getBoolean("directory"))) {
                     verify(item, source.stat);
+                    String cleanerRevision=item.optString("cleanerRevision",null);
+                    verifyCleanerRevision(source.stat,cleanerRevision);
                     protectSource(path, source.stat, true);
-                    deleteNode(parent, name, source.stat, source.stat.st_dev, 0);
+                    deleteNode(parent, name, source.stat, source.stat.st_dev, 0,cleanerRevision);
                 }
             }
             completed.put(i);emit(new JSONObject().put("event","progress").put("completed",completed.length()).put("total",entries.length()).put("completedIndices",completed));}
     }
 
-    private void deleteNode(Pinned parent,String name,StructStat expected,long device,int depth)throws Exception{
+    private static void verifyCleanerRevision(StructStat stat,String expected)throws IOException{
+        if(expected!=null&&(!OsConstants.S_ISREG(stat.st_mode)||stat.st_nlink!=1
+                ||!expected.equals(RootFileProvider.identity(stat))))
+            throw new IOException("A Cleaner file changed. Scan again before deleting.");
+    }
+
+    private void deleteNode(Pinned parent,String name,StructStat expected,long device,int depth,String cleanerRevision)throws Exception{
         control.check(false);if(depth>MAX_DEPTH)throw new IOException("The folder is deeper than the supported 128 levels. Some contents may already have been deleted.");
         requireName(name);String path=parent.proc()+"/"+name;StructStat current=Os.lstat(path);
         if(!sameIdentity(expected,current))throw new IOException("An item changed during deletion. Remaining items were retained.");
@@ -171,10 +179,16 @@ public final class FileOperationWorker {
                 if(!sameIdentity(current,directory.stat))throw new IOException("A folder changed during deletion.");
                 try(DirectoryStream<Path> children=Files.newDirectoryStream(Paths.get(directory.proc()))){
                     for(Path child:children){control.check(false);String childName=child.getFileName().toString();requireName(childName);
-                        deleteNode(directory,childName,Os.lstat(directory.proc()+"/"+childName),device,depth+1);}}
+                        deleteNode(directory,childName,Os.lstat(directory.proc()+"/"+childName),device,depth+1,null);}}
             }
             control.check(false);if(!sameIdentity(current,Os.lstat(path)))throw new IOException("A folder changed during deletion.");Os.remove(path);
-        }else{control.check(false);if(!sameIdentity(current,Os.lstat(path)))throw new IOException("An item changed during deletion.");Os.remove(path);}
+        }else{
+            control.check(false);
+            StructStat latest=Os.lstat(path);
+            if(!sameIdentity(current,latest))throw new IOException("An item changed during deletion.");
+            verifyCleanerRevision(latest,cleanerRevision);
+            Os.remove(path);
+        }
         changed=true;
     }
 

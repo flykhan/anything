@@ -72,6 +72,8 @@ javac --release 8 -Xlint:all,-options -d app/build/preview-test-classes app/src/
 java -cp app/build/preview-test-classes dev.fastsearch.android.FolderTreeTest
 javac --release 8 -Xlint:all,-options -d app/build/preview-test-classes core/src/main/java/dev/fastsearch/core/FileEntry.java app/src/main/java/dev/fastsearch/android/StorageMapData.java app/src/test/java/dev/fastsearch/android/StorageMapDataTest.java
 java -cp app/build/preview-test-classes dev.fastsearch.android.StorageMapDataTest
+javac --release 8 -Xlint:all,-options -cp app/build/preview-test-classes -d app/build/preview-test-classes app/src/main/java/dev/fastsearch/android/FolderScopeSizes.java app/src/test/java/dev/fastsearch/android/FolderScopeSizesTest.java
+java -cp app/build/preview-test-classes dev.fastsearch.android.FolderScopeSizesTest
 javac --release 8 -Xlint:all,-options -cp app/build/preview-test-classes -d app/build/preview-test-classes app/src/main/java/dev/fastsearch/android/AnalysisFence.java app/src/test/java/dev/fastsearch/android/AnalysisFenceTest.java
 java -cp app/build/preview-test-classes dev.fastsearch.android.AnalysisFenceTest
 javac --release 8 -Xlint:all,-options -d app/build/preview-test-classes app/src/main/java/dev/fastsearch/android/UpdateRoute.java app/src/test/java/dev/fastsearch/android/UpdateRouteTest.java

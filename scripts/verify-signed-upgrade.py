@@ -8,11 +8,11 @@ import subprocess
 
 from signing_identity import PUBLISHED_CERT
 from release_manifest import BROWSER_FLAG, PUBLIC_PACKAGE, parse_aapt_manifest, verify_manifest
-BASE_CODE = 5
+BASE_CODE = 6
 BASE_NAME = '1.0.3'
 BASE = {
-    'standard': 'c329643837d8ebe9ea78fac60262172804cba5f7fbce1e5f37636786ea45ad65',
-    'sms': '48a9a87d3e71cd2f28a78a5b2abcdfaf2bbc23cb0acdf0936eda381700dadb38',
+    'standard': '66ac9f8faa8127fb160da61018bfbab1eebfb1029ef059dc20451be29d1e688c',
+    'sms': 'fd64982e213b0a16ae50b381c458dacb96fec59f7cc268b413f4b3dfced19ab9',
 }
 
 def run(tool, *args):

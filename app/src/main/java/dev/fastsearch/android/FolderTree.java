@@ -2,6 +2,8 @@ package dev.fastsearch.android;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -89,19 +91,27 @@ final class FolderTree {
         return path;
     }
 
-    List<Row> rows() {
+    List<Row> rows() { return rows(null); }
+
+    List<Row> rows(Comparator<Node> siblings) {
         ArrayList<Row> rows = new ArrayList<>();
-        for (Node root : roots) append(rows, root);
+        for (Node root : roots) append(rows, root, siblings);
         return rows;
     }
 
-    private void append(List<Row> rows, Node node) {
+    private void append(List<Row> rows, Node node, Comparator<Node> siblings) {
         if (rows.size() >= MAX_ROWS) return;
         rows.add(new Row(node, node.depth, ""));
         if (!node.expanded) return;
-        for (Node child : node.children.values()) {
+        Collection<Node> children = node.children.values();
+        if (siblings != null && children.size() > 1) {
+            ArrayList<Node> ordered = new ArrayList<>(children);
+            ordered.sort(siblings);
+            children = ordered;
+        }
+        for (Node child : children) {
             if (rows.size() >= MAX_ROWS) break;
-            append(rows, child);
+            append(rows, child, siblings);
         }
         if (rows.size() >= MAX_ROWS) return;
         if (node.loading) rows.add(new Row(null, node.depth + 1, "Reading folders…"));

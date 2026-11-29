@@ -149,6 +149,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     private float pinchScale=1,screenOffsetX,screenOffsetY;
     private boolean mixedDeviceSearch;
     private boolean descending,initialRequested,waitingPermission,searchRunning,showHidden,reportedFullyDrawn;
+    private boolean indexScopePermission;
     private boolean matchCase,wholeWord,matchPath,regex,selectionMode,allSelected;
     private boolean tolerateTypos,typoResults;
     private String provisionalSearchKey;
@@ -457,7 +458,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
     }
     private boolean mainResumed;
     @Override protected void onResume(){super.onResume();mainResumed=true;if(waitingPermission){waitingPermission=false;
-        if(isDeviceCategory(category.getSelectedItemPosition()))runSearch();else if(isFolderView())updateFiles();else if(FileIndex.hasAccess(this))startIndexing();}}
+        boolean scopeSwitch=indexScopePermission;indexScopePermission=false;
+        if(scopeSwitch&&FileIndex.hasAccess(this))startIndexing(true);
+        else if(isDeviceCategory(category.getSelectedItemPosition()))runSearch();else if(isFolderView())updateFiles();else if(FileIndex.hasAccess(this))startIndexing();}}
     @Override protected void onPause(){mainResumed=false;super.onPause();}
     // Android 13+ uses the registered platform callback; this handles Android 8-12.
     @android.annotation.SuppressLint("GestureBackNavigation")
@@ -1922,8 +1925,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         saveBrowseLocation();
     }
     private void switchStorage(boolean root){if(root==index.isRootEnabled())return;leaveAnalysis();clearResultRows();clearSelection();rootHome=null;overviewVolumeRoot=null;folderHistory.clear();browseRestore=null;
-        folderScope=null;index.setRootEnabled(root);if(isFileManager())folderScope=internalStoragePath();
-        initialRequested=true;runSearch();saveBrowseLocation();startIndexing();}
+        folderScope=null;index.setRootEnabled(root);adapter.notifyDataSetChanged();if(isFileManager())folderScope=internalStoragePath();
+        initialRequested=true;runSearch();saveBrowseLocation();startIndexing(true);}
     private void openFileSettings(){try{startActivity(new Intent(Build.VERSION.SDK_INT>=30?Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION:Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}catch(Exception failure){startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}}
     private void offerFileAccess(){
         if(!BuildConfig.DEBUG||!permissionProbe||probeIndex==index||isFinishing()||index.isRootEnabled()||FileIndex.hasAccess(this)
@@ -1933,24 +1936,31 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                 .setMessage("Allow file access to find files and folders on this device.")
                 .setPositiveButton("Continue",(dialog,which)->startIndexing()).setNegativeButton("Later",null).show();
     }
-    private void startIndexing(){initialRequested=true;
-        if(BuildConfig.DEBUG&&probeIndex==index){index.refresh();return;}
-        if(!index.isRootEnabled()&&!FileIndex.hasAccess(this)){waitingPermission=true;
+    private void startIndexing(){startIndexing(false);}
+    private void startIndexing(boolean scopeSwitch){initialRequested=true;
+        if(BuildConfig.DEBUG&&probeIndex==index){if(scopeSwitch)index.refreshStorageScope();else index.refresh();return;}
+        if(!index.isRootEnabled()&&!FileIndex.hasAccess(this)){indexScopePermission=scopeSwitch;waitingPermission=Build.VERSION.SDK_INT>=30;
         if(Build.VERSION.SDK_INT>=30)openFileSettings();else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE},10);return;}
         if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED
                 &&!prefs.getBoolean("askedNotifications",false)){
-            prefs.edit().putBoolean("askedNotifications",true).apply();
+            indexScopePermission=scopeSwitch;prefs.edit().putBoolean("askedNotifications",true).apply();
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},32);return;
         }
         if(BuildConfig.DEBUG&&permissionProbe)return;
-        try{startForegroundService(new Intent(this,IndexService.class));}catch(Exception failure){showError("Could not start indexing: "+failure.getMessage());}}
+        Intent request=new Intent(this,IndexService.class);
+        if(scopeSwitch)request.setAction(IndexService.STORAGE_SWITCH);
+        indexScopePermission=false;
+        try{startForegroundService(request);}catch(Exception failure){showError("Could not start indexing: "+failure.getMessage());}}
     private void requestDataAccess(int kind){String permission=kind==10?Manifest.permission.READ_CONTACTS:Manifest.permission.READ_SMS;
         String asked=kind==10?"askedContacts":"askedSms";if(prefs.getBoolean(asked,false)&&!shouldShowRequestPermissionRationale(permission)){
             waitingPermission=true;startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));
         }else{prefs.edit().putBoolean(asked,true).apply();requestPermissions(new String[]{permission},kind==10?30:31);}}
     @Override public void onRequestPermissionsResult(int request,String[] permissions,int[] grants){super.onRequestPermissionsResult(request,permissions,grants);
-        if(request==10&&FileIndex.hasAccess(this))startIndexing();else if(request==32)startIndexing();else if(request==30||request==31)runSearch();}
-    @Override public void onChanged(FileIndex.State next){boolean changed=state.scanning!=next.scanning;state=next;
+        if(request==10||request==32){
+            boolean scopeSwitch=indexScopePermission;indexScopePermission=false;
+            if(request==32||FileIndex.hasAccess(this))startIndexing(scopeSwitch);
+        }else if(request==30||request==31)runSearch();}
+    @Override public void onChanged(FileIndex.State next){if(!index.isCurrentStorage(next))return;boolean changed=state.scanning!=next.scanning;state=next;
         updateRefreshControl();
         if(next.scanning){initialRequested=true;if(!isFolderView())status.setText(next.status.startsWith("Updating")?next.status:"Indexing "+format(next.discoveredItems));}
         if(next.error!=null&&!next.error.isEmpty())showError(next.error);
@@ -2134,9 +2144,11 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         String input=folderMap?"":incomingName?IncomingFile.literalNameQuery(incomingSearchName):query.getText().toString(),scope=folderMap?mapScope():isDeviceCategory(kind)?null:folderScope,extension=folderMap?null:subtype;
         if(rootWatchCancellation!=null&&((!folderMap&&!manager)||rootWatchMap!=map||!Objects.equals(rootWatchScope,scope)))cancelRootWatch();
 
-        SearchQuery.Options opts=incomingName?new SearchQuery.Options():options();List<FileEntry> entries=state.entries;
+        boolean rootMode=index.isRootEnabled(),loadedScope=index.isCurrentStorage(state)&&state.loaded;
+        SearchQuery.Options opts=incomingName?new SearchQuery.Options():options();
+        List<FileEntry> entries=loadedScope?state.entries:Collections.emptyList();
         boolean fileSearch = !manager && !map && kind < 9 && analysisFolder==null;
-        String searchKey = incomingAnalysis==null&&fileSearch&&!incomingName&&field!=RecentFiles.SORT ? new JSONArray().put(index.isRootEnabled()).put(kind).put(types)
+        String searchKey = incomingAnalysis==null&&fileSearch&&!incomingName&&field!=RecentFiles.SORT ? new JSONArray().put("scoped-v2").put(rootMode).put(kind).put(types)
                 .put(field).put(reverse).put(includeHidden).put(input).put(scope).put(extension)
                 .put(opts.matchCase).put(opts.wholeWord).put(opts.matchPath).put(opts.regex).put(opts.tolerateTypos).toString() : null;
         if (saveSearchRows != null) ui.removeCallbacks(saveSearchRows);
@@ -2152,9 +2164,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         subtypeButton.setContentDescription(subtype==null?"File extensions":"File extension: "+(subtype.isEmpty()?"No extension":subtype));
         updateSearchControls();
         if(pending!=null)pending.cancel(true);searches.purge();if(deviceCancellation!=null)deviceCancellation.cancel();
-        if (fileSearch && !state.loaded && !selectionMode) {
+        if (fileSearch && !loadedScope && !selectionMode) {
             searchRunning = false;
-            if (searchKey!=null&&provisionalSearchKey == null && (index.isRootEnabled() || FileIndex.hasAccess(this))) {
+            if (searchKey!=null&&provisionalSearchKey == null && (rootMode || FileIndex.hasAccess(this))) {
                 List<FileEntry> saved = SavedSearchRows.read(prefs, searchKey);
                 if (!saved.isEmpty()) {
                     provisionalSearchKey = searchKey;
@@ -2169,9 +2181,9 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         }
         final CancellationSignal cancellation=new CancellationSignal();deviceCancellation=cancellation;searchRunning=true;refreshResults=refreshViewport;
         List<FileEntry> previousRows=adapter.items;
-        if(resultMap)status.setText(state.loaded?"Mapping indexed results…":"Loading index…");
+        if(resultMap)status.setText(loadedScope?"Mapping indexed results…":"Loading index…");
         else if(map)status.setText(mapTotalBytes>0?size(mapTotalBytes)+" • Checking storage…":"Checking storage…");
-        else if(adapter.items.isEmpty()&&kind<9)status.setText(state.loaded||manager?"Loading results…":"Loading index…");
+        else if(adapter.items.isEmpty()&&kind<9)status.setText(loadedScope||manager?"Loading results…":"Loading index…");
         mixedDeviceSearch=incomingAnalysis==null&&field!=RecentFiles.SORT&&!manager&&!map&&kind==0&&types==0&&scope==null&&input.trim().length()>=2&&!regex&&!input.contains(":")&&!input.contains("|");
         boolean combined=mixedDeviceSearch;boolean preserveDevices=refreshViewport&&!devicePages.isEmpty();
         List<DeviceSearch.Result> preserved=preserveDevices?adapter.devices:null;
@@ -2301,7 +2313,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             boolean sameRows=refreshViewport&&!map&&sameResults(previousRows,found);
             final boolean similarNames=usedTypoFallback;
             final long matches=count,elapsed=(System.nanoTime()-begin)/1000000;final List<DeviceSearch.Result> deviceResults=devices;final DeviceSearch.Page firstPage=fetched;
-            ui.post(()->{if(sequence.get()!=ticket||isDestroyed())return;searchRunning=false;
+            ui.post(()->{if(sequence.get()!=ticket||isDestroyed()||rootMode!=index.isRootEnabled())return;searchRunning=false;
                 Bundle restore=browseRestore;
                 if(restore==null&&refreshViewport&&results.getChildCount()>0){
                     Bundle visible=browseLocation();
@@ -2340,8 +2352,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     ui.postDelayed(saveSearchRows, 500);
                 }
                 if(!reportedFullyDrawn&&(state.loaded||kind>=9)){reportedFullyDrawn=true;reportFullyDrawn();}
-                if(kind<9&&state.entries!=entries&&!applyingLiveRootDelta())runSearch(true,liveIdentity);});
-        }catch(android.os.OperationCanceledException|java.util.concurrent.CancellationException ignored){}catch(Exception failure){ui.post(()->{if(sequence.get()!=ticket||isDestroyed())return;searchRunning=false;
+                if(kind<9&&index.isCurrentStorage(state)&&state.loaded&&state.entries!=entries&&!applyingLiveRootDelta())runSearch(true,liveIdentity);});
+        }catch(android.os.OperationCanceledException|java.util.concurrent.CancellationException ignored){}catch(Exception failure){ui.post(()->{if(sequence.get()!=ticket||isDestroyed()||rootMode!=index.isRootEnabled())return;searchRunning=false;
             if(!refreshViewport){clearResultRows();adapter.notifyDataSetChanged();}
             showError(failure.getMessage());status.setText(manager||folderMap?"Folder unavailable":"Search unavailable");updateEmpty();});}});
         }catch(RejectedExecutionException busy){searchRunning=false;}}

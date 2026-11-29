@@ -81,6 +81,13 @@ public final class BrowserActivity extends Activity {
     private LinearLayout root, rows, directRows;
     private BrowserDirectDownload direct;
     private final Runnable directPoll=this::pollDirect;
+    private BrowserHlsJob hlsJob;
+    private BrowserHlsJob.Request hlsInspection;
+    private AppSheet hlsSheet;
+    private LinearLayout hlsRows;
+    private TextView hlsStatus;
+    private ProgressBar hlsProgress;
+    private final Runnable hlsPoll=this::pollHls;
     private FrameLayout body,viewport;
     private BrowserFullscreenGesture<PageContext> fullscreenGesture;
     private FullscreenSession fullscreen;
@@ -667,7 +674,7 @@ public final class BrowserActivity extends Activity {
         }
         @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap favicon){
             if(tab.view!=view)return;
-            if(isActive(tab,view))leaveWebFullscreen(true,false);
+            if(isActive(tab,view)){closeHlsReview();leaveWebFullscreen(true,false);}
             tab.navigationGeneration++;
             URI target=BrowserRules.browsingHttps(url);
             if(target==null){view.stopLoading();blockHandoff(tab,"This address was blocked.");return;}
@@ -701,7 +708,7 @@ public final class BrowserActivity extends Activity {
         }
         @Override public void onReceivedHttpError(WebView view,WebResourceRequest req,WebResourceResponse response){
             if(req.isForMainFrame()&&tab.view==view){
-                if(isActive(tab,view))leaveWebFullscreen(true,false);
+                if(isActive(tab,view)){closeHlsReview();leaveWebFullscreen(true,false);}
                 // Google may render its interactive verification page with a 429 response.
                 if(response.getStatusCode()!=429||!BrowserRules.googleVerification(BrowserRules.browsingHttps(req.getUrl().toString())))
                     tab.handoffBlocked=true;
@@ -713,7 +720,7 @@ public final class BrowserActivity extends Activity {
             if(tracked!=null&&url.equals(view.getUrl())){
                 if(!url.equals(tab.loadedAddress)){
                     tab.navigationGeneration++;
-                    if(isActive(tab,view)){leaveWebFullscreen(true,false);closeFind();}
+                    if(isActive(tab,view)){closeHlsReview();leaveWebFullscreen(true,false);closeFind();}
                 }
                 tab.loadedAddress=url;
                 if(tab.site!=null&&tab.site.getHost().equalsIgnoreCase(tracked.getHost())
@@ -728,7 +735,7 @@ public final class BrowserActivity extends Activity {
         @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
             if(tab.view==view){
                 tab.site=null;
-                if(isActive(tab,view)){leaveWebFullscreen(true,false);closeFind();}
+                if(isActive(tab,view)){closeHlsReview();leaveWebFullscreen(true,false);closeFind();}
                 destroyWeb(tab);
                 tabMessage(tab,"The web renderer closed. Enter a URL or search to restart it.");
             }
@@ -1100,7 +1107,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private boolean chromeSheetShowing(){
-        return fullscreenConsent!=null||(tabPicker!=null&&tabPicker.isShowing())||(pagePicker!=null&&pagePicker.isShowing())
+        return fullscreenConsent!=null||(hlsSheet!=null&&hlsSheet.isShowing())||(tabPicker!=null&&tabPicker.isShowing())||(pagePicker!=null&&pagePicker.isShowing())
                 ||(bookmarkPicker!=null&&bookmarkPicker.isShowing())||(linkPicker!=null&&linkPicker.isShowing())
                 ||(mediaPicker!=null&&mediaPicker.isShowing())||(historyPicker!=null&&historyPicker.isShowing())
                 ||(approval!=null&&approval.isShowing());
@@ -1239,6 +1246,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private void switchTab(BrowserTab tab){
+        closeHlsReview();
         leaveWebFullscreen(true,false);closeFind();showControls();
         if(active!=tab){
             chromeGeneration++;
@@ -1261,7 +1269,7 @@ public final class BrowserActivity extends Activity {
 
     private void blockHandoff(BrowserTab tab,String text){
         // A late display/commit callback may clear chrome copy, but cannot make this attempt eligible.
-        if(active==tab)leaveWebFullscreen(true,false);
+        if(active==tab){closeHlsReview();leaveWebFullscreen(true,false);}
         tab.handoffBlocked=true;tabMessage(tab,text);
     }
 
@@ -1281,7 +1289,7 @@ public final class BrowserActivity extends Activity {
     }
 
     private void beginNavigation(BrowserTab tab){
-        if(active==tab){leaveWebFullscreen(true,false);closeFind();showControls();}
+        if(active==tab){closeHlsReview();leaveWebFullscreen(true,false);closeFind();showControls();}
         tab.navigationGeneration++;
         tab.site=null;tab.draft=null;tab.pendingLink=null;tab.handoffBlocked=false;tab.submittedGoogleSearch=null;
     }
@@ -1380,6 +1388,134 @@ public final class BrowserActivity extends Activity {
         return true;
     }
 
+    private void discoverHls(PageContext context){
+        if(Build.VERSION.SDK_INT<29||!reviewablePage(context)||chromeSheetShowing())return;
+        try{
+            context.view.evaluateJavascript(BrowserHlsDiscovery.SCRIPT,result->{
+                if(!reviewablePage(context)||chromeSheetShowing())return;
+                List<URI> candidates=BrowserHlsDiscovery.parse(result);
+                AppSheet sheet=new AppSheet(this,"HLS video");
+                sheet.content.addView(sheet.text(candidates.isEmpty()
+                        ?"No public HLS playlist was declared on this page."
+                        :"Choose a public playlist to check. No video segments will be requested yet.",13,theme.muted));
+                for(int i=0;i<candidates.size();i++){
+                    URI candidate=candidates.get(i);
+                    sheetRow(sheet,(i+1)+". "+candidate.getHost()+" · "+hlsFilename(candidate),
+                            R.drawable.ic_video,GroupedSurface.position(i,candidates.size()),false,()->{
+                                sheet.dismiss();
+                                inspectHls(context,candidate,null,null);
+                            });
+                }
+                sheet.action("Done",false,false,null);
+                showHlsSheet(sheet);
+            });
+        }catch(RuntimeException unavailable){hlsNotice("Could not check this page for public HLS playlists.");}
+    }
+
+    private void inspectHls(PageContext context,URI url,BrowserHlsPlan.Playlist master,BrowserHlsPlan.Variant variant){
+        if(!reviewablePage(context))return;
+        AppSheet loading=new AppSheet(this,"Checking HLS playlist");
+        loading.content.addView(loading.text(url.getHost()+" · No video will be saved until you confirm.",13,theme.muted));
+        loading.action("Cancel",false,false,null);
+        showHlsSheet(loading);
+        hlsInspection=BrowserHlsJob.inspect(url,master,variant,(request,plan,error)->main.post(()->{
+            if(hlsInspection!=request)return;
+            boolean show=hlsSheet==loading&&loading.isShowing()&&reviewablePage(context);
+            closeHlsReview();
+            if(!show)return;
+            if(plan==null){hlsNotice(error);return;}
+            if(plan.isMaster()){
+                AppSheet variants=new AppSheet(this,"Choose HLS quality");
+                variants.content.addView(variants.text("These sizes and bitrates come from the playlist. The selected variant is checked separately.",13,theme.muted));
+                for(int i=0;i<plan.variants.size();i++){
+                    BrowserHlsPlan.Variant option=plan.variants.get(i);
+                    sheetRow(variants,hlsQuality(option),R.drawable.ic_video,GroupedSurface.position(i,plan.variants.size()),false,()->{
+                        variants.dismiss();inspectHls(context,option.uri,plan,option);
+                    });
+                }
+                variants.action("Cancel",false,false,null);
+                showHlsSheet(variants);
+            }else confirmHls(context,plan,variant);
+        }));
+    }
+
+    private void confirmHls(PageContext context,BrowserHlsPlan.Playlist plan,BrowserHlsPlan.Variant variant){
+        if(!reviewablePage(context))return;
+        AppSheet review=new AppSheet(this,"Save HLS video?");
+        String item=hlsFilename(plan.uri);
+        String stem=item.substring(0,item.length()-".m3u8".length());
+        String token=UUID.randomUUID().toString().replace("-","").substring(0,12);
+        String destination=BrowserRules.safeName(stem+".ts",token);
+        long seconds=plan.durationUs/1_000_000;
+        review.content.addView(review.text(destination,15,theme.ink));
+        review.content.addView(review.text(plan.uri.getHost()+" · "+(variant==null?"Quality not declared":hlsQuality(variant))
+                +" · "+plan.segments.size()+" segments · "+seconds+" sec",13,theme.muted));
+        review.content.addView(review.text("Saves the original MPEG-TS (.ts) video to Downloads. Transfer limit: 128 MiB. Keep Anything open; leaving cancels before final publication. Pause and resume are not available.",13,theme.muted));
+        review.action("Cancel",false,false,null);
+        review.action("Save .ts",true,false,()->{
+            if(!reviewablePage(context)||Build.VERSION.SDK_INT<29)return;
+            if((hlsJob!=null&&!hlsJob.finished())||(direct!=null&&!direct.finished())){
+                hlsNotice("Finish or cancel the active download first.");return;
+            }
+            hlsJob=new BrowserHlsJob(getApplicationContext(),plan,destination);
+            hlsJob.start();setQueue(true);
+        });
+        showHlsSheet(review);
+    }
+
+    private static String hlsQuality(BrowserHlsPlan.Variant variant){
+        String size=variant.height>0?variant.width+" × "+variant.height:"Size not declared";
+        return size+" · "+variant.bandwidth/1000.0+" kbps";
+    }
+
+    private static String hlsFilename(URI playlist){
+        String path=playlist.getPath();
+        return path.substring(path.lastIndexOf('/')+1);
+    }
+
+    private void hlsNotice(String text){
+        Toast.makeText(this,text,Toast.LENGTH_LONG).show();
+    }
+
+    private void showHlsSheet(AppSheet sheet){
+        hlsSheet=sheet;
+        sheet.setOnDismissListener(d->{if(hlsSheet==sheet)closeHlsReview();});
+        sheet.show();
+    }
+
+    private void closeHlsReview(){
+        BrowserHlsJob.Request active=hlsInspection;hlsInspection=null;
+        if(active!=null)active.cancel();
+        AppSheet shown=hlsSheet;hlsSheet=null;
+        if(shown!=null&&shown.isShowing())shown.dismiss();
+    }
+
+    private void pollHls(){
+        main.removeCallbacks(hlsPoll);
+        if(!foreground||!showingQueue||hlsRows==null)return;
+        BrowserHlsJob job=hlsJob;
+        if(job==null){hlsRows.setVisibility(View.GONE);return;}
+        String key=System.identityHashCode(job)+":"+job.state();
+        if(!key.equals(hlsRows.getTag())){
+            hlsRows.setTag(key);hlsRows.removeAllViews();hlsRows.setVisibility(View.VISIBLE);
+            hlsRows.addView(label("HLS video · MPEG-TS",theme.ink,15));
+            hlsRows.addView(label(job.name,theme.ink,15));
+            hlsStatus=label("",theme.muted,13);hlsRows.addView(hlsStatus);
+            hlsProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+            hlsProgress.setProgressTintList(ColorStateList.valueOf(theme.accent));
+            hlsProgress.setMax(job.totalSegments());
+            hlsRows.addView(hlsProgress,new LinearLayout.LayoutParams(-1,dp(5)));
+            if(job.canCancel())hlsRows.addView(button("Cancel HLS download",v->{job.cancel();pollHls();}),
+                    new LinearLayout.LayoutParams(-1,dp(48)));
+        }
+        hlsStatus.setText(getResources().getQuantityString(R.plurals.browser_hls_queue_progress,job.totalSegments(),
+                job.message(),job.completedSegments(),
+                job.totalSegments(),Formatter.formatShortFileSize(this,job.bytes())));
+        hlsProgress.setProgress(job.completedSegments());
+        hlsProgress.setVisibility(job.finished()?View.GONE:View.VISIBLE);
+        if(!job.finished())main.postDelayed(hlsPoll,400);
+    }
+
     private void inspectMedia(PageContext context){
         if(!context.stillCurrent()||chromeSheetShowing())return;
         try{
@@ -1395,7 +1531,7 @@ public final class BrowserActivity extends Activity {
 
     private void showMediaChoices(PageContext context,List<BrowserMediaChoices.Choice> choices){
         AppSheet sheet=new AppSheet(this,"Video downloads");
-        TextView note=sheet.text(choices.isEmpty()?"No supported public video file links found. Protected players, streams, and signed or session-only links are not available here."
+        TextView note=sheet.text(choices.isEmpty()?"No supported direct video files were declared. You can check public HLS playlists separately."
                 :"Pick a file to review. If the playing video has a direct public file link, it appears first. Quality labels come from the page.",13,theme.muted);
         note.setPaddingRelative(dp(8),dp(4),dp(8),dp(12));sheet.content.addView(note);
         for(int i=0;i<choices.size();i++){
@@ -1423,6 +1559,10 @@ public final class BrowserActivity extends Activity {
             LinearLayout.LayoutParams spacing=new LinearLayout.LayoutParams(-1,-2);spacing.bottomMargin=dp(2);
             sheet.content.addView(row,spacing);
         }
+        if(Build.VERSION.SDK_INT>=29&&reviewablePage(context))
+            sheetRow(sheet,"Check HLS playlists",R.drawable.ic_video,GroupedSurface.SINGLE,false,()->{
+                sheet.dismiss();discoverHls(context);
+            });
         sheet.action("Done",false,false,null);
         mediaPicker=sheet;
         sheet.setOnDismissListener(d->{if(mediaPicker==sheet)mediaPicker=null;});
@@ -1517,7 +1657,9 @@ public final class BrowserActivity extends Activity {
 
     private void startDirect(URI uri,String name){
         if(!foreground||Build.VERSION.SDK_INT<29)return;
-        if(direct!=null&&!direct.finished()){message("Cancel or finish the current direct download first.");return;}
+        if((direct!=null&&!direct.finished())||(hlsJob!=null&&!hlsJob.finished())){
+            message("Cancel or finish the active download first.");return;
+        }
         if(direct!=null)direct.close();
         direct=new BrowserDirectDownload(getApplicationContext(),uri,name);
         direct.start();setQueue(true);
@@ -1581,12 +1723,12 @@ public final class BrowserActivity extends Activity {
 
     private void setQueue(boolean enabled){
         leaveWebFullscreen(true,false);closeFind();showControls();
-        if(showingQueue!=enabled)chromeGeneration++;
+        if(showingQueue!=enabled){closeHlsReview();chromeGeneration++;}
         showingQueue=enabled;queue.setVisibility(enabled?View.VISIBLE:View.GONE);
         progress.setVisibility(View.GONE);
         if(web!=null){web.setVisibility(enabled?View.GONE:View.VISIBLE);if(enabled)web.onPause();else web.onResume();}
-        main.removeCallbacks(poll);main.removeCallbacks(directPoll);
-        if(enabled){message("");if(directRows==null)renderQueue(lastQueue);refreshDownloads();pollDirect();}
+        main.removeCallbacks(poll);main.removeCallbacks(directPoll);main.removeCallbacks(hlsPoll);
+        if(enabled){message("");if(directRows==null)renderQueue(lastQueue);refreshDownloads();pollDirect();pollHls();}
         else message(active.notice);
         refreshBrowserBack();
     }
@@ -1639,7 +1781,9 @@ public final class BrowserActivity extends Activity {
         rows.addView(heading,headSpace);
         directRows=new LinearLayout(this);directRows.setOrientation(LinearLayout.VERTICAL);
         directRows.setPadding(0,0,0,dp(12));rows.addView(directRows);
-        pollDirect();
+        hlsRows=new LinearLayout(this);hlsRows.setOrientation(LinearLayout.VERTICAL);
+        hlsRows.setPadding(0,0,0,dp(12));rows.addView(hlsRows);
+        pollDirect();pollHls();
         Button system=button("Open Android downloads",v->{
             try{startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));}
             catch(RuntimeException unavailable){message("This device doesn't have a system Downloads screen.");}
@@ -1726,7 +1870,7 @@ public final class BrowserActivity extends Activity {
     @Override protected void onResume(){
         super.onResume();foreground=true;
         if(web!=null&&!showingQueue)web.onResume();
-        if(showingQueue){refreshDownloads();pollDirect();}
+        if(showingQueue){refreshDownloads();pollDirect();pollHls();}
     }
 
     @Override public void onWindowFocusChanged(boolean focused){
@@ -1737,7 +1881,9 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onPause(){
         leaveWebFullscreen(true,false);closeFind();showControls();
-        chromeGeneration++;foreground=false;main.removeCallbacks(poll);main.removeCallbacks(directPoll);
+        closeHlsReview();
+        chromeGeneration++;foreground=false;main.removeCallbacks(poll);main.removeCallbacks(directPoll);main.removeCallbacks(hlsPoll);
+        if(hlsJob!=null)hlsJob.cancel();
         if(direct!=null)direct.background();
         if(web!=null)web.onPause();
         if(approval!=null)approval.dismiss();
@@ -1808,6 +1954,8 @@ public final class BrowserActivity extends Activity {
         if(approval!=null)approval.dismiss();
         if(main!=null)main.removeCallbacksAndMessages(null);
         if(direct!=null)direct.close();
+        closeHlsReview();
+        if(hlsJob!=null)hlsJob.cancel();
         if(tabPicker!=null)tabPicker.dismiss();
         if(pagePicker!=null)pagePicker.dismiss();
         if(bookmarkPicker!=null)bookmarkPicker.dismiss();

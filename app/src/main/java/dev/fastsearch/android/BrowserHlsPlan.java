@@ -21,9 +21,10 @@ import java.util.Set;
  */
 final class BrowserHlsPlan {
     static final int MAX_PLAYLIST_BYTES=256*1024, MAX_SEGMENTS=1024, MAX_VARIANTS=16;
-    private static final int MAX_LINES=2*MAX_SEGMENTS+16, MAX_LINE=2048;
+    private static final int MAX_CAPTURED_SEGMENTS=8192, MAX_LINE=2048;
     private static final long SECOND=1_000_000L, MAX_DURATION_US=2*60*60*SECOND;
     private static final String ALLOWED_PATH="[-A-Za-z0-9._~/]+";
+    private static final String CAPTURED_PATH="[-A-Za-z0-9._~!$&'()*+,=:@/]+";
 
     enum Why { ADDRESS, FORMAT, UNSUPPORTED, PROTECTED, LIVE, LIMIT }
     static final class Rejected extends Exception {
@@ -52,11 +53,13 @@ final class BrowserHlsPlan {
         final List<Variant> variants;
         final List<Segment> segments;
         final long durationUs;
-        private Playlist(URI uri,List<Variant> variants,List<Segment> segments,long durationUs) {
+        final boolean captured;
+        private Playlist(URI uri,List<Variant> variants,List<Segment> segments,long durationUs,boolean captured) {
             this.uri=uri;
             this.variants=Collections.unmodifiableList(new ArrayList<>(variants));
             this.segments=Collections.unmodifiableList(new ArrayList<>(segments));
             this.durationUs=durationUs;
+            this.captured=captured;
         }
         boolean isMaster(){return !variants.isEmpty();}
     }
@@ -71,18 +74,28 @@ final class BrowserHlsPlan {
     }
 
     static Playlist parseEntry(URI providedAddress,byte[] content)throws Rejected {
-        URI approved=candidate(providedAddress==null?null:providedAddress.toASCIIString());
+        return parseEntry(providedAddress,content,false);
+    }
+
+    static Playlist parseEntry(URI providedAddress,byte[] content,boolean captured)throws Rejected {
+        URI approved=entryAddress(providedAddress,captured);
         if(approved==null)throw new Rejected(Why.ADDRESS);
-        return parse(approved,content,true);
+        return parse(approved,content,true,captured);
     }
 
     /** One explicitly chosen URI from this master; never recurse through arbitrary masters. */
     static Playlist parseVariant(Playlist master,Variant chosen,byte[] content)throws Rejected {
-        if(master==null||chosen==null||!master.variants.contains(chosen))throw new Rejected(Why.ADDRESS);
-        return parse(chosen.uri,content,false);
+        return parseVariant(master,chosen,chosen==null?null:chosen.uri,content);
     }
 
-    private static Playlist parse(URI playlist,byte[] content,boolean masterAllowed)throws Rejected {
+    static Playlist parseVariant(Playlist master,Variant chosen,URI resolved,byte[] content)throws Rejected {
+        if(master==null||chosen==null||!master.variants.contains(chosen))throw new Rejected(Why.ADDRESS);
+        URI approved=master.captured?capturedAddress(resolved):chosen.uri.equals(resolved)?chosen.uri:null;
+        if(approved==null)throw new Rejected(Why.ADDRESS);
+        return parse(approved,content,false,master.captured);
+    }
+
+    private static Playlist parse(URI playlist,byte[] content,boolean masterAllowed,boolean captured)throws Rejected {
         if(content==null||content.length==0)throw new Rejected(Why.FORMAT);
         if(content.length>MAX_PLAYLIST_BYTES)throw new Rejected(Why.LIMIT);
         final String text;
@@ -97,7 +110,8 @@ final class BrowserHlsPlan {
         String clean=text.replace("\r\n","\n");
         if(clean.indexOf('\r')>=0)throw new Rejected(Why.FORMAT);
         String[] lines=clean.split("\n",-1);
-        if(lines.length>MAX_LINES)throw new Rejected(Why.LIMIT);
+        int maxSegments=captured?MAX_CAPTURED_SEGMENTS:MAX_SEGMENTS;
+        if(lines.length>2*maxSegments+16)throw new Rejected(Why.LIMIT);
         if(!"#EXTM3U".equals(lines[0]))throw new Rejected(Why.FORMAT);
 
         List<Variant> variants=new ArrayList<>();
@@ -115,19 +129,19 @@ final class BrowserHlsPlan {
             if(nextVariant!=null){
                 if(line.startsWith("#"))throw new Rejected(Why.FORMAT);
                 if(variants.size()>=MAX_VARIANTS)throw new Rejected(Why.LIMIT);
-                URI uri=resolve(playlist,line,".m3u8");
+                URI uri=resolve(playlist,line,".m3u8",captured);
                 if(uri.equals(playlist)||!locations.add(uri))throw new Rejected(Why.FORMAT);
-                variants.add(variant(nextVariant,uri));
+                variants.add(variant(nextVariant,uri,captured));
                 nextVariant=null;
                 continue;
             }
             if(duration!=0){
                 if(line.startsWith("#"))throw new Rejected(Why.UNSUPPORTED);
                 if(target==0)throw new Rejected(Why.FORMAT);
-                if(segments.size()>=MAX_SEGMENTS||total+duration>MAX_DURATION_US)
+                if(segments.size()>=maxSegments||(!captured&&total+duration>MAX_DURATION_US))
                     throw new Rejected(Why.LIMIT);
                 if((duration+SECOND/2)/SECOND>target)throw new Rejected(Why.FORMAT);
-                URI uri=resolve(playlist,line,".ts");
+                URI uri=resolve(playlist,line,".ts",captured);
                 if(!locations.add(uri))throw new Rejected(Why.UNSUPPORTED);
                 segments.add(new Segment(uri,duration));total+=duration;duration=0;
                 continue;
@@ -178,16 +192,17 @@ final class BrowserHlsPlan {
             }
         }
         if(nextVariant!=null||duration!=0)throw new Rejected(Why.FORMAT);
-        if(!variants.isEmpty())return new Playlist(playlist,variants,segments,0);
+        if(!variants.isEmpty())return new Playlist(playlist,variants,segments,0,captured);
         if(segments.isEmpty()||target==0)throw new Rejected(Why.FORMAT);
         if(!end)throw new Rejected(Why.LIVE);
-        return new Playlist(playlist,variants,segments,total);
+        return new Playlist(playlist,variants,segments,total,captured);
     }
 
-    private static Variant variant(Map<String,String> attrs,URI uri)throws Rejected {
+    private static Variant variant(Map<String,String> attrs,URI uri,boolean captured)throws Rejected {
         for(String key:attrs.keySet())switch(key){
             case "BANDWIDTH":case "AVERAGE-BANDWIDTH":case "RESOLUTION":
             case "CODECS":case "FRAME-RATE":case "CLOSED-CAPTIONS":break;
+            case "NAME":if(captured)break;
             default:throw new Rejected(Why.UNSUPPORTED);
         }
         String captions=attrs.get("CLOSED-CAPTIONS");
@@ -255,28 +270,44 @@ final class BrowserHlsPlan {
         } catch(NumberFormatException overflow){throw new Rejected(Why.LIMIT);}
     }
 
-    private static URI resolve(URI from,String raw,String suffix)throws Rejected {
+    private static URI resolve(URI from,String raw,String suffix,boolean captured)throws Rejected {
         try{
             URI part=new URI(raw);
             String path=part.getRawPath();
-            if(part.isOpaque()||part.getRawQuery()!=null||part.getRawFragment()!=null
-                    ||(!part.isAbsolute()&&part.getRawAuthority()!=null)||!canonicalPath(path))
+            if(part.isOpaque()||(!captured&&part.getRawQuery()!=null)||part.getRawFragment()!=null
+                    ||(!part.isAbsolute()&&part.getRawAuthority()!=null)||!canonicalPath(path,captured))
                 throw new Rejected(Why.ADDRESS);
-            URI resolved=publicPath(from.resolve(part).toASCIIString(),suffix);
-            if(resolved==null||!resolved.getHost().equals(from.getHost()))throw new Rejected(Why.ADDRESS);
+            URI location=from.resolve(part);
+            URI resolved=captured?capturedAddress(location):publicPath(location.toASCIIString(),suffix);
+            if(resolved==null||(!captured&&!resolved.getHost().equals(from.getHost())))throw new Rejected(Why.ADDRESS);
             return resolved;
         }catch(URISyntaxException|IllegalArgumentException invalid){throw new Rejected(Why.ADDRESS);}
     }
 
+    static URI entryAddress(URI supplied,boolean captured){
+        if(supplied==null)return null;
+        return captured?capturedAddress(supplied):candidate(supplied.toASCIIString());
+    }
+
+    static URI capturedAddress(URI supplied){
+        if(supplied==null)return null;
+        URI url=BrowserRules.https(supplied.toASCIIString());
+        if(url==null||url.getRawFragment()!=null||!canonicalPath(url.getRawPath(),true))return null;
+        String query=url.getRawQuery();
+        if(query!=null&&(query.length()>MAX_LINE||!query.matches("[-A-Za-z0-9._~%&=+!$'()*,:;@/?]*")))return null;
+        return url;
+    }
+
     private static URI publicPath(String raw,String suffix){
         URI url=BrowserDownloadProtocol.direct(raw);
-        if(url==null||!canonicalPath(url.getRawPath())
+        if(url==null||!canonicalPath(url.getRawPath(),false)
                 ||!url.getRawPath().toLowerCase(Locale.ROOT).endsWith(suffix))return null;
         return URI.create("https://"+url.getHost().toLowerCase(Locale.ROOT)+url.getRawPath());
     }
 
-    private static boolean canonicalPath(String path){
-        if(path==null||path.isEmpty()||path.length()>MAX_LINE||!path.matches(ALLOWED_PATH)||path.contains("//"))return false;
+    private static boolean canonicalPath(String path,boolean captured){
+        if(path==null||path.isEmpty()||path.length()>MAX_LINE
+                ||!path.matches(captured?CAPTURED_PATH:ALLOWED_PATH)||path.contains("//"))return false;
         for(String part:path.split("/"))if(".".equals(part)||"..".equals(part))return false;
         return true;
     }

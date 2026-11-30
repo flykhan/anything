@@ -29,6 +29,8 @@ final class BrowserDirectDownload implements AutoCloseable {
     private static BrowserDirectDownload owner;
     private static boolean cleaned;
     private final Context app;
+    private final BrowserDownloadProtocol.PlaybackContext playback;
+    private final long maxBytes;
     final String name;
     private URI uri;
     private File stage;
@@ -41,7 +43,11 @@ final class BrowserDirectDownload implements AutoCloseable {
     private boolean running;
     private long deadline;
     private boolean closed;
-    BrowserDirectDownload(Context app,URI uri,String name){this.app=app;this.uri=uri;this.name=name;}
+    BrowserDirectDownload(Context app,URI uri,String name){this(app,uri,name,null);}
+    BrowserDirectDownload(Context app,URI uri,String name,BrowserDownloadProtocol.PlaybackContext playback){
+        this.app=app;this.uri=uri;this.name=name;this.playback=playback;
+        maxBytes=playback==null?BrowserDownloadProtocol.MAX_BYTES:BrowserDownloadProtocol.MAX_CAPTURED_BYTES;
+    }
     State state(){return state;}
     String message(){return message;}
     long total(){BrowserDownloadProtocol.Identity proof=identity;return proof==null?-1:proof.length;}
@@ -54,7 +60,8 @@ final class BrowserDirectDownload implements AutoCloseable {
             if(owner!=null&&owner!=this){fail("Close the other direct download first.");return;}
             owner=this;
         }
-        pause=false;running=true;deadline=System.nanoTime()+TimeUnit.MINUTES.toNanos(5);state=State.CONNECTING;message=received>0?"Checking the saved bytes…":"Connecting over HTTPS…";
+        pause=false;running=true;deadline=System.nanoTime()+TimeUnit.MINUTES.toNanos(playback==null?5:20);
+        state=State.CONNECTING;message=received>0?"Checking the saved bytes…":"Connecting over HTTPS…";
         try{WORK.execute(this::transfer);}
         catch(java.util.concurrent.RejectedExecutionException busy){running=false;fail("Another direct download is finishing. Try again.");}
     }
@@ -79,24 +86,29 @@ final class BrowserDirectDownload implements AutoCloseable {
         Exception outcome=null;
         try{
             long start=received;
-            long requested=start==0?0:BrowserDownloadProtocol.resumeStart(start);
+            long requested=start==0?0:BrowserDownloadProtocol.resumeStart(start,maxBytes);
             URI target;
             synchronized(this){target=uri;}
             check();
-            try(BrowserPublicTls.Link socket=BrowserPublicTls.open(target,this::check,this::attachSocket)){
-                socket.output().write(BrowserDownloadProtocol.request(target,requested,start==0?null:identity.tag));
+            String tag=start==0?null:identity.tag;
+            byte[] request=playback==null?BrowserDownloadProtocol.request(target,requested,tag)
+                    :BrowserDownloadProtocol.capturedRequest(target,playback,true,requested,tag);
+            URI socketTarget=playback==null?target:BrowserDownloadProtocol.capturedTlsAddress(target);
+            try(BrowserPublicTls.Link socket=BrowserPublicTls.open(socketTarget,this::check,this::attachSocket)){
+                socket.output().write(request);
                 socket.output().flush();
                 BrowserDownloadProtocol.Head head=BrowserDownloadProtocol.readHead(new java.io.FilterInputStream(socket.input){
                     @Override public int read()throws IOException{check();return super.read();}
                 });
                 if(start==0){
-                    BrowserDownloadProtocol.Identity initial=BrowserDownloadProtocol.initial(head);
+                    BrowserDownloadProtocol.Identity initial=playback==null?BrowserDownloadProtocol.initial(head)
+                            :BrowserDownloadProtocol.initialVideo(head);
                     check();
                     openStage(initial.length);
                     identity=initial;
-                }else BrowserDownloadProtocol.resumed(head,identity,requested);
+                }else BrowserDownloadProtocol.resumed(head,identity,requested,playback!=null);
                 try(RandomAccessFile data=new RandomAccessFile(stage,"rw")){
-                    if(start>0)BrowserDownloadProtocol.verifySavedOverlap(socket.input,data,start,requested,this::check);
+                    if(start>0)BrowserDownloadProtocol.verifySavedOverlap(socket.input,data,start,requested,this::check,maxBytes);
                     synchronized(this){check();state=State.DOWNLOADING;message="Downloading";}
                     BrowserDownloadProtocol.append(socket.input,data,identity,start,this::check,written->received=written);
                 }
@@ -163,8 +175,11 @@ final class BrowserDirectDownload implements AutoCloseable {
     private void save()throws Exception{
         if(stage==null||identity==null||stage.length()!=identity.length)throw new IOException("Incomplete private download.");
         check();
-        try(BrowserDownloadDestination output=BrowserDownloadDestination.reserve(app,name)){
-            output.verifyCopy(stage,identity.length,this::check);
+        if(playback!=null&&!BrowserDownloadDestination.hasVideoSample(stage.toPath(),this::check))
+            throw BrowserDownloadProtocol.reject("The received file could not be read as video.");
+        try(BrowserDownloadDestination output=playback==null?BrowserDownloadDestination.reserve(app,name)
+                :BrowserDownloadDestination.reserve(app,name,"video/mp4")){
+            output.verifyCopy(stage,identity.length,this::check,maxBytes);
             synchronized(this){
                 check();
                 if(output.publish())end(State.COMPLETE,"Saved to Downloads as "+output.displayName(),true);

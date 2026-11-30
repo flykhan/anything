@@ -46,6 +46,69 @@ public final class BrowserHlsTransferTest {
         require(client.opened.equals(Arrays.asList(ENTRY,VARIANT,FIRST,SECOND))
                 &&client.closed==4,"only reviewed playlist and segment URIs requested and all streams closed");
 
+        URI observed=URI.create(ENTRY+"?expiry=fixture");
+        URI imageAddress=URI.create("https://cdn.example.com/video/part=1.webp");
+        Fake capturedClient=new Fake();
+        byte[] signedMaster=bytes("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100,NAME=\"HD\"\nsub/v.m3u8\n");
+        byte[] crossOrigin=bytes("#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\n"+imageAddress+"\n#EXT-X-ENDLIST\n");
+        capturedClient.put(observed,200,"application/vnd.apple.mpegurl",signedMaster.length,signedMaster,"Vary: Origin\r\n");
+        capturedClient.put(VARIANT,200,"application/vnd.apple.mpegurl",crossOrigin.length,crossOrigin,"");
+        capturedClient.put(imageAddress,200,"image/webp",A.length,A,"");
+        BrowserHlsPlan.Playlist observedMaster=BrowserHlsTransfer.inspect(observed,capturedClient,RUN,true);
+        BrowserHlsPlan.Playlist observedPlan=BrowserHlsTransfer.inspectVariant(
+                observedMaster,observedMaster.variants.get(0),capturedClient,RUN);
+        Sink observedStage=new Sink();
+        BrowserHlsTransfer.save(observedPlan,capturedClient,observedStage,RUN,(done,total,size)->{});
+        require(observedStage.committed&&Arrays.equals(A,observedStage.bytes.toByteArray()),
+                "captured cross-origin media keeps its exact transport bytes despite an inaccurate MIME type");
+        capturedClient.put(imageAddress,200,"text/plain",A.length,A,"");
+        Sink genericStage=new Sink();
+        BrowserHlsTransfer.save(observedPlan,capturedClient,genericStage,RUN,(done,total,size)->{});
+        require(genericStage.committed&&Arrays.equals(A,genericStage.bytes.toByteArray()),
+                "captured media is validated by its packet bytes even with a generic response type");
+        ByteArrayOutputStream png=new ByteArrayOutputStream();
+        require(javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(1,1,java.awt.image.BufferedImage.TYPE_INT_ARGB),
+                "PNG",png),"fixture has a valid PNG prefix");
+        byte[] framed=concat(concat(png.toByteArray(),new byte[135]),A);
+        capturedClient.put(imageAddress,200,"image/png",framed.length,framed,"");
+        Sink unwrapped=new Sink();
+        BrowserHlsTransfer.save(observedPlan,capturedClient,unwrapped,RUN,(done,total,size)->{});
+        require(unwrapped.committed&&Arrays.equals(A,unwrapped.bytes.toByteArray()),
+                "valid PNG prefix and padding are dropped while every transport packet is preserved");
+        URI redirectedFile=URI.create("https://other.example.com/video/part=2?signature=fixture");
+        Fake redirectClient=new Fake();
+        redirectClient.put(imageAddress,302,"text/plain",0,new byte[0],"Location: "+redirectedFile+"\r\n");
+        redirectClient.put(redirectedFile,200,"image/png",framed.length,framed,"");
+        Sink redirectedStage=new Sink();
+        BrowserHlsTransfer.save(observedPlan,BrowserHlsTransfer.followPublicRedirects(redirectClient),
+                redirectedStage,RUN,(done,total,size)->{});
+        require(redirectClient.opened.equals(Arrays.asList(imageAddress,redirectedFile))&&redirectClient.closed==2
+                &&Arrays.equals(A,redirectedStage.bytes.toByteArray()),"verified redirect preserves original transport packets");
+        URI moved=URI.create("https://other.example.com/new/index.m3u8");
+        Fake movedPlaylist=new Fake();
+        movedPlaylist.put(observed,307,"text/plain",0,new byte[0],"Location: "+moved+"\r\n");
+        movedPlaylist.put(moved,200,"application/vnd.apple.mpegurl",signedMaster.length,signedMaster,"");
+        BrowserHlsPlan.Playlist movedPlan=BrowserHlsTransfer.inspect(observed,
+                BrowserHlsTransfer.followPublicRedirects(movedPlaylist),RUN,true);
+        require(moved.equals(movedPlan.uri)&&moved.resolve("sub/v.m3u8").equals(movedPlan.variants.get(0).uri),
+                "relative renditions use the final playlist address");
+        for(String target:new String[]{imageAddress.toString(),"https://127.0.0.1/private","http://cdn.example.com/clear"}){
+            Fake blockedRedirect=new Fake();
+            blockedRedirect.put(imageAddress,302,"text/plain",0,new byte[0],"Location: "+target+"\r\n");
+            expectIo(()->BrowserHlsTransfer.followPublicRedirects(blockedRedirect).open(imageAddress,RUN));
+            require(blockedRedirect.opened.size()==1&&blockedRedirect.closed==1,"unsafe redirect makes no second request");
+        }
+        byte[] corruptPrefix=framed.clone();
+        corruptPrefix[29]^=1;
+        capturedClient.put(imageAddress,200,"image/png",corruptPrefix.length,corruptPrefix,"");
+        assertRollback(observedPlan,capturedClient,new Sink(),RUN,(done,total,size)->{});
+        capturedClient.put(imageAddress,200,"image/png",png.size(),png.toByteArray(),"");
+        assertRollback(observedPlan,capturedClient,new Sink(),RUN,(done,total,size)->{});
+        capturedClient.put(imageAddress,200,"image/webp",A.length,new byte[A.length],"");
+        assertRollback(observedPlan,capturedClient,new Sink(),RUN,(done,total,size)->{});
+        for(String address:new String[]{"https://127.0.0.1/x","https://user@cdn.example.com/x","http://cdn.example.com/x"})
+            require(BrowserHlsPlan.capturedAddress(URI.create(address))==null,"captured transport rejects unsafe addresses");
+
         Fake malformedRoot=fixture();
         malformedRoot.put(ENTRY,302,"application/vnd.apple.mpegurl",0,new byte[0],"Location: https://other.example.com/a.m3u8\r\n");
         expectIo(()->BrowserHlsTransfer.inspect(ENTRY,malformedRoot,RUN));

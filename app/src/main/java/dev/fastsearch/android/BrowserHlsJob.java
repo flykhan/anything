@@ -1,8 +1,6 @@
 package dev.fastsearch.android;
 
 import android.content.Context;
-import android.media.MediaExtractor;
-import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.Build;
 import android.os.StatFs;
@@ -47,16 +45,18 @@ final class BrowserHlsJob {
         }
     }
 
-    static Request inspect(URI uri,BrowserHlsPlan.Playlist master,BrowserHlsPlan.Variant variant,Inspection callback) {
+    static Request inspect(URI uri,BrowserHlsPlan.Playlist master,BrowserHlsPlan.Variant variant,
+            BrowserDownloadProtocol.PlaybackContext playback,Inspection callback) {
         Request request=new Request();
         try{
             WORK.execute(()->{
                 BrowserHlsPlan.Playlist result=null;String problem="";
                 try{
-                    BrowserHlsTransfer.Client client=BrowserHlsTransfer.publicClient(request::attach);
-                    result=master==null?BrowserHlsTransfer.inspect(uri,client,request::check)
+                    BrowserHlsTransfer.Client client=BrowserHlsTransfer.publicClient(request::attach,playback);
+                    result=master==null?BrowserHlsTransfer.inspect(uri,client,request::check,playback!=null)
                             :BrowserHlsTransfer.inspectVariant(master,variant,client,request::check);
                 }catch(BrowserHlsPlan.Rejected error){problem=explain(error);}
+                catch(BrowserDownloadProtocol.Rejected error){problem=error.getMessage();}
                 catch(IOException|RuntimeException error){problem="Could not inspect this public HLS playlist.";}
                 finally{request.finish();}
                 if(!request.cancelled)callback.result(request,result,problem);
@@ -87,15 +87,17 @@ final class BrowserHlsJob {
 
     private final BrowserHlsTransfer.Client offlineClient;
     private final Consumer<Uri> pendingObserver;
+    private final BrowserDownloadProtocol.PlaybackContext playback;
 
-    BrowserHlsJob(Context app,BrowserHlsPlan.Playlist plan,String name){
-        this(app,plan,name,null,null);
+    BrowserHlsJob(Context app,BrowserHlsPlan.Playlist plan,String name,BrowserDownloadProtocol.PlaybackContext playback){
+        this(app,plan,name,playback,null,null);
     }
 
-    private BrowserHlsJob(Context app,BrowserHlsPlan.Playlist plan,String name,
+    private BrowserHlsJob(Context app,BrowserHlsPlan.Playlist plan,String name,BrowserDownloadProtocol.PlaybackContext playback,
             BrowserHlsTransfer.Client offlineClient,Consumer<Uri> pendingObserver){
         if(Build.VERSION.SDK_INT<29)throw new IllegalStateException("HLS output requires Android 10.");
         this.app=app;this.plan=plan;this.name=name;
+        this.playback=playback;
         this.offlineClient=offlineClient;this.pendingObserver=pendingObserver;
     }
 
@@ -108,7 +110,7 @@ final class BrowserHlsJob {
                 &&!owner.equals("com.callcraftstudio.anything.followupvalidation.fresh"))
                 ||!name.matches("Anything-HLS-fixture-[a-f0-9]{32}\\.ts")||client==null||observer==null)
             throw new SecurityException("Only the isolated synthetic HLS fixture can override transport.");
-        return new BrowserHlsJob(app,plan,name,client,observer);
+        return new BrowserHlsJob(app,plan,name,null,client,observer);
     }
 
     State state(){return state;}
@@ -133,14 +135,16 @@ final class BrowserHlsJob {
 
     private void run(){
         try{
-            BrowserHlsTransfer.Client client=offlineClient==null?BrowserHlsTransfer.publicClient(transfer::attach):offlineClient;
+            BrowserHlsTransfer.Client client=offlineClient==null?BrowserHlsTransfer.publicClient(transfer::attach,playback):offlineClient;
             BrowserHlsTransfer.save(plan,client,new PrivateStage(),transfer::check,
                     (done,total,stored)->{
                         bytes=stored;segments=done;
                         if(done>0&&state==State.DOWNLOADING)message="Downloading MPEG-TS video";
                     });
         }catch(UnknownPublication uncertain){end(State.REVIEW_DOWNLOADS,"Android could not confirm the final file. Check Downloads.");}
-        catch(IOException|RuntimeException error){
+        catch(BrowserDownloadProtocol.Rejected error){
+            end(transfer.cancelled?State.CANCELLED:State.FAILED,transfer.cancelled?"Cancelled":error.getMessage());
+        }catch(IOException|RuntimeException error){
             end(transfer.cancelled?State.CANCELLED:State.FAILED,
                     transfer.cancelled?"Cancelled":"Could not save this HLS video. No finished file was confirmed.");
         }finally{transfer.finish();}
@@ -175,7 +179,7 @@ final class BrowserHlsJob {
         }
         @Override public void verify(long size,BrowserDownloadProtocol.Gate gate)throws IOException{
             synchronized(BrowserHlsJob.this){gate.check();state=State.VERIFYING;message="Checking the saved video\u2026";}
-            if(scratch==null||Files.size(scratch)!=size||!hasVideoSample(scratch,gate))
+            if(scratch==null||Files.size(scratch)!=size||!BrowserDownloadDestination.hasVideoSample(scratch,gate))
                 throw new IOException("The staged MPEG-TS file could not be read as video.");
         }
         @Override public void publish(long size,BrowserDownloadProtocol.Gate gate)throws IOException{
@@ -185,7 +189,8 @@ final class BrowserHlsJob {
                 if(!pending.displayName().toLowerCase(java.util.Locale.ROOT).endsWith(".ts"))
                     throw new IOException("Android renamed the transport stream to an unexpected file type.");
                 if(pendingObserver!=null)pendingObserver.accept(pending.uri());
-                pending.verifyCopy(scratch.toFile(),size,gate);
+                long limit=plan.captured?Long.MAX_VALUE:BrowserDownloadProtocol.MAX_BYTES;
+                pending.verifyCopy(scratch.toFile(),size,gate,limit);
                 // No UI monitor is held during ContentProvider I/O. This short transition
                 // makes cancellation stop at the last confirmed pre-publication boundary.
                 synchronized(BrowserHlsJob.this){
@@ -211,26 +216,6 @@ final class BrowserHlsJob {
 
     private static void ensureSpace(File dir)throws IOException{
         if(new StatFs(dir.getPath()).getAvailableBytes()<FLOOR)throw new IOException("Not enough private staging space.");
-    }
-
-    private static boolean hasVideoSample(Path file,BrowserDownloadProtocol.Gate gate)throws IOException{
-        if(Build.VERSION.SDK_INT<29)return false;
-        MediaExtractor media=new MediaExtractor();
-        try{
-            gate.check();media.setDataSource(file.toString());gate.check();
-            int tracks=media.getTrackCount();
-            if(tracks<=0||tracks>32)return false;
-            for(int i=0;i<tracks;i++){
-                gate.check();
-                MediaFormat format=media.getTrackFormat(i);
-                String mime=format.getString(MediaFormat.KEY_MIME);
-                if(mime!=null&&mime.startsWith("video/")){
-                    media.selectTrack(i);
-                    return media.getSampleTrackIndex()==i&&media.getSampleTime()>=0&&media.getSampleSize()>0;
-                }
-            }
-            return false;
-        }finally{media.release();}
     }
 
     private static final class UnknownPublication extends IOException {

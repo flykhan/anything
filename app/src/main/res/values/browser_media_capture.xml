@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="browser_captured_media">
+        <item quantity="one">%d captured media item</item>
+        <item quantity="other">%d captured media items</item>
+    </plurals>
+    <string name="browser_captured_playlist">HLS video · Quality unavailable</string>
+    <string name="browser_captured_adaptive">HLS video · Adaptive</string>
+    <string name="browser_captured_quality">HLS video · %1$s</string>
+    <string name="browser_captured_subtitle">Subtitle · %1$s</string>
+    <string name="browser_captured_subtitle_unnamed">Subtitle</string>
+    <string name="browser_captured_mp4_quality">MP4 video · %1$s</string>
+    <string name="browser_captured_mp4_duration">MP4 video · %1$s · %2$s sec</string>
+    <string name="browser_captured_save_mp4">Save MP4 video?</string>
+    <string name="browser_captured_save_action">Save MP4</string>
+    <string name="browser_captured_unavailable">This media uses a download address or format that Anything cannot save yet.</string>
+</resources>

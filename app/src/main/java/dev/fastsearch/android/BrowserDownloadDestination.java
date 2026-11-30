@@ -6,6 +6,8 @@ import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -20,11 +22,31 @@ import java.io.EOFException;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 
 /** Owns only the precise newly returned pending Downloads row. No raw writes to public paths. */
 @TargetApi(29)
 final class BrowserDownloadDestination implements AutoCloseable {
+    static boolean hasVideoSample(Path file,BrowserDownloadProtocol.Gate gate)throws IOException{
+        MediaExtractor media=new MediaExtractor();
+        try{
+            gate.check();media.setDataSource(file.toString());gate.check();
+            int tracks=media.getTrackCount();
+            if(tracks<=0||tracks>32)return false;
+            for(int i=0;i<tracks;i++){
+                gate.check();
+                MediaFormat format=media.getTrackFormat(i);
+                String mime=format.getString(MediaFormat.KEY_MIME);
+                if(mime!=null&&mime.startsWith("video/")){
+                    media.selectTrack(i);
+                    return media.getSampleTrackIndex()==i&&media.getSampleTime()>=0&&media.getSampleSize()>0;
+                }
+            }
+            return false;
+        }finally{media.release();}
+    }
+
     private static final Uri COLLECTION=MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
     private static final String PATH=Environment.DIRECTORY_DOWNLOADS+"/";
     private static final String[] COLUMNS={MediaStore.MediaColumns._ID,MediaStore.MediaColumns.DISPLAY_NAME,
@@ -77,7 +99,11 @@ final class BrowserDownloadDestination implements AutoCloseable {
     }
 
     void verifyCopy(File stage,long size,BrowserDownloadProtocol.Gate gate)throws Exception{
-        if(verified||committed||stage==null||size<0||size>BrowserDownloadProtocol.MAX_BYTES)
+        verifyCopy(stage,size,gate,BrowserDownloadProtocol.MAX_BYTES);
+    }
+
+    void verifyCopy(File stage,long size,BrowserDownloadProtocol.Gate gate,long limit)throws Exception{
+        if(verified||committed||stage==null||size<0||size>limit)
             throw new IOException("Invalid private download stage.");
         gate.check();assertPending();
         if(pinned==null)prepareOwnedEmpty();

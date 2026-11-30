@@ -18,8 +18,25 @@ public final class BrowserDownloadProtocolTest {
     private static final String BASE="Content-Length: 10\r\nAccept-Ranges: bytes\r\nETag: \"v1\"\r\n";
     private static final String RANGE="Content-Length: 6\r\nContent-Range: bytes 4-9/10\r\nETag: \"v1\"\r\n";
     public static void main(String[] args)throws Exception{
-        addresses();rules();pauseAndResume();checkOverlap();
+        addresses();rules();capturedVideo();pauseAndResume();checkOverlap();
         System.out.println("PASS "+checks+" browser direct download checks");
+    }
+    private static void capturedVideo()throws Exception{
+        URI source=URI.create("https://cdn.example.com/clip.mp4?expiry=fixture&signature=a%2Fb");
+        BrowserDownloadProtocol.PlaybackContext context=new BrowserDownloadProtocol.PlaybackContext(
+                URI.create("https://player.example.com/page?session=hidden"),"Fixture Browser");
+        String wire=new String(BrowserDownloadProtocol.capturedRequest(source,context,true,0,null),
+                StandardCharsets.US_ASCII);
+        check(wire.startsWith("GET /clip.mp4?expiry=fixture&signature=a%2Fb HTTP/1.1\r\n")
+                &&wire.contains("Range: bytes=0-")&&wire.contains("Referer: https://player.example.com/\r\n")
+                &&!wire.contains("session=")&&!wire.contains("Cookie:")&&!wire.contains("Authorization:"),
+                "only the selected file query and browser origin are sent");
+        reject(()->BrowserDownloadProtocol.capturedRequest(source,context,true,0,"\"a\r\nb\""),"reject a forged validator");
+        String headers="Content-Type: video/mp4\r\nContent-Range: bytes 0-9/10\r\nVary: Origin\r\n";
+        check(BrowserDownloadProtocol.initialVideo(head(206,BASE+headers)).length==10,"complete first range is a full file");
+        reject(()->BrowserDownloadProtocol.initialVideo(head(206,BASE+headers.replace("0-9/10","0-9/20"))),"reject truncated range");
+        reject(()->BrowserDownloadProtocol.initialVideo(head(206,BASE+headers.replace("video/mp4","text/html"))),"reject HTML");
+        reject(()->BrowserDownloadProtocol.initialVideo(head(302,BASE+headers)),"reject redirect");
     }
     private static void addresses()throws Exception{
         for(String value:new String[]{"127.0.0.1","10.0.0.1","192.168.1.5","172.31.0.1","169.254.3.0",

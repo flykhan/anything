@@ -85,6 +85,44 @@ public final class BrowserDownloadProtocolTest {
             reject(()->BrowserDownloadProtocol.initial(head(200,BASE+line+"\r\n")),line);
         reject(()->BrowserDownloadProtocol.initial(head(200,"Content-Length: 134217729\r\n")),"hard byte cap");
         reject(()->BrowserDownloadProtocol.initial(head(200,"")),"unknown size");
+        try{
+            BrowserDownloadProtocol.initial(head(403,"Transfer-Encoding: chunked\r\n"));
+            throw new AssertionError("Forbidden response accepted");
+        }catch(BrowserDownloadProtocol.Rejected expected){
+            check(expected.status==403&&expected.canRefresh()&&expected.refreshMessage().contains("HTTP 403")
+                    &&!expected.refreshMessage().contains("expired"),"denial is not mistaken for framing or link expiry");
+        }
+        try{
+            BrowserDownloadProtocol.initial(head(200,"Transfer-Encoding: chunked\r\n"));
+            throw new AssertionError("Unsupported framing accepted");
+        }catch(BrowserDownloadProtocol.Rejected expected){
+            check(expected.status==0&&expected.getMessage().contains("fixed-length"),
+                    "successful response with unsupported framing has its own explanation");
+        }
+        String chunked="Transfer-Encoding: chunked\r\n";
+        byte[] framing="4\r\n#EXT\r\n3\r\nM3U\r\n0\r\n\r\n".getBytes(StandardCharsets.US_ASCII);
+        check(Arrays.equals(BrowserDownloadProtocol.readChunkedPlaylist(head(200,chunked),
+                new ByteArrayInputStream(framing),7,()->{}),"#EXTM3U".getBytes(StandardCharsets.US_ASCII)),
+                "bounded public playlist decodes exactly");
+        check(Arrays.equals(BrowserDownloadProtocol.readChunkedPlaylist(head(200,chunked+"Set-Cookie: ignored=x\r\n"),
+                new ByteArrayInputStream(framing),7,()->{}),"#EXTM3U".getBytes(StandardCharsets.US_ASCII)),
+                "a cookie on an anonymous media response does not affect payload decoding");
+        for(String invalid:new String[]{chunked+"Content-Length: 7\r\n",
+                chunked+"Vary: Cookie\r\n",chunked+"Transfer-Encoding: chunked\r\n",
+                chunked+"Content-Range: bytes 0-6/7\r\n", "Transfer-Encoding: gzip, chunked\r\n"}){
+            reject(()->BrowserDownloadProtocol.readChunkedPlaylist(head(200,invalid),
+                    new ByteArrayInputStream(framing),7,()->{}),"chunked playlist refuses ambiguous or stateful headers");
+        }
+        reject(()->BrowserDownloadProtocol.readChunkedPlaylist(head(200,chunked),
+                new ByteArrayInputStream(framing),6,()->{}),"chunked playlist obeys decoded size bound");
+        reject(()->BrowserDownloadProtocol.readChunkedPlaylist(head(206,chunked),
+                new ByteArrayInputStream(framing),7,()->{}),"chunked partial responses are refused");
+        reject(()->BrowserDownloadProtocol.readChunkedPlaylist(head(403,chunked),
+                new ByteArrayInputStream(framing),7,()->{}),"chunked permission denial stays a denial");
+        reject(()->BrowserDownloadProtocol.readChunkedPlaylist(head(200,chunked),
+                new ByteArrayInputStream("1\r\nx\r\n0\r\nX-Trailer: x\r\n\r\n".getBytes(StandardCharsets.US_ASCII)),
+                7,()->{}),"trailers are refused");
+
         reject(()->BrowserDownloadProtocol.readHead(new ByteArrayInputStream(("HTTP/1.1 200 OK\n\n").getBytes(StandardCharsets.US_ASCII))),"lone LF header");
         char[] huge=new char[4100];Arrays.fill(huge,'x');
         reject(()->head(200,"X-Large: "+new String(huge)+"\r\n"),"oversized header rejected before body");

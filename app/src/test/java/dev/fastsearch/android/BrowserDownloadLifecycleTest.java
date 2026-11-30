@@ -48,6 +48,12 @@ final class BrowserDownloadLifecycleTest {
             check(mismatch.download.state()==BrowserDirectDownload.State.FAILED&&!mismatch.file.exists()
                     &&mismatch.download.message().contains("validator changed"),"validator failure must discard partial");
         }finally{mismatch.dispose();}
+        Fixture replacement=new Fixture(99,100,false);
+        try{
+            replacement.finish(BrowserDownloadProtocol.reject("validator changed"),true);
+            check(replacement.download.state()==BrowserDirectDownload.State.PAUSED
+                    &&replacement.file.length()==99,"a mismatched replacement preserves the original partial");
+        }finally{replacement.dispose();}
         System.out.println("PASS "+checks+" direct download finalization assertions with no network");
     }
     private static final class Fixture {
@@ -61,8 +67,11 @@ final class BrowserDownloadLifecycleTest {
             set(download,"stage",file);set(download,"received",(long)size);
         }
         void finish(IOException stopped)throws Exception{
-            Method method=BrowserDirectDownload.class.getDeclaredMethod("finishTransfer",Exception.class);
-            method.setAccessible(true);method.invoke(download,stopped);
+            finish(stopped,false);
+        }
+        void finish(IOException stopped,boolean checkingReplacement)throws Exception{
+            Method method=BrowserDirectDownload.class.getDeclaredMethod("finishTransfer",Exception.class,boolean.class);
+            method.setAccessible(true);method.invoke(download,stopped,checkingReplacement);
         }
         void dispose()throws Exception{socket.close();Files.deleteIfExists(file.toPath());}
     }

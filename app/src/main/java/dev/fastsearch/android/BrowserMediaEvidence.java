@@ -58,6 +58,7 @@ public final class BrowserMediaEvidence {
 
     private final Predicate<URI> transportPolicy;
     private final Set<URI> requests = new LinkedHashSet<>();
+    private final Set<URI> probes = new LinkedHashSet<>();
     private final List<ResponseEvidence> responses = new ArrayList<>();
     private long generation;
     private Object activeFrame;
@@ -69,6 +70,7 @@ public final class BrowserMediaEvidence {
 
     public synchronized long beginNavigation() {
         requests.clear();
+        probes.clear();
         responses.clear();
         activeFrame = null;
         activeOrigin = null;
@@ -96,6 +98,19 @@ public final class BrowserMediaEvidence {
 
     public synchronized URI activeOrigin(long document) {
         return document == generation ? activeOrigin : null;
+    }
+
+    synchronized boolean beginPlaylistProbe(long document,Object frame,URI address){
+        if(document!=generation||frame==null||!frame.equals(activeFrame)||!allowed(address)
+                ||!requests.contains(address)||probes.size()>=6)return false;
+        for(ResponseEvidence response:responses){
+            if(frame.equals(response.frame)&&address.equals(response.address))return false;
+        }
+        return probes.add(address);
+    }
+
+    synchronized boolean isActiveFrame(long document,Object frame){
+        return document==generation&&frame!=null&&frame.equals(activeFrame);
     }
 
     public synchronized void observeDirectPlayback(long document, Object verifiedFrameKey, URI address, int height, int seconds) {

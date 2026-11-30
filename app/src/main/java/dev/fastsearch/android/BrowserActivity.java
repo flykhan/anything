@@ -1,10 +1,12 @@
 package dev.fastsearch.android;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Intent;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -83,6 +85,9 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
 /** Ordinary network browsing only; distinct from the local-file preview and app update flow. */
@@ -93,6 +98,7 @@ public final class BrowserActivity extends Activity {
     private BrowserDirectDownload direct;
     private final Runnable directPoll=this::pollDirect;
     private BrowserHlsJob hlsJob;
+    private String refreshDownloadId;
     private BrowserHlsJob.Request hlsInspection;
     private AppSheet hlsSheet;
     private LinearLayout hlsRows;
@@ -152,6 +158,8 @@ public final class BrowserActivity extends Activity {
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final ExecutorService mediaWorker=Executors.newSingleThreadExecutor();
+    private final ExecutorService mediaProbeWorker=new ThreadPoolExecutor(2,2,0,TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(8),new ThreadPoolExecutor.DiscardPolicy());
     private final Runnable poll=this::refreshDownloads;
     private LinearLayout findBar;
     private EditText findText;
@@ -388,16 +396,22 @@ public final class BrowserActivity extends Activity {
                                 ||!tab.mediaInspectionSlots.tryAcquire())return;
                         long generation=tab.mediaGeneration;
                         String token=tab.mediaToken;
+                        URI sourceOrigin=URI.create(origin.toString());
                         mediaWorker.execute(()->{
                             try{
                                 JSONObject record=new JSONObject(raw);
                                 if(!token.equals(record.optString("documentToken")))return;
                                 if(record.optBoolean("playing",false)){
-                                    tab.mediaEvidence.setActiveFrame(generation,frame,URI.create(origin.toString()));
+                                    tab.mediaEvidence.setActiveFrame(generation,frame,sourceOrigin);
                                     URI directUrl=BrowserDownloadProtocol.capturedAddress(
                                             BrowserRules.https(record.optString("directUrl")));
                                     if(directUrl!=null)tab.mediaEvidence.observeDirectPlayback(generation,frame,
                                             directUrl,record.optInt("videoHeight"),record.optInt("seconds"));
+                                }else if(record.has("playlistHint")){
+                                    URI hint=BrowserRules.https(record.optString("playlistHint"));
+                                    if(BrowserHlsPlan.capturedAddress(hint)!=null)
+                                        main.postDelayed(()->probeObservedPlaylist(tab,sender,generation,frame,sourceOrigin,hint),400);
+                                    return;
                                 }else{
                                     URI request=BrowserRules.https(record.optString("requestUrl"));
                                     URI response=BrowserRules.https(record.optString("responseUrl"));
@@ -420,6 +434,31 @@ public final class BrowserActivity extends Activity {
         }catch(IOException|RuntimeException unavailable){
             WebViewCompat.removeWebMessageListener(view,"AnythingMediaCapture");
         }
+    }
+
+    private void probeObservedPlaylist(BrowserTab tab,WebView view,long generation,Object frame,URI origin,URI address){
+        if(tab.view!=view||tab.mediaGeneration!=generation||isDestroyed()
+                ||!tab.mediaEvidence.beginPlaylistProbe(generation,frame,address))return;
+        BrowserDownloadProtocol.PlaybackContext context=new BrowserDownloadProtocol.PlaybackContext(origin,
+                view.getSettings().getUserAgentString());
+        mediaProbeWorker.execute(()->{
+            try{
+                BrowserDownloadProtocol.Gate gate=()->{
+                    if(Thread.currentThread().isInterrupted()||!tab.mediaEvidence.isActiveFrame(generation,frame))
+                        throw new java.io.InterruptedIOException();
+                };
+                BrowserHlsTransfer.PlaylistBody result=BrowserHlsTransfer.probePlaylist(address,
+                        BrowserHlsTransfer.publicClient(socket->{},context),gate);
+                String text=new String(result.bytes,StandardCharsets.UTF_8);
+                if(tab.mediaEvidence.observeResponse(generation,frame,address,result.address,200,"application/vnd.apple.mpegurl",text)){
+                    main.post(()->{
+                        if(tab.view==view&&tab.mediaGeneration==generation&&active==tab)refreshCapturedMedia();
+                    });
+                }
+            }catch(IOException|RuntimeException unavailable){
+                // A public probe is optional when WebView cannot expose the response.
+            }
+        });
     }
 
     private void resetMediaCapture(BrowserTab tab){
@@ -1550,27 +1589,32 @@ public final class BrowserActivity extends Activity {
     private void confirmHls(PageContext context,BrowserHlsPlan.Playlist plan,BrowserHlsPlan.Variant variant,
             BrowserDownloadProtocol.PlaybackContext playback){
         if(!reviewablePage(context))return;
-        AppSheet review=new AppSheet(this,"Save HLS video?");
+        BrowserDownloadService.Job refresh=refreshJob(true);
+        AppSheet review=new AppSheet(this,refresh==null?"Save HLS video?":getString(R.string.browser_download_use_link));
         String item=hlsFilename(plan.uri);
         String stem=item.toLowerCase(java.util.Locale.ROOT).endsWith(".m3u8")
                 ?item.substring(0,item.length()-".m3u8".length()):item;
         String token=UUID.randomUUID().toString().replace("-","").substring(0,12);
-        String destination=BrowserRules.safeName(stem+".ts",token);
+        String destination=refresh==null?BrowserRules.safeName(stem+".ts",token):refresh.name();
         long seconds=plan.durationUs/1_000_000;
         review.content.addView(review.text(destination,15,theme.ink));
         review.content.addView(review.text(plan.uri.getHost()+" · "+(variant==null?"Quality not declared":hlsQuality(variant))
                 +" · "+plan.segments.size()+" segments · "+seconds+" sec",13,theme.muted));
         String saveDetails=plan.captured?"Saves the MPEG-TS (.ts) video to Downloads."
                 :"Saves the MPEG-TS (.ts) video to Downloads. Transfer limit: 128 MiB.";
-        review.content.addView(review.text(saveDetails+" Keep Anything open until the save finishes.",13,theme.muted));
+        review.content.addView(review.text(saveDetails,13,theme.muted));
         review.action("Cancel",false,false,null);
-        review.action("Save .ts",true,false,()->{
+        review.action(refresh==null?"Save .ts":getString(R.string.browser_download_use_link),true,false,()->{
             if(!reviewablePage(context)||Build.VERSION.SDK_INT<29)return;
-            if((hlsJob!=null&&!hlsJob.finished())||(direct!=null&&!direct.finished())){
-                hlsNotice("Finish or cancel the active download first.");return;
+            if(refresh!=null){
+                if(!BrowserDownloadService.watch(this,refresh)||!refresh.hls.refresh(plan,playback)){
+                    hlsNotice(getString(R.string.browser_download_refresh_failed));return;
+                }
+                refreshDownloadId=null;
+                showDownloadQueue();
+                return;
             }
-            hlsJob=new BrowserHlsJob(getApplicationContext(),plan,destination,playback);
-            hlsJob.start();setQueue(true);
+            startBrowserDownload(null,new BrowserHlsJob(getApplicationContext(),plan,destination,playback),context.page);
         });
         showHlsSheet(review);
     }
@@ -1617,8 +1661,8 @@ public final class BrowserActivity extends Activity {
             hlsProgress.setProgressTintList(ColorStateList.valueOf(theme.accent));
             hlsProgress.setMax(job.totalSegments());
             hlsRows.addView(hlsProgress,new LinearLayout.LayoutParams(-1,dp(5)));
-            if(job.canCancel())hlsRows.addView(button("Cancel HLS download",v->{job.cancel();pollHls();}),
-                    new LinearLayout.LayoutParams(-1,dp(48)));
+            BrowserDownloadService.Job download=BrowserDownloadService.current();
+            if(download!=null&&download.hls==job)addDownloadControls(hlsRows,download);
         }
         hlsStatus.setText(getResources().getQuantityString(R.plurals.browser_hls_queue_progress,job.totalSegments(),
                 job.message(),job.completedSegments(),
@@ -1736,11 +1780,12 @@ public final class BrowserActivity extends Activity {
         String path=item.address.getPath();
         String token=UUID.randomUUID().toString().replace("-","").substring(0,12);
         String name=BrowserRules.safeName(path.substring(path.lastIndexOf('/')+1),token);
-        AppSheet sheet=new AppSheet(this,getString(R.string.browser_captured_save_mp4));
+        BrowserDownloadService.Job refresh=refreshJob(false);
+        AppSheet sheet=new AppSheet(this,getString(refresh==null?R.string.browser_captured_save_mp4:R.string.browser_download_use_link));
         sheet.content.addView(sheet.text(capturedMediaTitle(item),15,theme.ink));
         sheet.content.addView(sheet.text(name,13,theme.muted));
         sheet.action("Cancel",false,false,null);
-        sheet.action(getString(R.string.browser_captured_save_action),true,false,()->{
+        sheet.action(getString(refresh==null?R.string.browser_captured_save_action:R.string.browser_download_use_link),true,false,()->{
             if(context.stillCurrent())startDirect(item.address,name,playback);
         });
         showApproval(sheet);
@@ -1814,7 +1859,7 @@ public final class BrowserActivity extends Activity {
         String detail="From "+uri.getHost()+"\nSave to "+location
                 +(length>0?" · "+Formatter.formatShortFileSize(this,length):"")
                 +"\n\nNeither option opens or installs the file."
-                +(eligible?"\n\nDirect: foreground only, up to 128 MiB. Pause requires server support."
+                +(eligible?"\n\nDirect: up to 128 MiB. Pause requires server support."
                 :"\n\nDirect pause-and-resume is not available for this link or Android version.");
         TextView info=sheet.text(detail,13,theme.muted);info.setPadding(0,dp(8),0,dp(12));
         sheet.content.addView(info);
@@ -1838,12 +1883,103 @@ public final class BrowserActivity extends Activity {
 
     private void startDirect(URI uri,String name,BrowserDownloadProtocol.PlaybackContext playback){
         if(!foreground||Build.VERSION.SDK_INT<29)return;
-        if((direct!=null&&!direct.finished())||(hlsJob!=null&&!hlsJob.finished())){
-            message("Cancel or finish the active download first.");return;
+        BrowserDownloadService.Job refresh=refreshJob(false);
+        if(refresh!=null){
+            useRefreshedDirect(refresh,uri,playback);
+            return;
         }
-        if(direct!=null)direct.close();
-        direct=new BrowserDirectDownload(getApplicationContext(),uri,name,playback);
-        direct.start();setQueue(true);
+        PageContext page=currentPage();
+        startBrowserDownload(new BrowserDirectDownload(getApplicationContext(),uri,name,playback),null,page==null?null:page.page);
+    }
+
+    private void startBrowserDownload(BrowserDirectDownload file,BrowserHlsJob hls,URI sourcePage){
+        BrowserDownloadService.Job job=BrowserDownloadService.current();
+        if(job!=null&&!job.finished()){
+            hlsNotice("Finish or cancel the active download first.");
+            return;
+        }
+        if(!BrowserDownloadService.start(this,file,hls,sourcePage)){
+            hlsNotice(getString(R.string.browser_download_service_failed));
+            return;
+        }
+        refreshDownloadId=null;
+        showDownloadQueue();
+        if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
+            android.content.SharedPreferences options=getSharedPreferences("browser-download-options",MODE_PRIVATE);
+            if(!options.getBoolean("notificationPermissionRequested",false)){
+                options.edit().putBoolean("notificationPermissionRequested",true).apply();
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS},71);
+            }
+        }
+    }
+
+    private void syncDownloadJobs(){
+        BrowserDownloadService.Job job=BrowserDownloadService.current();
+        direct=job==null?null:job.direct;
+        hlsJob=job==null?null:job.hls;
+    }
+
+    private void showDownloadQueue(){
+        syncDownloadJobs();
+        setQueue(true);
+    }
+
+    private void addDownloadControls(LinearLayout container,BrowserDownloadService.Job job){
+        LinearLayout buttons=new LinearLayout(this);
+        if(job.pausable())addDownloadControl(buttons,R.string.browser_download_pause,()->BrowserDownloadService.pause(this,job));
+        if(job.paused())addDownloadControl(buttons,R.string.browser_download_resume,()->BrowserDownloadService.resume(this,job));
+        if(job.refreshable())addDownloadControl(buttons,R.string.browser_download_refresh,()->beginDownloadRefresh(job));
+        if(job.cancellable())addDownloadControl(buttons,R.string.browser_download_cancel,()->BrowserDownloadService.cancel(this,job));
+        if(buttons.getChildCount()>0)container.addView(buttons);
+    }
+
+    private void addDownloadControl(LinearLayout buttons,int label,Runnable action){
+        buttons.addView(button(getString(label),v->action.run()),new LinearLayout.LayoutParams(0,dp(48),1));
+    }
+
+    private BrowserDownloadService.Job refreshJob(boolean hls){
+        BrowserDownloadService.Job job=BrowserDownloadService.current();
+        return job!=null&&job.id.equals(refreshDownloadId)&&job.paused()&&(job.hls!=null)==hls?job:null;
+    }
+
+    private void beginDownloadRefresh(BrowserDownloadService.Job job){
+        if(job!=BrowserDownloadService.current()||!job.refreshable())return;
+        refreshDownloadId=job.id;
+        if(job.direct!=null&&job.direct.acceptsManualRefresh()){
+            showRefreshAddress(job);
+            return;
+        }
+        navigate(job.sourcePage);
+        hlsNotice(getString(R.string.browser_download_refresh_prompt));
+    }
+
+    private void showRefreshAddress(BrowserDownloadService.Job job){
+        AppSheet sheet=new AppSheet(this,getString(R.string.browser_download_refresh));
+        EditText address=new EditText(this);
+        address.setSingleLine();
+        address.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_URI);
+        address.setHint("https://");
+        address.setSaveEnabled(false);
+        address.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        if(Build.VERSION.SDK_INT>=30)address.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
+        sheet.content.addView(address,new LinearLayout.LayoutParams(-1,dp(52)));
+        sheet.action("Cancel",false,false,null);
+        sheet.action(getString(R.string.browser_download_use_link),true,false,null).setOnClickListener(v->{
+            URI replacement=BrowserDownloadProtocol.direct(address.getText().toString().trim());
+            if(replacement==null){address.setError("Use a direct HTTPS link.");return;}
+            sheet.dismiss();
+            useRefreshedDirect(job,replacement,null);
+        });
+        showApproval(sheet);
+    }
+
+    private void useRefreshedDirect(BrowserDownloadService.Job job,URI replacement,BrowserDownloadProtocol.PlaybackContext playback){
+        if(!BrowserDownloadService.watch(this,job)||!job.direct.refresh(replacement,playback)){
+            hlsNotice(getString(R.string.browser_download_refresh_failed));
+            return;
+        }
+        refreshDownloadId=null;
+        showDownloadQueue();
     }
 
     private void pollDirect(){
@@ -1867,12 +2003,8 @@ public final class BrowserActivity extends Activity {
             directProgress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
             directProgress.setProgressTintList(ColorStateList.valueOf(theme.accent));
             directRows.addView(directProgress,new LinearLayout.LayoutParams(-1,dp(5)));
-            LinearLayout buttons=new LinearLayout(this);
-            if(pausable)buttons.addView(button("Pause",v->{if(direct!=null)direct.pause();pollDirect();}),new LinearLayout.LayoutParams(0,dp(48),1));
-            if(state==BrowserDirectDownload.State.PAUSED)buttons.addView(button("Resume",v->{if(direct!=null)direct.start();pollDirect();}),new LinearLayout.LayoutParams(0,dp(48),1));
-            if(!direct.finished()&&state!=BrowserDirectDownload.State.CANCELLING)
-                buttons.addView(button("Cancel",v->{if(direct!=null)direct.cancel();pollDirect();}),new LinearLayout.LayoutParams(0,dp(48),1));
-            directRows.addView(buttons);
+            BrowserDownloadService.Job download=BrowserDownloadService.current();
+            if(download!=null&&download.direct==direct)addDownloadControls(directRows,download);
         }
         directStatus.setText(display);
         directProgress.setIndeterminate(total<0);
@@ -2051,8 +2183,33 @@ public final class BrowserActivity extends Activity {
 
     @Override protected void onResume(){
         super.onResume();foreground=true;
+        syncDownloadJobs();
+        handleDownloadIntent();
         if(web!=null&&!showingQueue)web.onResume();
         if(showingQueue){refreshDownloads();pollDirect();pollHls();}
+    }
+
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if(foreground)handleDownloadIntent();
+    }
+
+    private void handleDownloadIntent(){
+        Intent intent=getIntent();
+        if(intent==null)return;
+        String action=intent.getAction();
+        boolean refresh=BrowserDownloadService.REFRESH.equals(action);
+        if(!refresh&&!BrowserDownloadService.OPEN.equals(action))return;
+        BrowserDownloadService.Job job=BrowserDownloadService.current();
+        String id=intent.getStringExtra(BrowserDownloadService.JOB_ID);
+        setIntent(new Intent(this,BrowserActivity.class));
+        if(job==null||!job.id.equals(id)){
+            message(getString(R.string.browser_download_unavailable));
+            return;
+        }
+        if(refresh)beginDownloadRefresh(job);
+        else showDownloadQueue();
     }
 
     @Override public void onWindowFocusChanged(boolean focused){
@@ -2065,8 +2222,6 @@ public final class BrowserActivity extends Activity {
         leaveWebFullscreen(true,false);closeFind();showControls();
         closeHlsReview();
         chromeGeneration++;foreground=false;main.removeCallbacks(poll);main.removeCallbacks(directPoll);main.removeCallbacks(hlsPoll);
-        if(hlsJob!=null)hlsJob.cancel();
-        if(direct!=null)direct.background();
         if(web!=null)web.onPause();
         if(approval!=null)approval.dismiss();
         if(tabPicker!=null)tabPicker.dismiss();
@@ -2135,9 +2290,7 @@ public final class BrowserActivity extends Activity {
         foreground=false;
         if(approval!=null)approval.dismiss();
         if(main!=null)main.removeCallbacksAndMessages(null);
-        if(direct!=null)direct.close();
         closeHlsReview();
-        if(hlsJob!=null)hlsJob.cancel();
         if(tabPicker!=null)tabPicker.dismiss();
         if(pagePicker!=null)pagePicker.dismiss();
         if(bookmarkPicker!=null)bookmarkPicker.dismiss();
@@ -2146,6 +2299,7 @@ public final class BrowserActivity extends Activity {
         if(historyPicker!=null)historyPicker.dismiss();
         worker.shutdownNow();
         mediaWorker.shutdownNow();
+        mediaProbeWorker.shutdownNow();
         for(BrowserTab tab:sessions)destroyWeb(tab);
         sessions.clear();closedTabs.clear();clearBrowserBack();super.onDestroy();
     }

@@ -11,6 +11,7 @@
   let documentToken;
   let activeVideo;
   let activeSource;
+  const resourceHints = new Set();
 
   function sendRecord(record) {
     try {
@@ -47,6 +48,9 @@
       } else {
         sendRecord({ playing: true });
       }
+      if (canSave && (activeSource.startsWith('blob:') || source && /\.m3u8$/i.test(source.pathname))) {
+        for (const entry of performance.getEntriesByType('resource').slice(-256)) hintPlaylist(entry);
+      }
     }, true);
   }
 
@@ -67,6 +71,28 @@
       return 'hls';
     }
     return '';
+  }
+
+  function hintPlaylist(entry) {
+    if (resourceHints.size >= 6 || !activeVideo || activeVideo.paused || activeVideo.mediaKeys
+        || activeVideo.srcObject || activeVideo.controlsList?.contains('nodownload')
+        || (activeVideo.crossOrigin || '').toLowerCase() === 'use-credentials') return;
+    const address = asUrl(entry.name);
+    const playingStream = activeSource?.startsWith('blob:') || activeSource === address?.href;
+    if (!address || !playingStream || typeOf(address, entry.contentType) !== 'hls'
+        || resourceHints.has(address.href)) return;
+    resourceHints.add(address.href);
+    sendRecord({ playlistHint: address.href });
+  }
+
+  if (typeof PerformanceObserver === 'function') {
+    try {
+      new PerformanceObserver(list => {
+        for (const entry of list.getEntries()) hintPlaylist(entry);
+      }).observe({ type: 'resource' });
+    } catch (_) {
+      // Some WebView versions only provide the resource timing snapshot.
+    }
   }
 
   function report(request, finalUrl, status, mime, text) {

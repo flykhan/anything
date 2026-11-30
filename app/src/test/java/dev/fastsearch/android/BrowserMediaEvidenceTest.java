@@ -98,6 +98,12 @@ public final class BrowserMediaEvidenceTest {
         capture.observeDirectPlayback(plainDocument, ACTIVE_FRAME, publicClip, 360, 0);
         check(capture.rows(plainDocument).size() == 1
                 && capture.rows(plainDocument).get(0).address.equals(publicClip), "Ordinary direct MP4 receives the same capture");
+        URI hint=URI.create("https://media.example.test/hint.m3u8");
+        check(!capture.beginPlaylistProbe(plainDocument,ACTIVE_FRAME,hint),"an unobserved hint cannot trigger a request");
+        capture.rememberAllowedGet(plainDocument,hint);
+        check(!capture.beginPlaylistProbe(plainDocument,OTHER_FRAME,hint),"an inactive frame cannot trigger a request");
+        check(capture.beginPlaylistProbe(plainDocument,ACTIVE_FRAME,hint)
+                && !capture.beginPlaylistProbe(plainDocument,ACTIVE_FRAME,hint),"probe each observed resource at most once");
         System.out.println("PASS " + checks + " Java capture checks");
     }
 

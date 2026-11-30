@@ -46,6 +46,20 @@ public final class BrowserHlsTransferTest {
         require(client.opened.equals(Arrays.asList(ENTRY,VARIANT,FIRST,SECOND))
                 &&client.closed==4,"only reviewed playlist and segment URIs requested and all streams closed");
 
+        BrowserHlsTransfer.Checkpoint partial=new BrowserHlsTransfer.Checkpoint();
+        Sink pausedStage=new Sink();
+        Fake pausedClient=fixture();
+        require(!BrowserHlsTransfer.transfer(plan,pausedClient,pausedStage,RUN,(a,b,c)->{},partial,()->partial.segments==1)
+                &&!pausedStage.committed&&Arrays.equals(A,pausedStage.bytes.toByteArray())
+                &&pausedClient.opened.equals(Arrays.asList(FIRST)),"pause commits exactly one private segment");
+        BrowserHlsTransfer.verifyPrefix(plan,fixture(),new ByteArrayInputStream(A),partial,RUN);
+        byte[] different=A.clone();
+        different[7]^=1;
+        expectIo(()->BrowserHlsTransfer.verifyPrefix(plan,fixture(),new ByteArrayInputStream(different),partial,RUN));
+        require(BrowserHlsTransfer.transfer(plan,pausedClient,pausedStage,RUN,(a,b,c)->{},partial,()->false)
+                &&pausedStage.committed&&Arrays.equals(concat(A,B),pausedStage.bytes.toByteArray())
+                &&pausedClient.opened.equals(Arrays.asList(FIRST,SECOND)),"resume appends only the remaining segment");
+
         URI observed=URI.create(ENTRY+"?expiry=fixture");
         URI imageAddress=URI.create("https://cdn.example.com/video/part=1.webp");
         Fake capturedClient=new Fake();
@@ -75,6 +89,14 @@ public final class BrowserHlsTransferTest {
         BrowserHlsTransfer.save(observedPlan,capturedClient,unwrapped,RUN,(done,total,size)->{});
         require(unwrapped.committed&&Arrays.equals(A,unwrapped.bytes.toByteArray()),
                 "valid PNG prefix and padding are dropped while every transport packet is preserved");
+        BrowserDownloadProtocol.Head streamedHeader=BrowserDownloadProtocol.readHead(new ByteArrayInputStream(
+                bytes("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: image/png\r\nSet-Cookie: ignored=1\r\n\r\n")));
+        byte[] wire=concat(concat(bytes(Integer.toHexString(framed.length)+"\r\n"),framed),bytes("\r\n0\r\n\r\n"));
+        ByteArrayOutputStream streamedSegment=new ByteArrayOutputStream();
+        long streamedLength=BrowserHlsEnvelope.copyStreamedSegment(BrowserDownloadProtocol.chunkedMediaBody(
+                streamedHeader,new ByteArrayInputStream(wire),RUN),streamedSegment,RUN);
+        require(streamedLength==A.length&&Arrays.equals(A,streamedSegment.toByteArray()),
+                "HTTP framing and image envelope are removed without changing the MPEG-TS bytes");
         URI redirectedFile=URI.create("https://other.example.com/video/part=2?signature=fixture");
         Fake redirectClient=new Fake();
         redirectClient.put(imageAddress,302,"text/plain",0,new byte[0],"Location: "+redirectedFile+"\r\n");
@@ -97,6 +119,24 @@ public final class BrowserHlsTransferTest {
             blockedRedirect.put(imageAddress,302,"text/plain",0,new byte[0],"Location: "+target+"\r\n");
             expectIo(()->BrowserHlsTransfer.followPublicRedirects(blockedRedirect).open(imageAddress,RUN));
             require(blockedRedirect.opened.size()==1&&blockedRedirect.closed==1,"unsafe redirect makes no second request");
+        }
+        Fake chunkedFixture=new Fake();
+        chunkedFixture.putChunked(observed,signedMaster);
+        chunkedFixture.put(VARIANT,200,"application/vnd.apple.mpegurl",crossOrigin.length,crossOrigin,"");
+        chunkedFixture.put(imageAddress,200,"image/png",framed.length,framed,"");
+        BrowserHlsPlan.Playlist chunkedMaster=BrowserHlsTransfer.inspect(observed,chunkedFixture,RUN,true);
+        BrowserHlsPlan.Playlist chunkedPlan=BrowserHlsTransfer.inspectVariant(
+                chunkedMaster,chunkedMaster.variants.get(0),chunkedFixture,RUN);
+        Sink chunkedStage=new Sink();
+        BrowserHlsTransfer.save(chunkedPlan,chunkedFixture,chunkedStage,RUN,(done,total,size)->{});
+        require(chunkedStage.committed&&Arrays.equals(A,chunkedStage.bytes.toByteArray())
+                &&chunkedFixture.closed==3,"chunked master uses the real media path and saves exact packet bytes");
+        chunkedFixture.put(observed,403,"text/html",0,new byte[0],"Transfer-Encoding: chunked\r\n");
+        try{
+            BrowserHlsTransfer.inspect(observed,chunkedFixture,RUN,true);
+            throw new AssertionError("forbidden response was accepted");
+        }catch(BrowserDownloadProtocol.Rejected refused){
+            require(refused.status==403&&chunkedFixture.closed==4,"HTTP denial closes without reading or decoding a body");
         }
         byte[] corruptPrefix=framed.clone();
         corruptPrefix[29]^=1;
@@ -133,6 +173,64 @@ public final class BrowserHlsTransferTest {
         bad.put(FIRST,200,"video/mp2t",scramble.length,scramble,"");
         assertRollback(plan,bad,new Sink(),RUN,(a,b,c)->{});
         require(bad.opened.equals(Arrays.asList(FIRST)),"bad packet late in first segment prevents next request");
+        int tail=A.length-188;
+        byte[] padding=A.clone();
+        padding[tail+1]=0x1f;
+        padding[tail+2]=(byte)0xff;
+        padding[tail+3]=0x35;
+        padding[tail+4]=(byte)183;
+        byte[] canonical=padding.clone();
+        canonical[tail+3]=0x15;
+        Arrays.fill(canonical,tail+4,canonical.length,(byte)0xff);
+        for(int mode:new int[]{0x25,0x35}){
+            padding[tail+3]=(byte)mode;
+            padding[tail+4]=(byte)(mode==0x25?182:183);
+            Fake padded=fixture();
+            padded.put(FIRST,200,"video/mp2t",padding.length,padding,"");
+            Sink paddedStage=new Sink();
+            BrowserHlsTransfer.Checkpoint mark=new BrowserHlsTransfer.Checkpoint();
+            require(!BrowserHlsTransfer.transfer(plan,padded,paddedStage,RUN,(n,t,s)->{},mark,()->mark.segments==1)
+                    &&mark.bytes==A.length&&Arrays.equals(canonical,paddedStage.bytes.toByteArray()),
+                    "malformed clear null stuffing is replaced in place, without altering media bytes");
+            BrowserHlsTransfer.verifyPrefix(plan,padded,new ByteArrayInputStream(canonical),mark,RUN);
+            require(BrowserHlsTransfer.transfer(plan,padded,paddedStage,RUN,(n,t,s)->{},mark,()->false)
+                    &&Arrays.equals(concat(canonical,B),paddedStage.bytes.toByteArray()),"normalized prefix resumes exactly");
+        }
+        byte[] mistagged=A.clone();
+        mistagged[tail+1]=0x01;
+        mistagged[tail+2]=0x00;
+        mistagged[tail+3]=0x35;
+        mistagged[tail+4]=(byte)183;
+        mistagged[tail+5]=0x10; // PCR flag; the timing bytes must be preserved.
+        mistagged[tail+10]=0x7e;
+        Arrays.fill(mistagged,tail+12,mistagged.length,(byte)0xff);
+        byte[] corrected=mistagged.clone();
+        corrected[tail+3]=0x25;
+        Fake noPayload=fixture();
+        noPayload.put(FIRST,200,"video/mp2t",mistagged.length,mistagged,"");
+        Sink noPayloadStage=new Sink();
+        BrowserHlsTransfer.Checkpoint noPayloadMark=new BrowserHlsTransfer.Checkpoint();
+        require(!BrowserHlsTransfer.transfer(plan,noPayload,noPayloadStage,RUN,(n,t,s)->{},noPayloadMark,()->noPayloadMark.segments==1)
+                &&noPayloadMark.bytes==A.length&&Arrays.equals(corrected,noPayloadStage.bytes.toByteArray()),
+                "repair clears only the spurious payload-present bit, preserving the PCR and neighbors");
+        BrowserHlsTransfer.verifyPrefix(plan,noPayload,new ByteArrayInputStream(corrected),noPayloadMark,RUN);
+        require(BrowserHlsTransfer.transfer(plan,noPayload,noPayloadStage,RUN,(n,t,s)->{},noPayloadMark,()->false)
+                &&Arrays.equals(concat(corrected,B),noPayloadStage.bytes.toByteArray()),"repaired packet resumes byte-for-byte");
+        mistagged[tail+4]=(byte)184;
+        Fake overrun=fixture();
+        overrun.put(FIRST,200,"video/mp2t",mistagged.length,mistagged,"");
+        assertRollback(plan,overrun,new Sink(),RUN,(n,t,s)->{});
+        for(int[] flags:new int[][]{{0x41,0xff,0x35},{0x1f,0xfe,0x25},{0x5f,0xff,0x35},
+                {0x9f,0xff,0x35},{0x1f,0xff,0xb5},{0x1f,0xff,0x05}}){
+            byte[] invalid=padding.clone();
+            invalid[tail+1]=(byte)flags[0];
+            invalid[tail+2]=(byte)flags[1];
+            invalid[tail+3]=(byte)flags[2];
+            if(flags[2]==0x25)invalid[tail+4]=(byte)182;
+            Fake refused=fixture();
+            refused.put(FIRST,200,"video/mp2t",invalid.length,invalid,"");
+            assertRollback(plan,refused,new Sink(),RUN,(n,t,s)->{});
+        }
         AtomicBoolean stop=new AtomicBoolean();
         Fake interrupted=fixture();
         assertRollback(plan,interrupted,new Sink(),()->{
@@ -177,6 +275,11 @@ public final class BrowserHlsTransferTest {
             replies.put(uri,concat(bytes("HTTP/1.1 "+status+" Fixture\r\nContent-Length: "+length
                     +"\r\nContent-Type: "+mime+"\r\n"+headers+"\r\n"),body));
         }
+        void putChunked(URI uri,byte[] body){
+            replies.put(uri,concat(concat(bytes("HTTP/1.1 200 Fixture\r\nContent-Type: application/vnd.apple.mpegurl\r\n"
+                    +"Transfer-Encoding: chunked\r\n\r\n"+Integer.toHexString(body.length)+"\r\n"),body),
+                    bytes("\r\n0\r\n\r\n")));
+        }
         @Override public BrowserHlsTransfer.Response open(URI uri,BrowserDownloadProtocol.Gate gate)throws IOException{
             gate.check();
             opened.add(uri);
@@ -190,6 +293,10 @@ public final class BrowserHlsTransferTest {
     private static final class Sink implements BrowserHlsTransfer.Stage {
         final ByteArrayOutputStream bytes=new ByteArrayOutputStream();
         boolean verified,committed,discarded,closed,badContainer,badPublish,badWrite;
+        @Override public OutputStream beginAt(long offset)throws IOException{
+            if(bytes.size()!=offset)throw new IOException("fixture checkpoint mismatch");
+            return begin();
+        }
         @Override public OutputStream begin(){return new OutputStream(){
             @Override public void write(int b)throws IOException{if(badWrite)throw new IOException("fixture write failure");bytes.write(b);}
             @Override public void write(byte[] b,int from,int len)throws IOException{

@@ -112,7 +112,7 @@ final class BrowserDownloadProtocol {
             if(headers.put(key,value)!=null){
                 if("content-length".equals(key)||"content-range".equals(key)||"etag".equals(key)
                         ||"content-encoding".equals(key)||"content-type".equals(key)||"accept-ranges".equals(key)
-                        ||"location".equals(key))
+                        ||"location".equals(key)||"transfer-encoding".equals(key))
                     throw reject("Ambiguous HTTP download headers.");
                 if("vary".equals(key))headers.put(key,"*");
             }
@@ -190,19 +190,7 @@ final class BrowserDownloadProtocol {
             throw reject("The server returned the wrong bytes. Nothing was appended.");
     }
     private static long length(Head head,boolean variesByOrigin,long maxSize)throws IOException{
-        String encoding=head.get("content-encoding"),vary=head.get("vary"),type=head.get("content-type");
-        if(head.get("transfer-encoding")!=null||encoding!=null&&!"identity".equalsIgnoreCase(encoding)
-                ||type!=null&&type.toLowerCase(Locale.ROOT).startsWith("multipart/")
-                ||head.get("set-cookie")!=null||head.get("www-authenticate")!=null||head.get("proxy-authenticate")!=null)
-            throw reject("This server requires a download mode Anything does not support.");
-        if(vary!=null){
-            for(String field:vary.split(",")){
-                String name=field.trim().toLowerCase(Locale.ROOT);
-                if(!"accept".equals(name)&&!"accept-encoding".equals(name)&&!"user-agent".equals(name)
-                        &&!(variesByOrigin&&"origin".equals(name)))
-                    throw reject("This server does not provide an unambiguous public file.");
-            }
-        }
+        validateResponseHeaders(head,false,variesByOrigin);
         long length=number(head.get("content-length"));
         if(length<0||length>maxSize){
             if(maxSize==MAX_BYTES)throw reject("Direct downloads need a known size of 128 MiB or less.");
@@ -211,6 +199,81 @@ final class BrowserDownloadProtocol {
         }
         return length;
     }
+    private static void validateResponseHeaders(Head head,boolean allowChunked,boolean variesByOrigin)throws IOException{
+        String encoding=head.get("content-encoding"),vary=head.get("vary"),type=head.get("content-type");
+        if(head.get("www-authenticate")!=null||head.get("proxy-authenticate")!=null)
+            throw reject("The server requested authentication. Anything did not send credentials.");
+        if(!variesByOrigin&&head.get("set-cookie")!=null)
+            throw reject("The server sent a cookie. Anything does not use site cookies for downloads.");
+        if(!allowChunked&&head.get("transfer-encoding")!=null)
+            throw reject("The server used streamed transfer framing. This download requires a fixed-length response.");
+        if(encoding!=null&&!"identity".equalsIgnoreCase(encoding))
+            throw reject("The server compressed this response. This download requires an uncompressed file.");
+        if(type!=null&&type.toLowerCase(Locale.ROOT).startsWith("multipart/"))
+            throw reject("The server returned a multipart response instead of one file.");
+        if(vary!=null){
+            for(String field:vary.split(",")){
+                String name=field.trim().toLowerCase(Locale.ROOT);
+                if(!"accept".equals(name)&&!"accept-encoding".equals(name)&&!"user-agent".equals(name)
+                        &&!(variesByOrigin&&"origin".equals(name)))
+                    throw reject("This server does not provide an unambiguous public file.");
+            }
+        }
+    }
+
+    /** Decode a small public playlist only; never use this path for partial or resumable files. */
+    static byte[] readChunkedPlaylist(Head head,InputStream in,int limit,Gate gate)throws IOException{
+        InputStream decoded=chunkedMediaBody(head,in,gate);
+        ByteArrayOutputStream result=new ByteArrayOutputStream();
+        byte[] buffer=new byte[8192];
+        for(int count;(count=decoded.read(buffer))!=-1;){
+            if(count>limit-result.size())throw reject("The playlist exceeds the download limit.");
+            result.write(buffer,0,count);
+        }
+        if(result.size()==0)throw reject("The server returned an empty playlist.");
+        return result.toByteArray();
+    }
+
+    /** Decode HTTP framing. The caller owns size, payload validation, and stream lifetime. */
+    static InputStream chunkedMediaBody(Head head,InputStream in,Gate gate)throws IOException{
+        if(head.status!=200)throw status(head.status);
+        validateResponseHeaders(head,true,true);
+        if(!"chunked".equalsIgnoreCase(head.get("transfer-encoding"))||head.get("content-length")!=null
+                ||head.get("content-range")!=null||head.get("trailer")!=null)
+            throw reject("Ambiguous or unsupported media framing.");
+        InputStream checked=new java.io.FilterInputStream(in){
+            @Override public int read()throws IOException{gate.check();return super.read();}
+        };
+        return new InputStream(){
+            private final int[] framingBudget={32*1024};
+            private final byte[] one=new byte[1];
+            private long remaining;
+            private boolean ended;
+            @Override public int read()throws IOException{return read(one,0,1)==-1?-1:one[0]&255;}
+            @Override public int read(byte[] buffer,int offset,int length)throws IOException{
+                if(length==0)return 0;
+                if(ended)return -1;
+                gate.check();
+                if(remaining==0){
+                    String hex=line(checked,framingBudget);
+                    if(!hex.matches("[0-9a-fA-F]{1,8}"))throw reject("Invalid media chunk size.");
+                    remaining=Long.parseLong(hex,16);
+                    if(remaining==0){
+                        if(!line(checked,framingBudget).isEmpty())throw reject("Media trailers are not supported.");
+                        ended=true;
+                        return -1;
+                    }
+                }
+                int count=in.read(buffer,offset,(int)Math.min(length,remaining));
+                if(count<=0)throw new EOFException("Truncated media chunk.");
+                remaining-=count;
+                if(remaining==0&&(checked.read()!='\r'||checked.read()!='\n'))
+                    throw reject("Invalid media chunk delimiter.");
+                return count;
+            }
+        };
+    }
+
     private static long number(String value){
         return value!=null&&value.matches("[0-9]{1,12}")?Long.parseLong(value):-1;
     }
@@ -223,14 +286,25 @@ final class BrowserDownloadProtocol {
         return true;
     }
     private static Rejected status(int code){
-        if(code==401||code==403||code==407)return reject("The server requires permission or sign-in. No credentials were sent.");
+        if(code==403)
+            return new Rejected("The server refused this download (HTTP 403). No credentials were sent.",code);
+        if(code==401||code==407)
+            return new Rejected("The server requires sign-in or proxy authentication (HTTP "+code+"). No credentials were sent.",code);
         if(code>=300&&code<400)return reject("The server redirects this link. Use a direct HTTPS file link.");
-        return reject("The server could not provide the file (HTTP "+code+").");
+        return new Rejected("The server could not provide the file (HTTP "+code+").",code);
     }
     static Rejected reject(String message){return new Rejected(message);}
     static final class Rejected extends IOException{
         private static final long serialVersionUID=1L;
-        Rejected(String message){super(message);}
+        final int status;
+        Rejected(String message){this(message,0);}
+        Rejected(String message,int status){super(message);this.status=status;}
+        boolean canRefresh(){return status==401||status==403||status==404||status==410;}
+        String refreshMessage(){
+            return status==401||status==403
+                    ?getMessage()+" Use Refresh link only if the site offers a new download link."
+                    :"The file link is unavailable (HTTP "+status+"). Use Refresh link if a new link is available.";
+        }
     }
 
     interface Gate{void check()throws IOException;}

@@ -82,6 +82,35 @@ public final class BrowserHlsPlanTest {
                 "#EXT-X-DEFINE:NAME=\"signed\",VALUE=\"hidden\"","#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"a\",URI=\"a.m3u8\""})
             reject(BrowserHlsPlan.Why.UNSUPPORTED,()->parse(MEDIA+unsupported+"\n"+segment("a.ts")+END));
         reject(BrowserHlsPlan.Why.LIVE,()->parse(MEDIA+segment("a.ts")));
+        String cacheYes="#EXT-X-ALLOW-CACHE:YES\n", cacheNo="#EXT-X-ALLOW-CACHE:NO\n";
+        require(parse(MEDIA+cacheYes+segment("a.ts")+END).segments.size()==1,"legacy cache YES loads finite media");
+        require(parse(MEDIA+segment("a.ts")+END+cacheYes).segments.size()==1,"legacy cache YES can follow end marker");
+        require(BrowserHlsPlan.parseEntry(ENTRY,(MEDIA+cacheYes+segment("a.ts")+END)
+                .getBytes(StandardCharsets.UTF_8),true).segments.size()==1,"captured playlist accepts cache YES");
+        reject(BrowserHlsPlan.Why.FORMAT,()->parse(MEDIA+cacheYes+cacheYes+segment("a.ts")+END));
+        reject(BrowserHlsPlan.Why.FORMAT,()->parse(MEDIA+"#EXT-X-ALLOW-CACHE:MAYBE\n"+segment("a.ts")+END));
+        try{
+            parse(MEDIA+segment("a.ts")+END+cacheNo);
+            throw new AssertionError("legacy cache NO was accepted");
+        }catch(BrowserHlsPlan.Rejected expected){
+            require(expected.reason==BrowserHlsPlan.Why.UNSUPPORTED
+                    &&expected.detail.contains("EXT-X-ALLOW-CACHE:NO"),"cache NO explains why offline save is blocked");
+        }
+        reject(BrowserHlsPlan.Why.PROTECTED,()->parse(MEDIA+cacheYes
+                +"#EXT-X-KEY:METHOD=AES-128,URI=\"private.key\"\n"+segment("a.ts")+END));
+        String described=MEDIA+"#EXTINF:1,\n# ordinary producer comment\n"
+                +"#EXT-X-PROGRAM-DATE-TIME:2026-11-30T05:00:00Z\na.ts\n"+END+"# final comment\n";
+        require(BrowserHlsPlan.parseEntry(ENTRY,described.getBytes(StandardCharsets.UTF_8),true)
+                .segments.size()==1,"comments and valid segment timestamps preserve a captured finite playlist");
+        try{
+            BrowserHlsPlan.parseEntry(ENTRY,(MEDIA+"#EXT-X-FIXTURE-TAG:private-argument\n"
+                    +segment("a.ts")+END).getBytes(StandardCharsets.UTF_8),true);
+            throw new AssertionError("unknown tag accepted");
+        }catch(BrowserHlsPlan.Rejected expected){
+            require(expected.reason==BrowserHlsPlan.Why.UNSUPPORTED
+                    &&expected.detail.equals("Unsupported HLS tag: #EXT-X-FIXTURE-TAG."),
+                    "diagnosis shows only the tag and no attribute data");
+        }
         reject(BrowserHlsPlan.Why.LIVE,()->parse(MEDIA.replace("TYPE:VOD","TYPE:EVENT")+segment("a.ts")+END));
         reject(BrowserHlsPlan.Why.FORMAT,()->parse(HEADER+segment("a.ts")+END));
         reject(BrowserHlsPlan.Why.FORMAT,()->parse(MEDIA+"#EXTINF:8.5,\na.ts\n"+END));
@@ -131,6 +160,25 @@ public final class BrowserHlsPlanTest {
     }
 
     private static void envelope()throws Exception {
+        for(int mode=0;mode<5;mode++){
+            byte[] packet=new byte[188]; packet[0]=0x47; packet[3]=0x10;
+            String reason;
+            switch(mode){
+                case 0:packet[0]=0;reason="alignment";break;
+                case 1:packet[1]=(byte)0x80;reason="damaged";break;
+                case 2:packet[3]=(byte)0x90;reason="scrambled";break;
+                case 3:packet[3]=0;reason="reserved layout";break;
+                default:packet[3]=0x30;packet[4]=(byte)184;reason="adaptation field";
+            }
+            ByteArrayOutputStream stage=new ByteArrayOutputStream();
+            try{
+                BrowserHlsEnvelope.copySegment(new ByteArrayInputStream(packet),stage,packet.length,0,()->{});
+                throw new AssertionError("invalid packet accepted");
+            }catch(BrowserDownloadProtocol.Rejected expected){
+                require(expected.getMessage().contains(reason)&&expected.getMessage().contains("packet 1")
+                        &&stage.size()==0,"precise error without accepting, writing, or logging invalid bytes");
+            }
+        }
         require(BrowserHlsEnvelope.playlistLength(head(200,512,"application/vnd.apple.mpegurl;charset=UTF-8"))==512,"bounded playlist MIME");
         require(BrowserHlsEnvelope.segmentLength(head(200,376,"video/MP2T"),0)==376,"rounded packet count");
         for(int code:new int[]{206,301,401,403,407,429,500})
@@ -158,7 +206,7 @@ public final class BrowserHlsPlanTest {
                     new ByteArrayOutputStream(),wire.length,0,()->{}));
         }
         wire[3]=0x30;
-        wire[4]=(byte)183;
+        wire[4]=(byte)184;
         rejectedIo(()->BrowserHlsEnvelope.copySegment(new ByteArrayInputStream(wire),
                 new ByteArrayOutputStream(),wire.length,0,()->{}));
         rejectedIo(()->BrowserHlsEnvelope.copySegment(new ByteArrayInputStream(new byte[1]),

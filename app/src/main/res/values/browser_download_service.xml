@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_download_channel">Browser downloads</string>
+    <string name="browser_download_pause">Pause</string>
+    <string name="browser_download_resume">Resume</string>
+    <string name="browser_download_refresh">Refresh link</string>
+    <string name="browser_download_cancel">Cancel</string>
+    <string name="browser_download_unavailable">This download is no longer active.</string>
+    <string name="browser_download_refresh_prompt">Play the media again and choose its download entry to refresh the link.</string>
+    <string name="browser_download_use_link">Use refreshed link</string>
+    <string name="browser_download_refresh_failed">Choose the same format and quality as the paused download.</string>
+    <string name="browser_download_service_failed">Could not start the browser download service.</string>
+</resources>

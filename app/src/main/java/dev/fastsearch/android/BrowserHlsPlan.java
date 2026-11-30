@@ -30,7 +30,9 @@ final class BrowserHlsPlan {
     static final class Rejected extends Exception {
         private static final long serialVersionUID=1L;
         final Why reason;
-        private Rejected(Why why){super(why.name());reason=why;}
+        final String detail;
+        private Rejected(Why why){this(why,"");}
+        private Rejected(Why why,String detail){super(why.name());reason=why;this.detail=detail;}
     }
 
     static final class Variant {
@@ -121,11 +123,27 @@ final class BrowserHlsPlan {
         long duration=0,total=0;
         int target=0;
         boolean end=false,sequence=false,version=false,playlistType=false,independent=false,mediaKeyTag=false;
+        boolean cacheTag=false;
         for(int i=1;i<lines.length;i++){
             String line=lines[i];
             if(line.length()>MAX_LINE)throw new Rejected(Why.LIMIT);
-            if(line.isEmpty())continue;
+            if(line.isEmpty()||(line.startsWith("#")&&!line.startsWith("#EXT")))continue;
+            if(line.startsWith("#EXT-X-ALLOW-CACHE:")){
+                if(cacheTag)throw new Rejected(Why.FORMAT);
+                cacheTag=true;
+                if(line.equals("#EXT-X-ALLOW-CACHE:NO"))throw new Rejected(Why.UNSUPPORTED,
+                        "This playlist says not to save media for offline replay (EXT-X-ALLOW-CACHE:NO).");
+                if(!line.equals("#EXT-X-ALLOW-CACHE:YES"))throw new Rejected(Why.FORMAT);
+                continue;
+            }
             if(end)throw new Rejected(Why.FORMAT);
+            // This timestamp describes the next segment; it does not change its media bytes.
+            if(line.startsWith("#EXT-X-PROGRAM-DATE-TIME:")&&captured&&nextVariant==null&&variants.isEmpty()){
+                String time=line.substring("#EXT-X-PROGRAM-DATE-TIME:".length());
+                try{java.time.OffsetDateTime.parse(time);}
+                catch(java.time.format.DateTimeParseException invalid){throw new Rejected(Why.FORMAT);}
+                continue;
+            }
             if(nextVariant!=null){
                 if(line.startsWith("#"))throw new Rejected(Why.FORMAT);
                 if(variants.size()>=MAX_VARIANTS)throw new Rejected(Why.LIMIT);
@@ -136,13 +154,13 @@ final class BrowserHlsPlan {
                 continue;
             }
             if(duration!=0){
-                if(line.startsWith("#"))throw new Rejected(Why.UNSUPPORTED);
+                if(line.startsWith("#"))throw unsupportedTag(line);
                 if(target==0)throw new Rejected(Why.FORMAT);
                 if(segments.size()>=maxSegments||(!captured&&total+duration>MAX_DURATION_US))
                     throw new Rejected(Why.LIMIT);
                 if((duration+SECOND/2)/SECOND>target)throw new Rejected(Why.FORMAT);
                 URI uri=resolve(playlist,line,".ts",captured);
-                if(!locations.add(uri))throw new Rejected(Why.UNSUPPORTED);
+                if(!locations.add(uri))throw new Rejected(Why.UNSUPPORTED,"The playlist reuses a segment URL. Repeated or byte-range segments are not supported.");
                 segments.add(new Segment(uri,duration));total+=duration;duration=0;
                 continue;
             }
@@ -155,7 +173,7 @@ final class BrowserHlsPlan {
                 throw new Rejected(Why.PROTECTED);
             }
             if(line.startsWith("#EXT-X-STREAM-INF:")){
-                if(!masterAllowed)throw new Rejected(Why.UNSUPPORTED);
+                if(!masterAllowed)throw new Rejected(Why.UNSUPPORTED,"The selected quality points to another quality list, not a media playlist.");
                 if(!segments.isEmpty()||target!=0||sequence||playlistType||mediaKeyTag)throw new Rejected(Why.FORMAT);
                 nextVariant=attributes(line.substring("#EXT-X-STREAM-INF:".length()));
             }else if(line.startsWith("#EXTINF:")){
@@ -186,9 +204,7 @@ final class BrowserHlsPlan {
                 if(!variants.isEmpty())throw new Rejected(Why.FORMAT);
                 end=true;
             }else if(line.startsWith("#EXT")){
-                // Refuse MAP/ranges, discontinuities, alternate renditions, delta playlists,
-                // variables and any other extension instead of silently producing different media.
-                throw new Rejected(Why.UNSUPPORTED);
+                throw unsupportedTag(line);
             }
         }
         if(nextVariant!=null||duration!=0)throw new Rejected(Why.FORMAT);
@@ -198,12 +214,36 @@ final class BrowserHlsPlan {
         return new Playlist(playlist,variants,segments,total,captured);
     }
 
+    private static Rejected unsupportedTag(String line){
+        if(line.startsWith("#EXT-X-MAP:"))return new Rejected(Why.UNSUPPORTED,
+                "This playlist uses an initialization segment, usually fragmented MP4. This downloader currently saves MPEG-TS.");
+        if(line.startsWith("#EXT-X-BYTERANGE:"))return new Rejected(Why.UNSUPPORTED,
+                "This playlist references byte ranges inside shared files. This download mode is not supported yet.");
+        if(line.startsWith("#EXT-X-DISCONTINUITY"))return new Rejected(Why.UNSUPPORTED,
+                "This playlist has a stream discontinuity. It cannot be joined safely by the current downloader.");
+        if(line.startsWith("#EXT-X-MEDIA:"))return new Rejected(Why.UNSUPPORTED,
+                "This playlist declares separate tracks. The current downloader requires a self-contained video quality.");
+        if(line.startsWith("#EXT-X-KEY:")||line.startsWith("#EXT-X-SESSION-KEY:"))
+            return new Rejected(Why.PROTECTED);
+        if(line.startsWith("#EXT-X-PART")||line.startsWith("#EXT-X-SKIP:")||line.startsWith("#EXT-X-PRELOAD-HINT:"))
+            return new Rejected(Why.UNSUPPORTED,"This playlist uses low-latency partial segments, which are not supported for saving.");
+        // Expose only the bounded tag name, never the colon-separated attributes or a URI.
+        int colon=line.indexOf(':');
+        String tag=colon<0?line:line.substring(0,colon);
+        if(tag.matches("#EXT[A-Z0-9-]{1,40}"))
+            return new Rejected(Why.UNSUPPORTED,"Unsupported HLS tag: "+tag+".");
+        return new Rejected(Why.UNSUPPORTED,"The playlist has an unrecognizable instruction.");
+    }
+
     private static Variant variant(Map<String,String> attrs,URI uri,boolean captured)throws Rejected {
         for(String key:attrs.keySet())switch(key){
             case "BANDWIDTH":case "AVERAGE-BANDWIDTH":case "RESOLUTION":
             case "CODECS":case "FRAME-RATE":case "CLOSED-CAPTIONS":break;
             case "NAME":if(captured)break;
-            default:throw new Rejected(Why.UNSUPPORTED);
+                throw new Rejected(Why.UNSUPPORTED,"The quality list uses unsupported variant metadata.");
+            case "AUDIO":case "VIDEO":case "SUBTITLES":
+                throw new Rejected(Why.UNSUPPORTED,"This video quality references separate tracks. The current downloader requires a self-contained quality.");
+            default:throw new Rejected(Why.UNSUPPORTED,"The quality list uses unsupported variant metadata.");
         }
         String captions=attrs.get("CLOSED-CAPTIONS");
         if(captions!=null&&!"NONE".equals(captions))throw new Rejected(Why.UNSUPPORTED);

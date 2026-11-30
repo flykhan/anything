@@ -11,6 +11,7 @@ import java.net.URI;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 /**
  * Unpublished synchronous prototype. The caller owns consent, worker threading, deadline,
@@ -41,6 +42,10 @@ final class BrowserHlsTransfer {
     interface Stage {
         /** Private scratch, never a final/shared name. Each transfer begins an empty stage. */
         OutputStream begin()throws IOException;
+        default OutputStream beginAt(long bytes)throws IOException{
+            if(bytes!=0)throw new IOException("Cannot resume this staging file.");
+            return begin();
+        }
         /** Verify actual staged size and playable declared container/tracks before publishing. */
         void verify(long bytes,BrowserDownloadProtocol.Gate gate)throws IOException;
         /** Atomically publish or throw without publishing; recheck cancellation inside that transaction. */
@@ -49,6 +54,11 @@ final class BrowserHlsTransfer {
         void discard()throws IOException;
     }
     interface Progress {void completed(int segmentCount,int totalSegments,long stagedBytes);}
+
+    static final class Checkpoint {
+        int segments;
+        long bytes;
+    }
 
     private BrowserHlsTransfer(){}
 
@@ -134,15 +144,25 @@ final class BrowserHlsTransfer {
         };
     }
 
-    private static final class PlaylistBody {
+    static final class PlaylistBody {
         final URI address;
         final byte[] bytes;
         PlaylistBody(URI address,byte[] bytes){this.address=address;this.bytes=bytes;}
     }
 
+    static PlaylistBody probePlaylist(URI address,Client client,BrowserDownloadProtocol.Gate gate)throws IOException{
+        return readPlaylist(address,client,withDeadline(gate,TimeUnit.SECONDS.toNanos(8)),true);
+    }
+
     private static PlaylistBody readPlaylist(URI url,Client client,BrowserDownloadProtocol.Gate gate,boolean captured)throws IOException {
         gate.check();
         try(Response reply=client.open(url,gate)){
+            if(captured&&reply.head.status==200&&reply.head.get("transfer-encoding")!=null){
+                BrowserHlsEnvelope.requirePlaylistMime(reply.head);
+                byte[] decoded=BrowserDownloadProtocol.readChunkedPlaylist(
+                        reply.head,reply.body,BrowserHlsPlan.MAX_PLAYLIST_BYTES,gate);
+                return new PlaylistBody(reply.finalAddress==null?url:reply.finalAddress,decoded);
+            }
             int count=BrowserHlsEnvelope.playlistLength(reply.head,captured);
             byte[] bytes=new byte[count];
             for(int p=0;p<count;){
@@ -159,34 +179,81 @@ final class BrowserHlsTransfer {
     /** Invoke only after explicit download approval of this exact immutable finite plan. */
     static long save(BrowserHlsPlan.Playlist plan,Client client,Stage stage,BrowserDownloadProtocol.Gate gate,
             Progress progress)throws IOException {
-        if(plan==null||plan.isMaster()||plan.segments.isEmpty())
-            throw BrowserDownloadProtocol.reject("Choose a finite HLS variant first.");
-        if(!plan.captured)gate=withDeadline(gate,TRANSFER_NANOS);
-        long stored=0;
-        try {
-            gate.check();
-            try(OutputStream output=stage.begin()){
-                int done=0,total=plan.segments.size();
-                progress.completed(0,total,0);
-                for(BrowserHlsPlan.Segment part:plan.segments){
-                    gate.check();
-                    long length;
-                    try(Response reply=client.open(part.uri,gate)){
-                        long wireLength=BrowserHlsEnvelope.segmentLength(reply.head,stored,plan.captured);
-                        length=BrowserHlsEnvelope.copySegment(reply.body,output,wireLength,stored,gate,plan.captured);
-                    }
-                    stored+=length;
-                    progress.completed(++done,total,stored);
-                }
-            }
-            gate.check();
-            stage.verify(stored,gate);
-            gate.check();
-            stage.publish(stored,gate);
-            return stored;
-        } catch(IOException|RuntimeException|Error failure){
+        Checkpoint checkpoint=new Checkpoint();
+        try{
+            transfer(plan,client,stage,gate,progress,checkpoint,()->false);
+            return checkpoint.bytes;
+        }catch(IOException|RuntimeException|Error failure){
             try{stage.discard();}catch(IOException|RuntimeException|Error cleanup){if(cleanup!=failure)failure.addSuppressed(cleanup);}
             throw failure;
         }
+    }
+
+    static boolean transfer(BrowserHlsPlan.Playlist plan,Client client,Stage stage,BrowserDownloadProtocol.Gate gate,
+            Progress progress,Checkpoint checkpoint,BooleanSupplier pauseRequested)throws IOException{
+        if(plan==null||plan.isMaster()||plan.segments.isEmpty())
+            throw BrowserDownloadProtocol.reject("Choose a finite HLS variant first.");
+        if(!plan.captured)gate=withDeadline(gate,TRANSFER_NANOS);
+        gate.check();
+        int total=plan.segments.size();
+        progress.completed(checkpoint.segments,total,checkpoint.bytes);
+        try(OutputStream output=stage.beginAt(checkpoint.bytes)){
+            while(checkpoint.segments<total){
+                gate.check();
+                if(pauseRequested.getAsBoolean())return false;
+                BrowserHlsPlan.Segment part=plan.segments.get(checkpoint.segments);
+                long length=copySegment(part,client,output,checkpoint.bytes,plan.captured,gate);
+                checkpoint.bytes+=length;
+                progress.completed(++checkpoint.segments,total,checkpoint.bytes);
+            }
+        }
+        gate.check();
+        if(pauseRequested.getAsBoolean())return false;
+        stage.verify(checkpoint.bytes,gate);
+        gate.check();
+        stage.publish(checkpoint.bytes,gate);
+        return true;
+    }
+
+    private static long copySegment(BrowserHlsPlan.Segment part,Client client,OutputStream output,long stored,
+            boolean captured,BrowserDownloadProtocol.Gate gate)throws IOException{
+        try(Response reply=client.open(part.uri,gate)){
+            if(captured&&reply.head.status==200&&reply.head.get("transfer-encoding")!=null){
+                InputStream decoded=BrowserDownloadProtocol.chunkedMediaBody(reply.head,reply.body,gate);
+                return BrowserHlsEnvelope.copyStreamedSegment(decoded,output,gate);
+            }
+            long wireLength=BrowserHlsEnvelope.segmentLength(reply.head,stored,captured);
+            return BrowserHlsEnvelope.copySegment(reply.body,output,wireLength,stored,gate,captured);
+        }
+    }
+
+    static void verifyPrefix(BrowserHlsPlan.Playlist replacement,Client client,InputStream saved,
+            Checkpoint checkpoint,BrowserDownloadProtocol.Gate gate)throws IOException{
+        OutputStream compare=new OutputStream(){
+            private final byte[] buffer=new byte[8192];
+            @Override public void write(int value)throws IOException{
+                gate.check();
+                if(saved.read()!=value)throw changedMedia();
+            }
+            @Override public void write(byte[] data,int offset,int length)throws IOException{
+                while(length>0){
+                    gate.check();
+                    int count=saved.read(buffer,0,Math.min(buffer.length,length));
+                    if(count<=0)throw changedMedia();
+                    for(int i=0;i<count;i++)if(buffer[i]!=data[offset+i])throw changedMedia();
+                    offset+=count;
+                    length-=count;
+                }
+            }
+        };
+        long verified=0;
+        for(int i=0;i<checkpoint.segments;i++){
+            verified+=copySegment(replacement.segments.get(i),client,compare,verified,replacement.captured,gate);
+        }
+        if(verified!=checkpoint.bytes||saved.read()!=-1)throw changedMedia();
+    }
+
+    private static IOException changedMedia(){
+        return BrowserDownloadProtocol.reject("The refreshed stream contains different video bytes.");
     }
 }

@@ -133,6 +133,7 @@
         </activity>
         <service android:name=".IndexService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".FileOperationService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".BrowserDownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <activity android:name=".DexViewerActivity" android:exported="false" />
         <activity android:name=".FileViewerActivity" android:exported="false" />
         <activity android:name=".PdfWorkbookActivity" android:exported="false" />

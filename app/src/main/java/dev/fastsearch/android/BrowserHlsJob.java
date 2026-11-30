@@ -7,21 +7,27 @@ import android.os.StatFs;
 import android.webkit.MimeTypeMap;
 
 import java.io.File;
+import java.io.EOFException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.net.Socket;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
-/** Activity-owned HLS work. No permission, background service, persistence, or implicit start. */
+/** An explicitly approved HLS job with in-process, segment-boundary checkpoints. */
 final class BrowserHlsJob {
     private static final String SCRATCH="browser-hls-media-";
     private static final long MiB=1024L*1024, FLOOR=32*MiB;
@@ -31,7 +37,7 @@ final class BrowserHlsJob {
             },new ThreadPoolExecutor.AbortPolicy());
     static{WORK.allowCoreThreadTimeOut(true);}
 
-    enum State { DOWNLOADING, VERIFYING, CANCELLING, PUBLISHING, COMPLETE, CANCELLED, FAILED, REVIEW_DOWNLOADS }
+    enum State { DOWNLOADING, PAUSING, PAUSED, VERIFYING, CANCELLING, PUBLISHING, COMPLETE, CANCELLED, FAILED, REVIEW_DOWNLOADS }
     interface Inspection {void result(Request request,BrowserHlsPlan.Playlist candidate,String error);}
 
     static final class Request {
@@ -71,23 +77,29 @@ final class BrowserHlsJob {
             case PROTECTED:return "This playlist uses protected or encrypted video.";
             case ADDRESS:return "This playlist uses cross-site, private or unsupported URLs.";
             case LIMIT:return "This playlist exceeds the download limits.";
-            default:return "This playlist is not a supported finite MPEG-TS video.";
+            case FORMAT:return "The server returned a malformed playlist or a playlist with unexpected values.";
+            case UNSUPPORTED:return error.detail.isEmpty()?"This HLS playlist uses an unsupported feature.":error.detail;
+            default:return "This HLS playlist could not be validated.";
         }
     }
 
     private final Context app;
-    private final BrowserHlsPlan.Playlist plan;
+    private BrowserHlsPlan.Playlist plan, replacement;
     private final Request transfer=new Request();
+    private final BrowserHlsTransfer.Checkpoint checkpoint=new BrowserHlsTransfer.Checkpoint();
+    private final PrivateStage stage=new PrivateStage();
+    private final int segmentCount;
     final String name;
     private volatile State state=State.DOWNLOADING;
     private volatile String message="Connecting over HTTPS\u2026";
     private volatile int segments;
     private volatile long bytes;
-    private boolean started;
+    private boolean running;
+    private volatile boolean pause;
 
     private final BrowserHlsTransfer.Client offlineClient;
     private final Consumer<Uri> pendingObserver;
-    private final BrowserDownloadProtocol.PlaybackContext playback;
+    private BrowserDownloadProtocol.PlaybackContext playback,replacementPlayback;
 
     BrowserHlsJob(Context app,BrowserHlsPlan.Playlist plan,String name,BrowserDownloadProtocol.PlaybackContext playback){
         this(app,plan,name,playback,null,null);
@@ -97,6 +109,7 @@ final class BrowserHlsJob {
             BrowserHlsTransfer.Client offlineClient,Consumer<Uri> pendingObserver){
         if(Build.VERSION.SDK_INT<29)throw new IllegalStateException("HLS output requires Android 10.");
         this.app=app;this.plan=plan;this.name=name;
+        this.segmentCount=plan.segments.size();
         this.playback=playback;
         this.offlineClient=offlineClient;this.pendingObserver=pendingObserver;
     }
@@ -116,54 +129,127 @@ final class BrowserHlsJob {
     State state(){return state;}
     String message(){return message;}
     int completedSegments(){return segments;}
-    int totalSegments(){return plan.segments.size();}
+    int totalSegments(){return segmentCount;}
     long bytes(){return bytes;}
-    boolean canCancel(){return state==State.DOWNLOADING||state==State.VERIFYING;}
+    boolean canPause(){return state==State.DOWNLOADING;}
+    boolean canCancel(){return canPause()||state==State.PAUSING||state==State.PAUSED||state==State.VERIFYING;}
     boolean finished(){return state==State.COMPLETE||state==State.CANCELLED||state==State.FAILED||state==State.REVIEW_DOWNLOADS;}
 
     synchronized void start(){
-        if(started||!canCancel())return;
-        started=true;
+        if(running||finished()||(state!=State.DOWNLOADING&&state!=State.PAUSED))return;
+        pause=false;running=true;
+        state=State.DOWNLOADING;
+        message=replacement==null?"Connecting over HTTPS…":"Checking saved segments against the refreshed link…";
         try{WORK.execute(this::run);}
-        catch(RejectedExecutionException busy){message="Another HLS job is finishing. Try again.";state=State.FAILED;}
+        catch(RejectedExecutionException busy){
+            running=false;
+            message="Another HLS operation is finishing. Tap Resume to try again.";
+            state=State.PAUSED;
+        }
+    }
+
+    synchronized void pause(){
+        if(!running||!canPause())return;
+        pause=true;state=State.PAUSING;message="Pausing after the current segment…";
+    }
+
+    synchronized boolean refresh(BrowserHlsPlan.Playlist candidate,BrowserDownloadProtocol.PlaybackContext context){
+        if(state!=State.PAUSED||running||candidate==null||candidate.isMaster()
+                ||plan.captured!=candidate.captured||candidate.captured!=(context!=null)
+                ||candidate.segments.size()!=segmentCount)return false;
+        for(int i=0;i<segmentCount;i++)
+            if(candidate.segments.get(i).durationUs!=plan.segments.get(i).durationUs)return false;
+        replacement=candidate;replacementPlayback=context;
+        start();
+        return true;
     }
 
     synchronized void cancel(){
         if(!canCancel())return;
         state=State.CANCELLING;message="Cancelling\u2026";transfer.cancel();
+        if(!running)finishTerminal(State.CANCELLED,"Cancelled");
     }
 
     private void run(){
+        boolean checkingReplacement=replacement!=null;
+        boolean completed=false;
+        Exception failure=null;
         try{
-            BrowserHlsTransfer.Client client=offlineClient==null?BrowserHlsTransfer.publicClient(transfer::attach,playback):offlineClient;
-            BrowserHlsTransfer.save(plan,client,new PrivateStage(),transfer::check,
+            BrowserHlsTransfer.Client client=offlineClient==null
+                    ?BrowserHlsTransfer.publicClient(transfer::attach,checkingReplacement?replacementPlayback:playback)
+                    :offlineClient;
+            if(checkingReplacement){
+                if(checkpoint.bytes>0){
+                    try(InputStream saved=stage.openSaved(checkpoint.bytes)){
+                        BrowserHlsTransfer.verifyPrefix(replacement,client,saved,checkpoint,transfer::check);
+                    }
+                }
+                synchronized(this){
+                    transfer.check();
+                    plan=replacement;playback=replacementPlayback;
+                    replacement=null;replacementPlayback=null;
+                }
+                checkingReplacement=false;
+            }
+            completed=BrowserHlsTransfer.transfer(plan,client,stage,transfer::check,
                     (done,total,stored)->{
                         bytes=stored;segments=done;
                         if(done>0&&state==State.DOWNLOADING)message="Downloading MPEG-TS video";
-                    });
-        }catch(UnknownPublication uncertain){end(State.REVIEW_DOWNLOADS,"Android could not confirm the final file. Check Downloads.");}
-        catch(BrowserDownloadProtocol.Rejected error){
-            end(transfer.cancelled?State.CANCELLED:State.FAILED,transfer.cancelled?"Cancelled":error.getMessage());
+                    },checkpoint,()->pause);
         }catch(IOException|RuntimeException error){
-            end(transfer.cancelled?State.CANCELLED:State.FAILED,
-                    transfer.cancelled?"Cancelled":"Could not save this HLS video. No finished file was confirmed.");
-        }finally{transfer.finish();}
+            failure=error;
+        }finally{finishRun(completed,checkingReplacement,failure);}
     }
 
-    private synchronized void end(State terminal,String detail){message=detail;state=terminal;}
+    private synchronized void finishRun(boolean completed,boolean checkingReplacement,Exception failure){
+        transfer.finish();running=false;
+        if(finished())return;
+        if(transfer.cancelled){finishTerminal(State.CANCELLED,"Cancelled");return;}
+        if(failure instanceof UnknownPublication){
+            finishTerminal(State.REVIEW_DOWNLOADS,"Android could not confirm the final file. Check Downloads.");return;
+        }
+        boolean expired=failure instanceof BrowserDownloadProtocol.Rejected
+                &&((BrowserDownloadProtocol.Rejected)failure).canRefresh();
+        boolean network=failure instanceof EOFException||failure instanceof SocketTimeoutException||failure instanceof SocketException;
+        if(!completed&&(checkingReplacement||pause||failure==null||expired||network)
+                &&state!=State.PUBLISHING&&state!=State.VERIFYING){
+            try{
+                stage.truncate(checkpoint.bytes);
+                replacement=null;replacementPlayback=null;
+                message=checkingReplacement?"The refreshed link could not be verified. Your saved segments are still paused."
+                        :expired?((BrowserDownloadProtocol.Rejected)failure).refreshMessage()
+                        :network?"Connection stopped. Tap Resume to continue.":"Paused after "+checkpoint.segments+" segments.";
+                state=State.PAUSED;
+                return;
+            }catch(IOException damaged){failure=damaged;}
+        }
+        finishTerminal(State.FAILED,failure instanceof BrowserDownloadProtocol.Rejected?failure.getMessage()
+                :"Could not save this HLS video. No finished file was confirmed.");
+    }
+
+    private synchronized void finishTerminal(State terminal,String detail){
+        try{stage.discard();}catch(IOException orphan){/* The next job cleans abandoned staging files. */}
+        plan=null;playback=null;replacement=null;replacementPlayback=null;
+        message=detail;state=terminal;
+    }
 
     private final class PrivateStage implements BrowserHlsTransfer.Stage {
         private Path scratch;
-        @Override public OutputStream begin()throws IOException{
+        @Override public OutputStream begin()throws IOException{return beginAt(0);}
+        @Override public OutputStream beginAt(long bytes)throws IOException{
             transfer.check();
             File dir=app.getCacheDir();
-            // WORK is serial across instances; these are only abandoned files owned by this worker.
-            try(DirectoryStream<Path> stale=Files.newDirectoryStream(dir.toPath(),SCRATCH+"*.part")){
-                for(Path orphan:stale)Files.deleteIfExists(orphan);
+            if(scratch==null){
+                if(bytes!=0)throw new IOException("The partial video is missing.");
+                try(DirectoryStream<Path> stale=Files.newDirectoryStream(dir.toPath(),SCRATCH+"*.part")){
+                    for(Path orphan:stale)Files.deleteIfExists(orphan);
+                }
+                ensureSpace(dir);
+                scratch=Files.createTempFile(dir.toPath(),SCRATCH,".part");
             }
             ensureSpace(dir);
-            scratch=Files.createTempFile(dir.toPath(),SCRATCH,".part");
-            final OutputStream output=Files.newOutputStream(scratch);
+            if(Files.size(scratch)!=bytes)throw new IOException("The partial video changed.");
+            final OutputStream output=Files.newOutputStream(scratch,StandardOpenOption.APPEND);
             return new OutputStream(){
                 private long untilCheck=MiB;
                 @Override public void write(int value)throws IOException{checkSpace(1);output.write(value);}
@@ -177,8 +263,21 @@ final class BrowserHlsJob {
                 @Override public void close()throws IOException{output.close();}
             };
         }
+        InputStream openSaved(long bytes)throws IOException{
+            if(scratch==null||Files.size(scratch)!=bytes)throw new IOException("The partial video changed.");
+            return Files.newInputStream(scratch);
+        }
+        void truncate(long bytes)throws IOException{
+            if(scratch==null&&bytes==0)return;
+            if(scratch==null||Files.size(scratch)<bytes)throw new IOException("The partial video changed.");
+            try(RandomAccessFile file=new RandomAccessFile(scratch.toFile(),"rw")){file.setLength(bytes);}
+        }
         @Override public void verify(long size,BrowserDownloadProtocol.Gate gate)throws IOException{
-            synchronized(BrowserHlsJob.this){gate.check();state=State.VERIFYING;message="Checking the saved video\u2026";}
+            synchronized(BrowserHlsJob.this){
+                gate.check();
+                if(pause)throw new InterruptedIOException();
+                state=State.VERIFYING;message="Checking the saved video\u2026";
+            }
             if(scratch==null||Files.size(scratch)!=size||!BrowserDownloadDestination.hasVideoSample(scratch,gate))
                 throw new IOException("The staged MPEG-TS file could not be read as video.");
         }
@@ -197,7 +296,7 @@ final class BrowserHlsJob {
                     gate.check();state=State.PUBLISHING;message="Finishing in Downloads\u2026";
                 }
                 if(!pending.publish())throw new UnknownPublication();
-                end(State.COMPLETE,"Saved to Downloads as "+pending.displayName());
+                finishTerminal(State.COMPLETE,"Saved to Downloads as "+pending.displayName());
             }catch(IOException|RuntimeException failure){throw failure;}
             catch(Exception failure){throw new IOException("Could not verify the pending Downloads file.",failure);}
             finally{try{discard();}catch(IOException orphan){/* Next job clears only worker scratch. */}}

@@ -19,6 +19,7 @@ final class BrowserHlsEnvelope {
     private static final int BLOCK_BYTES=PACKET_BYTES*128;
     private static final long MAX_SEGMENT_BYTES=16L*1024*1024;
     private static final int MAX_IMAGE_PREFIX=64*1024, SYNCS_TO_PROBE=6;
+    private static final String BAD_ADAPTATION="The MPEG-TS packet contains an invalid adaptation field";
     private static final byte[] PNG_SIGNATURE={(byte)0x89,'P','N','G',13,10,26,10};
 
     private BrowserHlsEnvelope(){}
@@ -29,12 +30,17 @@ final class BrowserHlsEnvelope {
 
     static int playlistLength(BrowserDownloadProtocol.Head head,boolean captured)throws IOException {
         long size=BrowserDownloadProtocol.initial(head,captured,BrowserHlsPlan.MAX_PLAYLIST_BYTES).length;
+        if(size<=0||size>BrowserHlsPlan.MAX_PLAYLIST_BYTES)
+            throw BrowserDownloadProtocol.reject("Unsupported playlist response.");
+        requirePlaylistMime(head);
+        return (int)size;
+    }
+
+    static void requirePlaylistMime(BrowserDownloadProtocol.Head head)throws IOException {
         String mime=mime(head);
-        if(size<=0||size>BrowserHlsPlan.MAX_PLAYLIST_BYTES||
-                !("application/vnd.apple.mpegurl".equals(mime)||"audio/mpegurl".equals(mime)
+        if(!("application/vnd.apple.mpegurl".equals(mime)||"audio/mpegurl".equals(mime)
                         ||"application/x-mpegurl".equals(mime)||"audio/x-mpegurl".equals(mime)))
             throw BrowserDownloadProtocol.reject("Unsupported playlist response.");
-        return (int)size;
     }
 
     static long segmentLength(BrowserDownloadProtocol.Head head,long stagedBytes)throws IOException {
@@ -93,7 +99,7 @@ final class BrowserHlsEnvelope {
         for(long remaining=length;remaining>0;){
             int want=(int)Math.min(remaining,buffer.length);
             readFully(source,buffer,0,want,gate);
-            for(int p=0;p<want;p+=PACKET_BYTES)packet(buffer,p);
+            for(int p=0;p<want;p+=PACKET_BYTES)packet(buffer,p,(length-remaining+p)/PACKET_BYTES+1);
             gate.check();
             privateStage.write(buffer,0,want);
             remaining-=want;
@@ -115,8 +121,9 @@ final class BrowserHlsEnvelope {
     private static int wrappedTransportOffset(byte[] bytes,long wireLength)throws IOException{
         int imageEnd=pngEnd(bytes);
         int max=Math.min(MAX_IMAGE_PREFIX,bytes.length-SYNCS_TO_PROBE*PACKET_BYTES);
-        int start=imageEnd+(int)Math.floorMod(wireLength-imageEnd,(long)PACKET_BYTES);
-        for(int offset=start;offset<=max;offset+=PACKET_BYTES){
+        int start=wireLength<0?imageEnd:imageEnd+(int)Math.floorMod(wireLength-imageEnd,(long)PACKET_BYTES);
+        int step=wireLength<0?1:PACKET_BYTES;
+        for(int offset=start;offset<=max;offset+=step){
             boolean found=true;
             for(int i=0;i<SYNCS_TO_PROBE;i++){
                 if(!validPacket(bytes,offset+i*PACKET_BYTES)){found=false;break;}
@@ -124,6 +131,42 @@ final class BrowserHlsEnvelope {
             if(found)return offset;
         }
         throw BrowserDownloadProtocol.reject("The image response did not contain aligned MPEG-TS packets.");
+    }
+
+    static long copyStreamedSegment(InputStream source,OutputStream stage,BrowserDownloadProtocol.Gate gate)throws IOException{
+        byte[] first=new byte[PNG_SIGNATURE.length];
+        readFully(source,first,0,first.length,gate);
+        byte[] prefix=first;
+        int skip=0,used=first.length;
+        if(Arrays.equals(first,PNG_SIGNATURE)){
+            prefix=Arrays.copyOf(first,MAX_IMAGE_PREFIX+SYNCS_TO_PROBE*PACKET_BYTES);
+            used=readUpTo(source,prefix,first.length,gate);
+            skip=wrappedTransportOffset(Arrays.copyOf(prefix,used),-1);
+        }
+        InputStream content=new SequenceInputStream(new ByteArrayInputStream(prefix,skip,used-skip),source);
+        byte[] block=new byte[BLOCK_BYTES];
+        long written=0;
+        for(int count;(count=readUpTo(content,block,0,gate))>0;){
+            if(count%PACKET_BYTES!=0)throw BrowserDownloadProtocol.reject("The streamed segment ended inside a packet.");
+            for(int offset=0;offset<count;offset+=PACKET_BYTES)
+                packet(block,offset,(written+offset)/PACKET_BYTES+1);
+            gate.check();
+            stage.write(block,0,count);
+            written+=count;
+        }
+        if(written==0)throw BrowserDownloadProtocol.reject("The server returned an empty segment.");
+        return written;
+    }
+
+    private static int readUpTo(InputStream source,byte[] bytes,int offset,BrowserDownloadProtocol.Gate gate)throws IOException{
+        while(offset<bytes.length){
+            gate.check();
+            int count=source.read(bytes,offset,bytes.length-offset);
+            if(count<0)break;
+            if(count==0)throw new EOFException("The media stream did not advance.");
+            offset+=count;
+        }
+        return offset;
     }
 
     private static int pngEnd(byte[] bytes)throws IOException{
@@ -157,19 +200,42 @@ final class BrowserHlsEnvelope {
                 |(bytes[offset+2]&255L)<<8|(bytes[offset+3]&255L);
     }
 
-    private static void packet(byte[] packet,int p)throws IOException {
-        if(!validPacket(packet,p))
-            throw BrowserDownloadProtocol.reject("Invalid or scrambled MPEG-TS packet.");
+    private static void packet(byte[] bytes,int p,long index)throws IOException {
+        String issue=packetIssue(bytes,p);
+        if(issue==null)return;
+        if(BAD_ADAPTATION.equals(issue)){
+            // Sync, TEI, scrambling and reserved header modes have already passed.
+            // Only repair null stuffing (PID 0x1FFF), never a media or timing packet.
+            if((bytes[p+1]&0x5f)==0x1f&&(bytes[p+2]&255)==0xff){
+                bytes[p+3]=(byte)(0x10|(bytes[p+3]&0x0f));
+                Arrays.fill(bytes,p+4,p+PACKET_BYTES,(byte)0xff);
+                return;
+            }
+            int control=(bytes[p+3]>>>4)&3;
+            int size=bytes[p+4]&255;
+            if(control==3&&size==PACKET_BYTES-5&&(bytes[p+1]&0x40)==0){
+                // The declared adaptation field fills the packet, so there is no payload.
+                // Correct only the payload-present bit; keep timing, flags and byte offsets.
+                bytes[p+3]=(byte)(bytes[p+3]&~0x10);
+                return;
+            }
+            issue+=" [mode "+control+", length "+size+"]";
+        }
+        throw BrowserDownloadProtocol.reject(issue+" (packet "+index+" of this segment).");
     }
 
-    private static boolean validPacket(byte[] packet,int p){
-        int flags=packet[p+3]&255, adaptation=(flags>>>4)&3;
-        if((packet[p]&255)!=0x47||(packet[p+1]&128)!=0||(flags&192)!=0||adaptation==0)
-            return false;
+    private static boolean validPacket(byte[] bytes,int p){return packetIssue(bytes,p)==null;}
+
+    private static String packetIssue(byte[] bytes,int p){
+        int flags=bytes[p+3]&255, adaptation=(flags>>>4)&3;
+        if((bytes[p]&255)!=0x47)return "MPEG-TS packet alignment was lost";
+        if((bytes[p+1]&128)!=0)return "The sender marked this MPEG-TS packet as damaged";
+        if((flags&192)!=0)return "The MPEG-TS packet is flagged as scrambled";
+        if(adaptation==0)return "The MPEG-TS packet header uses a reserved layout";
         if((adaptation&2)!=0){
-            int size=packet[p+4]&255;
-            return adaptation==2?size==183:size<=182;
+            int size=bytes[p+4]&255;
+            if(adaptation==2?size!=183:size>182)return BAD_ADAPTATION;
         }
-        return true;
+        return null;
     }
 }

@@ -15,7 +15,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
-/** Activity-bound, one-request-at-a-time, anonymous HTTPS download. Never persists URL or partial state. */
+/** One-request-at-a-time public HTTPS transfer with an in-process partial file. */
 @android.annotation.TargetApi(29)
 final class BrowserDirectDownload implements AutoCloseable {
     enum State{CONNECTING,DOWNLOADING,PAUSING,PAUSED,SAVING,COMPLETE,CANCELLING,CANCELLED,FAILED,REVIEW_DOWNLOADS}
@@ -29,10 +29,10 @@ final class BrowserDirectDownload implements AutoCloseable {
     private static BrowserDirectDownload owner;
     private static boolean cleaned;
     private final Context app;
-    private final BrowserDownloadProtocol.PlaybackContext playback;
+    private BrowserDownloadProtocol.PlaybackContext playback,replacementPlayback;
     private final long maxBytes;
     final String name;
-    private URI uri;
+    private URI uri,replacement;
     private File stage;
     private Socket active;
     private volatile BrowserDownloadProtocol.Identity identity;
@@ -53,6 +53,7 @@ final class BrowserDirectDownload implements AutoCloseable {
     long total(){BrowserDownloadProtocol.Identity proof=identity;return proof==null?-1:proof.length;}
     long received(){return received;}
     boolean pauseAvailable(){return state==State.DOWNLOADING&&identity!=null&&identity.canPause()&&received>0&&received<identity.length;}
+    synchronized boolean acceptsManualRefresh(){return state==State.PAUSED&&playback==null;}
     boolean finished(){State now=state;return now==State.COMPLETE||now==State.CANCELLED||now==State.FAILED||now==State.REVIEW_DOWNLOADS;}
     synchronized void start(){
         if(closed||running||finished()||state!=State.CONNECTING&&state!=State.PAUSED)return;
@@ -70,6 +71,15 @@ final class BrowserDirectDownload implements AutoCloseable {
         pause=true;state=State.PAUSING;message="Pausing…";
         BrowserPublicTls.shut(active);
     }
+    synchronized boolean refresh(URI candidate,BrowserDownloadProtocol.PlaybackContext context){
+        if(state!=State.PAUSED||running||candidate==null||(playback==null)!=(context==null))return false;
+        URI selected=context==null?BrowserDownloadProtocol.direct(candidate.toASCIIString())
+                :BrowserDownloadProtocol.capturedAddress(candidate);
+        if(selected==null)return false;
+        replacement=selected;replacementPlayback=context;
+        start();
+        return true;
+    }
     synchronized void background(){
         if(pauseAvailable())pause();
         else if(state==State.CONNECTING||state==State.DOWNLOADING||state==State.SAVING)cancel();
@@ -84,16 +94,21 @@ final class BrowserDirectDownload implements AutoCloseable {
 
     private void transfer(){
         Exception outcome=null;
+        boolean checkingReplacement=replacement!=null;
         try{
             long start=received;
             long requested=start==0?0:BrowserDownloadProtocol.resumeStart(start,maxBytes);
             URI target;
-            synchronized(this){target=uri;}
+            BrowserDownloadProtocol.PlaybackContext requestContext;
+            synchronized(this){
+                target=checkingReplacement?replacement:uri;
+                requestContext=checkingReplacement?replacementPlayback:playback;
+            }
             check();
             String tag=start==0?null:identity.tag;
-            byte[] request=playback==null?BrowserDownloadProtocol.request(target,requested,tag)
-                    :BrowserDownloadProtocol.capturedRequest(target,playback,true,requested,tag);
-            URI socketTarget=playback==null?target:BrowserDownloadProtocol.capturedTlsAddress(target);
+            byte[] request=requestContext==null?BrowserDownloadProtocol.request(target,requested,tag)
+                    :BrowserDownloadProtocol.capturedRequest(target,requestContext,true,requested,tag);
+            URI socketTarget=requestContext==null?target:BrowserDownloadProtocol.capturedTlsAddress(target);
             try(BrowserPublicTls.Link socket=BrowserPublicTls.open(socketTarget,this::check,this::attachSocket)){
                 socket.output().write(request);
                 socket.output().flush();
@@ -101,15 +116,22 @@ final class BrowserDirectDownload implements AutoCloseable {
                     @Override public int read()throws IOException{check();return super.read();}
                 });
                 if(start==0){
-                    BrowserDownloadProtocol.Identity initial=playback==null?BrowserDownloadProtocol.initial(head)
+                    BrowserDownloadProtocol.Identity initial=requestContext==null?BrowserDownloadProtocol.initial(head)
                             :BrowserDownloadProtocol.initialVideo(head);
                     check();
                     openStage(initial.length);
                     identity=initial;
-                }else BrowserDownloadProtocol.resumed(head,identity,requested,playback!=null);
+                }else BrowserDownloadProtocol.resumed(head,identity,requested,requestContext!=null);
                 try(RandomAccessFile data=new RandomAccessFile(stage,"rw")){
                     if(start>0)BrowserDownloadProtocol.verifySavedOverlap(socket.input,data,start,requested,this::check,maxBytes);
-                    synchronized(this){check();state=State.DOWNLOADING;message="Downloading";}
+                    synchronized(this){
+                        check();
+                        if(checkingReplacement){
+                            uri=target;playback=requestContext;replacement=null;replacementPlayback=null;
+                            checkingReplacement=false;
+                        }
+                        state=State.DOWNLOADING;message="Downloading";
+                    }
                     BrowserDownloadProtocol.append(socket.input,data,identity,start,this::check,written->received=written);
                 }
             }
@@ -118,21 +140,34 @@ final class BrowserDirectDownload implements AutoCloseable {
         }catch(Exception failure){
             outcome=failure;
         }finally{
-            finishTransfer(outcome);
+            finishTransfer(outcome,checkingReplacement);
         }
     }
 
     /** Publish a stable resumable state only after this run relinquishes its socket and worker flag. */
-    private synchronized void finishTransfer(Exception failure){
+    private synchronized void finishTransfer(Exception failure,boolean checkingReplacement){
         BrowserPublicTls.shut(active);active=null;running=false;
         // Cancel may arrive while the previous transfer is unwinding, including after a pause.
         if(finished())return;
         if(cancel){
             end(State.CANCELLED,"Cancelled",true);
         }else if(failure!=null){
-            if((pause||failure instanceof EOFException||failure instanceof SocketTimeoutException||failure instanceof SocketException)
-                    &&identity!=null&&identity.canPause()&&received>0&&received<identity.length
-                    &&stage!=null&&stage.length()==received){
+            boolean expired=failure instanceof BrowserDownloadProtocol.Rejected
+                    &&((BrowserDownloadProtocol.Rejected)failure).canRefresh();
+            boolean resumable=identity!=null&&identity.canPause()&&received>0&&received<identity.length
+                    &&stage!=null&&stage.length()==received;
+            if((checkingReplacement||expired)&&(received==0||resumable)){
+                if(received==0&&stage!=null){
+                    try{java.nio.file.Files.deleteIfExists(stage.toPath());}
+                    catch(IOException cleanup){fail("The partial download could not be reset.");return;}
+                    stage=null;identity=null;
+                }
+                replacement=null;replacementPlayback=null;
+                message=checkingReplacement?"The refreshed link could not be verified. Your download is still paused."
+                        :((BrowserDownloadProtocol.Rejected)failure).refreshMessage();
+                state=State.PAUSED;
+            }else if((pause||failure instanceof EOFException||failure instanceof SocketTimeoutException||failure instanceof SocketException)
+                    &&resumable){
                 message=pause?"Paused. Tap Resume to verify and continue.":"Connection stopped. Tap Resume to verify and continue.";
                 state=State.PAUSED;
             }else fail(failure instanceof BrowserDownloadProtocol.Rejected?failure.getMessage()
@@ -161,6 +196,7 @@ final class BrowserDirectDownload implements AutoCloseable {
             stage=null;
         }
         state=result;message=detail;uri=null;
+        replacement=null;replacementPlayback=null;playback=null;
         synchronized(LEASE){if(owner==this)owner=null;}
     }
     private void check()throws IOException{

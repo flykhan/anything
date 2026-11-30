@@ -20,6 +20,7 @@ import java.util.UUID;
 public final class BrowserDownloadService extends Service {
     private static final String CHANNEL="browser-downloads";
     private static final int NOTIFICATION=7201;
+    private static final int SETTLED_NOTIFICATION=7202;
     private static final String START="start-browser-download", PAUSE="pause-browser-download",
             RESUME="resume-browser-download", CANCEL="cancel-browser-download", UPDATE="update-browser-download";
     static final String OPEN="dev.fastsearch.android.browser.DOWNLOADS";
@@ -110,6 +111,7 @@ public final class BrowserDownloadService extends Service {
             return START_NOT_STICKY;
         }
         promote(notification(job));
+        manager().cancel(SETTLED_NOTIFICATION);
         String action=intent.getAction();
         if(START.equals(action)||RESUME.equals(action))job.start();
         else if(PAUSE.equals(action))job.pause();
@@ -125,9 +127,11 @@ public final class BrowserDownloadService extends Service {
         if(job.finished())job.sourcePage=null;
         Notification note=notification(job);
         if(job.finished()||job.paused()){
-            stopForeground(STOP_FOREGROUND_DETACH);
+            stopForeground(STOP_FOREGROUND_REMOVE);
             promoted=false;
-            manager().notify(NOTIFICATION,note);
+            // Give the paused or final notification its own record so Android's
+            // asynchronous foreground removal cannot replace its actions.
+            manager().notify(SETTLED_NOTIFICATION,note);
             stopSelfResult(startedId);
         }else{
             if(promoted)manager().notify(NOTIFICATION,note);
@@ -187,6 +191,6 @@ public final class BrowserDownloadService extends Service {
         stopSelf();
     }
 
-    @Override public void onDestroy(){main.removeCallbacks(poll);super.onDestroy();}
+    @Override public void onDestroy(){main.removeCallbacksAndMessages(null);super.onDestroy();}
     @Override public IBinder onBind(Intent intent){return null;}
 }

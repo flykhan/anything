@@ -56,8 +56,18 @@ final class UiText {
     }
 
     private static void walk(View view) {
+        walk(view, false);
+    }
+
+    /**
+     * Rows of a list hold user data: file names, folder names, contact names. Those must never be
+     * translated, so anything inside an adapter view is left alone. Menu rows translate their own
+     * titles before they are handed to the list.
+     */
+    private static void walk(View view, boolean inList) {
         if (view == null) return;
-        if (view instanceof TextView) {
+        boolean list = inList || view instanceof android.widget.AdapterView;
+        if (view instanceof TextView && !list) {
             TextView text = (TextView) view;
             CharSequence hint = text.getHint();
             if (hint != null && hint.length() > 0) {
@@ -79,7 +89,7 @@ final class UiText {
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
-            for (int i = 0; i < group.getChildCount(); i++) walk(group.getChildAt(i));
+            for (int i = 0; i < group.getChildCount(); i++) walk(group.getChildAt(i), list);
         }
     }
 

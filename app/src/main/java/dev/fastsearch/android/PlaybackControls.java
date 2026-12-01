@@ -41,7 +41,7 @@ final class PlaybackControls extends android.widget.MediaController {
         GradientDrawable panel=AppSheet.shape(theme.surface,dp(16));panel.setStroke(dp(1),theme.line);column.setBackground(panel);
         LinearLayout timeline=new LinearLayout(context);timeline.setGravity(Gravity.CENTER_VERTICAL);timeline.setPadding(dp(4),0,dp(4),0);
         elapsed=label("0:00");total=label("0:00");timeline.addView(elapsed,new LinearLayout.LayoutParams(-2,dp(48)));
-        seek=new SeekBar(context);seek.setId(R.id.media_seek);seek.setContentDescription(I18n.t(I18n.t("Seek playback")));seek.setProgressTintList(ColorStateList.valueOf(theme.accent));seek.setThumbTintList(ColorStateList.valueOf(theme.accent));
+        seek=new SeekBar(context);seek.setId(R.id.media_seek);seek.setContentDescription(I18n.t("Seek playback"));seek.setProgressTintList(ColorStateList.valueOf(theme.accent));seek.setThumbTintList(ColorStateList.valueOf(theme.accent));
         seek.setProgressBackgroundTintList(ColorStateList.valueOf(theme.line));seek.setSplitTrack(false);
         timeline.addView(seek,new LinearLayout.LayoutParams(0,dp(48),1));total.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);timeline.addView(total,new LinearLayout.LayoutParams(-2,dp(48)));column.addView(timeline);
         buttons=new LinearLayout(context);buttons.setGravity(Gravity.CENTER_VERTICAL);
@@ -83,13 +83,13 @@ final class PlaybackControls extends android.widget.MediaController {
     View playTarget(){return play;}
     void presentation(boolean turned,VideoControlsPolicy.Aspect mode,boolean fullscreen){
         if(rotate==null)return;
-        rotate.setText(turned?I18n.t(I18n.t("Reset rotation")):I18n.t(I18n.t("Rotate")));
-        rotate.setContentDescription(turned?I18n.t(I18n.t("Reset video rotation")):I18n.t(I18n.t("Rotate video clockwise")));
+        rotate.setText(turned?I18n.t("Reset rotation"):I18n.t("Rotate"));
+        rotate.setContentDescription(turned?I18n.t("Reset video rotation"):I18n.t("Rotate video clockwise"));
         aspect.setText(mode.label);
-        aspect.setContentDescription(I18n.t(I18n.t("Video aspect: "))+mode.label+I18n.t(I18n.t(". Change to "))+mode.next().label);
+        aspect.setContentDescription(I18n.t("Video aspect: ")+mode.label+I18n.t(". Change to ")+mode.next().label);
         aspect.setTooltipText(switchLabel(mode));
-        full.setText(fullscreen?I18n.t(I18n.t("Exit full screen")):I18n.t(I18n.t("Full screen")));
-        full.setContentDescription(fullscreen?I18n.t(I18n.t("Exit full screen")):I18n.t(I18n.t("Enter full screen")));
+        full.setText(fullscreen?I18n.t("Exit full screen"):I18n.t("Full screen"));
+        full.setContentDescription(fullscreen?I18n.t("Exit full screen"):I18n.t("Enter full screen"));
     }
     private static String switchLabel(VideoControlsPolicy.Aspect mode){
         if(mode==VideoControlsPolicy.Aspect.FIT)return "Fit shows the whole video";
@@ -121,11 +121,11 @@ final class PlaybackControls extends android.widget.MediaController {
     @Override public boolean isShowing(){return getVisibility()==VISIBLE;}
     void speed(float value){
         String label=VideoControlsPolicy.label(VideoControlsPolicy.rate(value));
-        speed.setText(label);speed.setContentDescription(I18n.t(I18n.t("Playback speed: "))+label);speed.setTooltipText(I18n.t(I18n.t("Playback speed: "))+label);
+        speed.setText(label);speed.setContentDescription(I18n.t("Playback speed: ")+label);speed.setTooltipText(I18n.t("Playback speed: ")+label);
     }
     private void refresh(){removeCallbacks(tick);if(!isShowing()||media==null)return;
         if(!dragging){int duration=media.getDuration(),position=media.getCurrentPosition();seek.setMax(Math.max(1,duration));seek.setProgress(position);elapsed.setText(time(position));total.setText(time(duration));}
-        boolean playing=media.isPlaying();play.setImageResource(playing?R.drawable.ic_pause:R.drawable.ic_play);play.setContentDescription(playing?I18n.t(I18n.t("Pause")):I18n.t(I18n.t("Play")));play.setTooltipText(playing?I18n.t(I18n.t("Pause")):I18n.t(I18n.t("Play")));
+        boolean playing=media.isPlaying();play.setImageResource(playing?R.drawable.ic_pause:R.drawable.ic_play);play.setContentDescription(playing?I18n.t("Pause"):I18n.t("Play"));play.setTooltipText(playing?I18n.t("Pause"):I18n.t("Play"));
         if(playing&&!dragging)postDelayed(tick,250);}
     private void toggle(){if(media==null||!isEnabled())return;if(media.isPlaying())media.pause();else media.start();show();}
     private void skip(int delta){if(media==null)return;media.seekTo(Math.max(0,Math.min(media.getDuration(),media.getCurrentPosition()+delta)));show();}

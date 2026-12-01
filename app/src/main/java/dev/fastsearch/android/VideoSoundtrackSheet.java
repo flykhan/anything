@@ -70,8 +70,8 @@ final class VideoSoundtrackSheet {
                 main.post(()->{
                     if(!sheet.isShowing())return;
                     busy(false);
-                    if(found.isEmpty()){status.setText(I18n.t(I18n.t("No AAC M4A files found here. Move one beside the video first.")));return;}
-                    status.setText(I18n.t(I18n.t("Choose an audio file to add, replace, or mix with the current soundtrack.")));
+                    if(found.isEmpty()){status.setText(I18n.t("No AAC M4A files found here. Move one beside the video first."));return;}
+                    status.setText(I18n.t("Choose an audio file to add, replace, or mix with the current soundtrack."));
                     for(String path:found)makeOption(path);
                 });
             }catch(Exception failure){failure(failure,"Couldn’t read this folder.");}
@@ -89,34 +89,34 @@ final class VideoSoundtrackSheet {
                 View item=options.getChildAt(i);item.setSelected(item==row);
                 item.setBackground(AppSheet.shape(item==row?sheet.theme.selected:sheet.theme.chrome,sheet.dp(10)));
             }
-            status.setText(I18n.t(I18n.t("Selected: "))+ZipDirectory.safeLabel(new File(path).getName()));
+            status.setText(I18n.t("Selected: ")+ZipDirectory.safeLabel(new File(path).getName()));
         });
         options.addView(row,new LinearLayout.LayoutParams(-1,sheet.dp(48)));
     }
     private void review(){
         String audio=selected;if(audio==null)return;
-        busy(true);status.setText(I18n.t(I18n.t("Checking both media tracks…")));
+        busy(true);status.setText(I18n.t("Checking both media tracks…"));
         start(()->{
             try{
                 VideoSoundtrack.Plan prepared=VideoSoundtrack.prepare(video,identity,audio);
                 main.post(()->{
                     if(!sheet.isShowing())return;
-                    plan=prepared;options.setVisibility(View.GONE);next.setText(I18n.t(I18n.t("Save MP4 copy")));
+                    plan=prepared;options.setVisibility(View.GONE);next.setText(I18n.t("Save MP4 copy"));
                     renderReview();
                     mixing=new LinearLayout(sheet.getContext());mixing.setOrientation(LinearLayout.VERTICAL);
                     if(prepared.video.tracks.size()>1){
                         if(VideoSoundtrack.canMix(prepared)){
-                            mixMode=new Switch(sheet.getContext());mixMode.setText(I18n.t(I18n.t("Mix both audio tracks")));mixMode.setMinHeight(sheet.dp(48));
+                            mixMode=new Switch(sheet.getContext());mixMode.setText(I18n.t("Mix both audio tracks"));mixMode.setMinHeight(sheet.dp(48));
                             mixing.addView(mixMode);
                             TextView levels=sheet.text("Original 50% · Added 50%",14,sheet.theme.ink);
                             mixing.addView(levels);
                             balance=new SeekBar(sheet.getContext());balance.setMax(100);balance.setProgress(50);
-                            balance.setContentDescription(I18n.t(I18n.t("Original soundtrack level in percent")));
+                            balance.setContentDescription(I18n.t("Original soundtrack level in percent"));
                             mixing.addView(balance,new LinearLayout.LayoutParams(-1,sheet.dp(48)));
                             balance.setVisibility(View.GONE);levels.setVisibility(View.GONE);
                             balance.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
                                 public void onProgressChanged(SeekBar bar,int value,boolean user){
-                                    levels.setText(I18n.t(I18n.t("Original "))+value+I18n.t(I18n.t("% · Added "))+(100-value)+"%");
+                                    levels.setText(I18n.t("Original ")+value+I18n.t("% · Added ")+(100-value)+"%");
                                 }
                                 public void onStartTrackingTouch(SeekBar bar){}
                                 public void onStopTrackingTouch(SeekBar bar){}
@@ -134,8 +134,8 @@ final class VideoSoundtrackSheet {
                         if(busy)return;
                         sheet.actions.removeView(change);change=null;plan=null;
                         clearMixControls();
-                        options.setVisibility(View.VISIBLE);next.setText(I18n.t(I18n.t("Review soundtrack")));
-                        status.setText(I18n.t(I18n.t("Choose a different audio file.")));
+                        options.setVisibility(View.VISIBLE);next.setText(I18n.t("Review soundtrack"));
+                        status.setText(I18n.t("Choose a different audio file."));
                     });
                     busy(false);
                 });
@@ -149,18 +149,18 @@ final class VideoSoundtrackSheet {
     private void renderReview(){
         if(plan==null)return;
         boolean mix=mixMode!=null&&mixMode.isChecked();
-        status.setText((mix?I18n.t(I18n.t("Mixes the current soundtrack with the selected audio."))
-                :plan.video.tracks.size()>1?I18n.t(I18n.t("Replaces the original soundtrack.")):I18n.t(I18n.t("Adds an audio track.")))
-                +I18n.t(I18n.t("\nAudio: "))+ZipDirectory.safeLabel(new File(selected).getName())+" · "+MediaEditSheet.time(plan.audioUs)
-                +I18n.t(I18n.t("\nVideo: "))+MediaEditSheet.time(plan.videoUs)
-                +(mix?I18n.t(I18n.t("\n\nBoth tracks start together. Any missing tail is silent. Audio is re-encoded as lossy AAC. Video is not re-encoded."))
-                     :I18n.t(I18n.t("\n\nAudio starts with the video. A shorter track leaves the rest silent. No re-encoding."))));
+        status.setText((mix?I18n.t("Mixes the current soundtrack with the selected audio.")
+                :plan.video.tracks.size()>1?I18n.t("Replaces the original soundtrack."):I18n.t("Adds an audio track."))
+                +I18n.t("\nAudio: ")+ZipDirectory.safeLabel(new File(selected).getName())+" · "+MediaEditSheet.time(plan.audioUs)
+                +I18n.t("\nVideo: ")+MediaEditSheet.time(plan.videoUs)
+                +(mix?I18n.t("\n\nBoth tracks start together. Any missing tail is silent. Audio is re-encoded as lossy AAC. Video is not re-encoded.")
+                     :I18n.t("\n\nAudio starts with the video. A shorter track leaves the rest silent. No re-encoding.")));
     }
     private void save(){
         VideoSoundtrack.Plan prepared=plan;if(prepared==null)return;
         boolean mix=mixMode!=null&&mixMode.isChecked();
         int level=balance==null?50:balance.getProgress();
-        busy(true);status.setText(mix?I18n.t(I18n.t("Preparing both audio tracks…")):I18n.t(I18n.t("Copying and checking the video and audio…")));
+        busy(true);status.setText(mix?I18n.t("Preparing both audio tracks…"):I18n.t("Copying and checking the video and audio…"));
         start(()->{
             try{
                 String result=mix?MediaLosslessTrim.exportSoundtrackMix(app,prepared,level,
@@ -170,8 +170,8 @@ final class VideoSoundtrackSheet {
                 main.post(()->{
                     if(!sheet.isShowing())return;
                     busy(false);
-                    status.setText((mix?I18n.t(I18n.t("Saved a new MP4 with mixed AAC audio. Original video was not re-encoded."))
-                            :I18n.t(I18n.t("Saved a new MP4 copy without re-encoding.")))+"\n"+ZipDirectory.safeLabel(new File(result).getName()));
+                    status.setText((mix?I18n.t("Saved a new MP4 with mixed AAC audio. Original video was not re-encoded.")
+                            :I18n.t("Saved a new MP4 copy without re-encoding."))+"\n"+ZipDirectory.safeLabel(new File(result).getName()));
                     clearMixControls();
                     sheet.actions.removeAllViews();sheet.action("Done",true,false,null);
                 });

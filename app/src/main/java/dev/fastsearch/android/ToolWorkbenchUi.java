@@ -57,7 +57,7 @@ final class ToolWorkbenchUi {
         ImageButton back = new ImageButton(activity);
         back.setImageResource(R.drawable.ic_back);
         back.setImageTintList(ColorStateList.valueOf(theme.ink));
-        back.setContentDescription(I18n.t(I18n.t("Back")));
+        back.setContentDescription(I18n.t("Back"));
         back.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.highlight), null,
                 AppSheet.shape(Color.WHITE, dp(14))));
         back.setPadding(dp(13), dp(13), dp(13), dp(13));

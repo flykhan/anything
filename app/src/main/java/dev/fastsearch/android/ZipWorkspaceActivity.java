@@ -110,7 +110,7 @@ public final class ZipWorkspaceActivity extends Activity {
         intent.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","application/octet-stream"});
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { picker = true; startActivityForResult(intent, OPEN_ZIP); }
-        catch (ActivityNotFoundException unavailable) { picker = false; status.setText(I18n.t(I18n.t("Android Files is unavailable."))); }
+        catch (ActivityNotFoundException unavailable) { picker = false; status.setText(I18n.t("Android Files is unavailable.")); }
     }
 
     @Override protected void onActivityResult(int request,int result,Intent returned) {
@@ -121,7 +121,7 @@ public final class ZipWorkspaceActivity extends Activity {
         if (result != RESULT_OK) { showProjects("Import canceled."); return; }
         if (uri == null || !"content".equals(uri.getScheme())
                 || (returned.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) {
-            status.setText(I18n.t(I18n.t("Android did not return a readable ZIP."))); return;
+            status.setText(I18n.t("Android did not return a readable ZIP.")); return;
         }
         execute("Importing and checking a private copy…", () -> {
             String label = "Imported.zip";
@@ -151,7 +151,7 @@ public final class ZipWorkspaceActivity extends Activity {
                 "Save a new, independently verified ZIP in Downloads/Anything. This won’t replace any existing file.",
                 "Export copy", () -> execute("Writing and verifying a new Downloads copy…",
                         () -> ZipWorkspaceExport.export(getApplicationContext(),store,current), name ->
-                                status.setText(I18n.t(I18n.t("Saved in Downloads/Anything: ")) + name), "")));
+                                status.setText(I18n.t("Saved in Downloads/Anything: ") + name), "")));
         else body.addView(text("Export to Downloads requires Android 10 or newer.",13,theme.muted));
         action(backups ? "Editable files" : "Backups (" + current.backups.size() + ")", false, () -> {
             backups = !backups; renderProject();
@@ -170,7 +170,7 @@ public final class ZipWorkspaceActivity extends Activity {
                         "Create a new Downloads ZIP from this backup without changing the current workspace copy.",
                         "Export copy", () -> execute("Writing and verifying a backup copy…",
                                 () -> ZipWorkspaceExport.exportBackup(getApplicationContext(),store,current.project,s),
-                                name -> status.setText(I18n.t(I18n.t("Saved in Downloads/Anything: ")) + name), "")));
+                                name -> status.setText(I18n.t("Saved in Downloads/Anything: ") + name), "")));
             }
         } else {
             int count = current.members.size(), start = Math.min(Math.max(0,page) * PAGE_SIZE, Math.max(0,count-1));
@@ -201,14 +201,14 @@ public final class ZipWorkspaceActivity extends Activity {
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         input.setTypeface(Typeface.MONOSPACE);
         input.setTextColor(theme.ink);
-        input.setContentDescription(I18n.t(I18n.t("Workspace ZIP text")));
+        input.setContentDescription(I18n.t("Workspace ZIP text"));
         input.setMinLines(6);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(ZipTextEditStage.MAX_TEXT_BYTES)});
         input.setText(recoverText == null ? shown.text : recoverText);
         body.addView(input,new LinearLayout.LayoutParams(-1,-2));
         action("Save with backup",true,() -> {
             String value = input.getText().toString();
-            if (value.equals(shown.text)) {status.setText(I18n.t(I18n.t("No changes to save."))); return;}
+            if (value.equals(shown.text)) {status.setText(I18n.t("No changes to save.")); return;}
             confirm("Save changes in workspace?", "A verified backup will be kept before replacing this private working copy. The imported source won’t be changed.",
                     "Save", () -> execute("Saving workspace ZIP and verifying its backup…", () -> store.save(shown,value),
                             saved -> open(shown.id,"Workspace ZIP saved. A verified backup is available."),""));
@@ -217,7 +217,7 @@ public final class ZipWorkspaceActivity extends Activity {
     }
 
     private void goBack() {
-        if (busy) { status.setText(I18n.t(I18n.t("Wait for the current ZIP operation to finish."))); return; }
+        if (busy) { status.setText(I18n.t("Wait for the current ZIP operation to finish.")); return; }
         if (draft != null) {
             final String id = draft.id;
             if (input != null && !input.getText().toString().equals(draft.text))

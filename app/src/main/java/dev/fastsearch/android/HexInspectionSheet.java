@@ -139,7 +139,7 @@ final class HexInspectionSheet {
         if(keyboard!=null)keyboard.hideSoftInputFromWindow(offset.getWindowToken(),0);
         long start=needle!=null&&Arrays.equals(needle,lastPattern)&&nextFind>=0?nextFind:requested;
         String expected=identity;
-        update(true);message.setText(needle==null?I18n.t(I18n.t("Reading bytes…")):I18n.t(I18n.t("Finding exact bytes…")));
+        update(true);message.setText(needle==null?I18n.t("Reading bytes…"):I18n.t("Finding exact bytes…"));
         try{
             job=worker.submit(()->{
                 Outcome outcome;
@@ -150,7 +150,7 @@ final class HexInspectionSheet {
                 if(!closed&&!Thread.currentThread().isInterrupted())ui.post(()->apply(result,needle));
             });
         }catch(RejectedExecutionException unavailable){
-            update(false);message.setText(I18n.t(I18n.t("The viewer is busy. Try again.")));
+            update(false);message.setText(I18n.t("The viewer is busy. Try again."));
         }
     }
 
@@ -197,11 +197,11 @@ final class HexInspectionSheet {
         job=null;
         if(result.error!=null){update(false);message.setText(result.error);return;}
         identity=result.identity;length=result.length;page=result.page;
-        total.setText(entry.name+"  ·  "+java.text.NumberFormat.getIntegerInstance().format(length)+I18n.t(I18n.t(" bytes  ·  Read only")));
+        total.setText(entry.name+"  ·  "+java.text.NumberFormat.getIntegerInstance().format(length)+I18n.t(" bytes  ·  Read only"));
         String range=length==0?"No bytes in this file.":HexInspection.offset(page)+" to "
                 +HexInspection.offset(page+result.bytes.length-1)+"  ·  Hex and ASCII";
         String data=HexInspection.render(result.bytes,page,columns);
-        if(length==0)dump.setText(I18n.t(I18n.t("Empty file")));
+        if(length==0)dump.setText(I18n.t("Empty file"));
         else{
             android.text.SpannableString styled=new android.text.SpannableString(data);
             if(result.match==null||result.match.offset>=0){
@@ -222,9 +222,9 @@ final class HexInspectionSheet {
         else{
             lastPattern=needle;
             nextFind=result.match.scannedUntil;
-            if(result.match.offset>=0)message.setText(I18n.t(I18n.t("Match at "))+HexInspection.offset(result.match.offset)+"  ·  "+range);
-            else if(nextFind<length)message.setText(I18n.t(I18n.t("No match in this scan. Continue from "))+HexInspection.offset(nextFind)+".");
-            else{message.setText(I18n.t(I18n.t("No further match before the end of the file.")));nextFind=-1;}
+            if(result.match.offset>=0)message.setText(I18n.t("Match at ")+HexInspection.offset(result.match.offset)+"  ·  "+range);
+            else if(nextFind<length)message.setText(I18n.t("No match in this scan. Continue from ")+HexInspection.offset(nextFind)+".");
+            else{message.setText(I18n.t("No further match before the end of the file."));nextFind=-1;}
         }
         if(result.match==null||result.match.offset>=0){
             cursor=result.focus;
@@ -239,7 +239,7 @@ final class HexInspectionSheet {
         go.setEnabled(!busy&&length>=0);find.setEnabled(!busy&&length>0);
         previous.setEnabled(!busy&&page>0);
         next.setEnabled(!busy&&length>=0&&length-page>HexInspection.PAGE_BYTES);
-        find.setText(nextFind>=0&&(length-nextFind)>0?I18n.t(I18n.t("Find next")):I18n.t(I18n.t("Find")));
+        find.setText(nextFind>=0&&(length-nextFind)>0?I18n.t("Find next"):I18n.t("Find"));
     }
 
     private LinearLayout row(){

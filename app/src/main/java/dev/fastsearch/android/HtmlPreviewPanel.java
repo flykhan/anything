@@ -118,7 +118,7 @@ final class HtmlPreviewPanel extends LinearLayout {
         value.setTextSize(15);value.setTypeface(Typeface.MONOSPACE);value.setTextIsSelectable(true);
         value.setPadding(dp(12),dp(10),dp(12),dp(24));FileViewerActivity.simpleTextLayout(value);
         Runnable bind=()->{
-            if(model==null)value.setText(text.text.isEmpty()?I18n.t(I18n.t("This file is empty.")):text.text);
+            if(model==null)value.setText(text.text.isEmpty()?I18n.t("This file is empty."):text.text);
             else value.setText(CodePreviewStyle.style(model,theme.dark,theme.muted,dp(46),dp(9),
                     Math.max(1,Math.round(value.getPaint().measureText("    ")))));
         };
@@ -193,7 +193,7 @@ final class HtmlPreviewPanel extends LinearLayout {
                 }
             };
             web=pageView;
-            pageView.setContentDescription(I18n.t(I18n.t("Rendered local HTML")));
+            pageView.setContentDescription(I18n.t("Rendered local HTML"));
             android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(pageView,false);
             WebSettings settings=pageView.getSettings();
             settings.setJavaScriptEnabled(false);
@@ -308,17 +308,17 @@ final class HtmlPreviewPanel extends LinearLayout {
         if(consent!=null)return;
         File folder=new File(source).getParentFile();
         if(folder==null)return;
-        consent=new AlertDialog.Builder(getContext()).setTitle(I18n.t(I18n.t("Use folder assets?")))
-                .setMessage(I18n.t(I18n.t("Read supported styles, images, fonts and small media referenced from “"))+folder.getName()
-                        +I18n.t(I18n.t("” and its subfolders for this preview. Scripts, links outside the page, and the network stay off.")))
-                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Use folder")),(dialog,which)->loadAssets()).create();
+        consent=new AlertDialog.Builder(getContext()).setTitle(I18n.t("Use folder assets?"))
+                .setMessage(I18n.t("Read supported styles, images, fonts and small media referenced from “")+folder.getName()
+                        +I18n.t("” and its subfolders for this preview. Scripts, links outside the page, and the network stay off."))
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Use folder"),(dialog,which)->loadAssets()).create();
         consent.setOnDismissListener(dialog->consent=null);consent.show();
     }
 
     private void loadAssets(){
         if(closed)return;
         cancelBuild();int request=turn;
-        status.setText(I18n.t(I18n.t("Reading supported folder assets…")));
+        status.setText(I18n.t("Reading supported folder assets…"));
         try {
             pending=WORK.submit(()->{
                 long deadline=System.nanoTime()+5_000_000_000L;
@@ -335,8 +335,8 @@ final class HtmlPreviewPanel extends LinearLayout {
                     if(closed||turn!=request)return;
                     pending=null;
                     if(ready==null) {
-                        status.setText(opened?I18n.t(I18n.t("Folder assets took too long. Keeping the offline preview."))
-                                :I18n.t(I18n.t("Folder assets aren’t accessible through the standard file view.")));
+                        status.setText(opened?I18n.t("Folder assets took too long. Keeping the offline preview.")
+                                :I18n.t("Folder assets aren’t accessible through the standard file view."));
                         return;
                     }
                     folderEnabled=true;page=ready;
@@ -345,7 +345,7 @@ final class HtmlPreviewPanel extends LinearLayout {
                 });
             });
         } catch(RejectedExecutionException busy){
-            status.setText(I18n.t(I18n.t("Another preview is finishing. Try again.")));
+            status.setText(I18n.t("Another preview is finishing. Try again."));
         }
     }
     private String word(int resource){return getContext().getString(resource);}

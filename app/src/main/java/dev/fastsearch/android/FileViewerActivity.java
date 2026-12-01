@@ -701,9 +701,9 @@ public final class FileViewerActivity extends Activity {
             else if(itemId==R.id.preview_study_excerpt&&localHex&&canDraftStudyExcerpt()){
                 String excerpt=StudyExcerpt.fromPreview(shown.text.text);
                 if(excerpt.isEmpty())return;
-                new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Use a local text excerpt?")))
-                        .setMessage(I18n.t(I18n.t("The first part of this text will open as an editable draft. Choose a deck and write the front of the card before saving. Nothing is uploaded.")))
-                        .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Open Study")),(d,which)->{
+                new AlertDialog.Builder(this).setTitle(I18n.t("Use a local text excerpt?"))
+                        .setMessage(I18n.t("The first part of this text will open as an editable draft. Choose a deck and write the front of the card before saving. Nothing is uploaded."))
+                        .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Open Study"),(d,which)->{
                             if(canDraftStudyExcerpt()){
                                 Intent draft=StudyExcerpt.prepare(this,excerpt);
                                 if(draft!=null)startActivity(draft);
@@ -778,7 +778,7 @@ public final class FileViewerActivity extends Activity {
         if(state.error!=null&&!state.error.isEmpty()){showTransferNotice(state.error);return;}
         showTransferNotice(state.status);
         if(viewerMove&&!state.cancelled&&state.completed>0){
-            Toast.makeText(this,I18n.t(I18n.t("Moved to the other pane")),Toast.LENGTH_SHORT).show();finish();
+            Toast.makeText(this,I18n.t("Moved to the other pane"),Toast.LENGTH_SHORT).show();finish();
         }
     }
     private void showTransferNotice(String message){
@@ -889,29 +889,29 @@ public final class FileViewerActivity extends Activity {
     private void haptic(View source){if(getSharedPreferences("ui",0).getBoolean("haptics",true))source.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);}
     private void ensureSession(){if(session!=null)return;ArrayList<FileEntry> entries=new ArrayList<>();entries.add(currentEntry());session=PreviewSession.create(entries,path,false);getIntent().putExtra(PreviewSession.EXTRA,session.id);}
     private void selectCurrent(){if(cleanerReview)return;ensureSession();FileEntry entry=currentEntry();if(session.selected.containsKey(entry.path()))return;
-        if(!session.toggle(entry)){Toast.makeText(this,I18n.t(I18n.t("Choose up to 512 items at once")),Toast.LENGTH_SHORT).show();return;}haptic(stage);updateFileControls();}
-    private void toggleCurrent(){if(cleanerReview)return;ensureSession();if(!session.toggle(currentEntry()))Toast.makeText(this,I18n.t(I18n.t("Choose up to 512 items at once")),Toast.LENGTH_SHORT).show();else haptic(selectFile);updateFileControls();}
+        if(!session.toggle(entry)){Toast.makeText(this,I18n.t("Choose up to 512 items at once"),Toast.LENGTH_SHORT).show();return;}haptic(stage);updateFileControls();}
+    private void toggleCurrent(){if(cleanerReview)return;ensureSession();if(!session.toggle(currentEntry()))Toast.makeText(this,I18n.t("Choose up to 512 items at once"),Toast.LENGTH_SHORT).show();else haptic(selectFile);updateFileControls();}
     private void updateFileControls(){
         boolean multiple=session!=null&&session.entries.size()>1;
         fileNavigation.setVisibility(multiple?View.VISIBLE:View.GONE);
         previousFile.setEnabled(multiple&&session.position>0);nextFile.setEnabled(multiple&&session.position+1<session.entries.size());
         previousFile.setAlpha(previousFile.isEnabled()?1f:.38f);nextFile.setAlpha(nextFile.isEnabled()?1f:.38f);
         filePosition.setText(multiple?(session.position+1)+" / "+session.entries.size():"");
-        filePosition.setContentDescription(multiple?I18n.t(I18n.t("File "))+(session.position+1)+I18n.t(I18n.t(" of "))+session.entries.size():null);
+        filePosition.setContentDescription(multiple?I18n.t("File ")+(session.position+1)+I18n.t(" of ")+session.entries.size():null);
         boolean selected=session!=null&&session.selected.containsKey(path);selectFile.setImageResource(selected?R.drawable.ic_check:R.drawable.ic_select);
-        selectFile.setContentDescription(selected?I18n.t(I18n.t("Deselect file")):I18n.t(I18n.t("Select file")));selectFile.setImageTintList(android.content.res.ColorStateList.valueOf(selected?ACCENT:INK));
+        selectFile.setContentDescription(selected?I18n.t("Deselect file"):I18n.t("Select file"));selectFile.setImageTintList(android.content.res.ColorStateList.valueOf(selected?ACCENT:INK));
         selectFile.setEnabled(!selectionBusy);copyFile.setEnabled(!selectionBusy);moveFile.setEnabled(!selectionBusy);
         selectionProgress.setVisibility(selectionBusy?View.VISIBLE:View.GONE);
         selectedStrip.removeAllViews();int count=session==null?0:session.selected.size();
         selectedTray.setVisibility(count>0&&!focusMode&&!isVideoFullscreen()&&!mediaChromeHidden?View.VISIBLE:View.GONE);
         scheduleMediaAutoHide();
         deleteSelected.setEnabled(canDeleteSelected());
-        deleteSelected.setContentDescription(deleteSelected.isEnabled()?I18n.t(I18n.t("Delete selected files")):I18n.t(I18n.t("Selected files cannot be deleted from here")));
+        deleteSelected.setContentDescription(deleteSelected.isEnabled()?I18n.t("Delete selected files"):I18n.t("Selected files cannot be deleted from here"));
         deleteSelected.setAlpha(deleteSelected.isEnabled()?1f:.4f);
         copyFile.setVisibility(count>0?View.VISIBLE:View.GONE);moveFile.setVisibility(count>0?View.VISIBLE:View.GONE);
-        if(count>0){TextView label=text(Integer.toString(count),12,INK);label.setContentDescription(count+I18n.t(I18n.t(" selected files")));label.setPadding(dp(4),0,dp(12),0);selectedStrip.addView(label,new LinearLayout.LayoutParams(-2,dp(44)));
+        if(count>0){TextView label=text(Integer.toString(count),12,INK);label.setContentDescription(count+I18n.t(" selected files"));label.setPadding(dp(4),0,dp(12),0);selectedStrip.addView(label,new LinearLayout.LayoutParams(-2,dp(44)));
             ArrayList<FileEntry> chosen=new ArrayList<>(session.selected.values());for(int i=Math.max(0,chosen.size()-24);i<chosen.size();i++){
-                FileEntry entry=chosen.get(i);ImageView mini=new ImageView(this);mini.setContentDescription(I18n.t(I18n.t("Selected "))+entry.name);mini.setPadding(dp(2),dp(2),dp(2),dp(2));
+                FileEntry entry=chosen.get(i);ImageView mini=new ImageView(this);mini.setContentDescription(I18n.t("Selected ")+entry.name);mini.setPadding(dp(2),dp(2),dp(2),dp(2));
                 thumbnails.bind(mini,entry,dp(44),session.root);selectedStrip.addView(mini,new LinearLayout.LayoutParams(dp(48),dp(48)));
                 mini.setOnClickListener(view->{for(int n=0;n<session.entries.size();n++)if(session.entries.get(n).path().equals(entry.path())){navigateTo(n);break;}});
                 mini.setOnLongClickListener(view->{showPreviewSelection(view,entry);return true;});}}
@@ -974,7 +974,7 @@ public final class FileViewerActivity extends Activity {
         ArrayList<FileEntry> chosen=currentOnly?new ArrayList<>():new ArrayList<>(session.selected.values());
         if(chosen.isEmpty())chosen.add(currentEntry());boolean root=session.root;selectionBusy=true;updateFileControls();Context context=getApplicationContext();
         try{actions.execute(()->{String error=null;try{FileClipboard.save(context,chosen,move,root);}catch(Exception failure){error=failure.getMessage();}String failure=error;
-            ui.post(()->{if(destroyed||isFinishing())return;selectionBusy=false;updateFileControls();if(failure==null){haptic(copyFile);Toast.makeText(this,move?I18n.t(I18n.t("Choose a destination to move")):I18n.t(I18n.t("Choose a destination to paste")),Toast.LENGTH_SHORT).show();}
+            ui.post(()->{if(destroyed||isFinishing())return;selectionBusy=false;updateFileControls();if(failure==null){haptic(copyFile);Toast.makeText(this,move?I18n.t("Choose a destination to move"):I18n.t("Choose a destination to paste"),Toast.LENGTH_SHORT).show();}
                 else Toast.makeText(this,failure,Toast.LENGTH_LONG).show();});});}catch(java.util.concurrent.RejectedExecutionException busy){selectionBusy=false;updateFileControls();}}
     @Override public void finish(){
         Intent result=new Intent().putExtra("preview.paste",pasteAfterPreview);
@@ -1233,8 +1233,8 @@ public final class FileViewerActivity extends Activity {
     private void showImage(PreviewResult result) {
         LinearLayout column = new LinearLayout(this); column.setOrientation(LinearLayout.VERTICAL);
         image = new ZoomPreviewView(this);
-        image.setContentDescription(name + I18n.t(I18n.t(". Pinch or double tap to zoom. Drag to pan."))
-                +(isVisualMedia()?I18n.t(I18n.t(" Tap to show or hide controls.")):""));
+        image.setContentDescription(name + I18n.t(". Pinch or double tap to zoom. Drag to pan.")
+                +(isVisualMedia()?I18n.t(" Tap to show or hide controls."):""));
         if(isVisualMedia())image.setOnClickListener(v->toggleMediaChrome());
         image.setBackgroundColor(stageColor(kind));
         image.setOnLongClickListener(view->{selectCurrent();return true;});
@@ -1251,13 +1251,13 @@ public final class FileViewerActivity extends Activity {
             previous.setEnabled(page>0);previous.setAlpha(page>0?1f:.38f);
             previous.setOnClickListener(view->changePage(page-1));navigation.addView(previous);
             TextView position=text((page+1)+" / "+pageCount,12,INK);position.setGravity(Gravity.CENTER);
-            position.setContentDescription(I18n.t(I18n.t("Page "))+(page+1)+I18n.t(I18n.t(" of "))+pageCount);
+            position.setContentDescription(I18n.t("Page ")+(page+1)+I18n.t(" of ")+pageCount);
             navigation.addView(position,new LinearLayout.LayoutParams(dp(60),dp(48)));
             ImageButton next=actionIcon(R.drawable.ic_viewer_next,"Next page",View.NO_ID);
             next.setEnabled(page+1<pageCount);next.setAlpha(page+1<pageCount?1f:.38f);
             next.setOnClickListener(view->changePage(page+1));navigation.addView(next);
             formatGuideTarget=navigation;addViewerTools(column,navigation);
-            details.setText(metadata() + " · " + pageCount + (pageCount == 1 ? I18n.t(I18n.t(" page")) : I18n.t(I18n.t(" pages"))));
+            details.setText(metadata() + " · " + pageCount + (pageCount == 1 ? I18n.t(" page") : I18n.t(" pages")));
         } else {
             LinearLayout tools=row();
             ImageButton less=actionIcon(R.drawable.ic_viewer_zoom_out,"Zoom out",View.NO_ID);less.setOnClickListener(v->image.zoomBy(.8f));tools.addView(less);
@@ -1323,13 +1323,13 @@ public final class FileViewerActivity extends Activity {
 
     private void showSlides(PresentationSlide slide){
         page=slide.index;pageCount=slide.count;
-        details.setText(metadata()+" · "+pageCount+(pageCount==1?I18n.t(I18n.t(" slide")):I18n.t(I18n.t(" slides"))));
+        details.setText(metadata()+" · "+pageCount+(pageCount==1?I18n.t(" slide"):I18n.t(" slides")));
         LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
         FrameLayout slides=new FrameLayout(this);
         column.addView(slides,new LinearLayout.LayoutParams(-1,0,1));
 
         image=new ZoomPreviewView(this);image.setBackgroundColor(stageColor(kind));
-        image.setContentDescription(I18n.t(I18n.t("Slide "))+(page+1)+I18n.t(I18n.t(" of "))+pageCount+I18n.t(I18n.t(". Pinch or double tap to zoom. Use Slide text to read the content.")));
+        image.setContentDescription(I18n.t("Slide ")+(page+1)+I18n.t(" of ")+pageCount+I18n.t(". Pinch or double tap to zoom. Use Slide text to read the content."));
         FrameLayout.LayoutParams drawing=new FrameLayout.LayoutParams(-1,-1);
         int inset=dp(12);drawing.setMargins(inset,inset,inset,inset);
         slides.addView(image,drawing);
@@ -1352,14 +1352,14 @@ public final class FileViewerActivity extends Activity {
         column.addView(viewerRule(),new LinearLayout.LayoutParams(-1,dp(1)));
         LinearLayout tools=row();tools.setGravity(Gravity.CENTER);tools.setBackgroundColor(CHROME);
         Button out=button("−"),fit=button("Fit"),in=button("+"),mode=button("");
-        out.setContentDescription(I18n.t(I18n.t("Zoom out")));fit.setContentDescription(I18n.t(I18n.t("Fit slide")));in.setContentDescription(I18n.t(I18n.t("Zoom in")));
+        out.setContentDescription(I18n.t("Zoom out"));fit.setContentDescription(I18n.t("Fit slide"));in.setContentDescription(I18n.t("Zoom in"));
         out.setOnClickListener(v->image.zoomBy(1/1.5f));fit.setOnClickListener(v->image.fit());in.setOnClickListener(v->image.zoomBy(1.5f));
         for(Button control:new Button[]{out,fit,in})tools.addView(control,new LinearLayout.LayoutParams(dp(48),dp(48)));
         tools.addView(mode,new LinearLayout.LayoutParams(dp(100),dp(48)));
         Runnable showMode=()->{
             image.setVisibility(readerSource?View.GONE:View.VISIBLE);
             textScroll.setVisibility(readerSource?View.VISIBLE:View.GONE);
-            mode.setText(readerSource?I18n.t(I18n.t("Slide view")):I18n.t(I18n.t("Slide text")));
+            mode.setText(readerSource?I18n.t("Slide view"):I18n.t("Slide text"));
             for(Button control:new Button[]{out,fit,in})control.setEnabled(!readerSource);
         };
         showMode.run();mode.setOnClickListener(v->{readerSource=!readerSource;showMode.run();});
@@ -1386,7 +1386,7 @@ public final class FileViewerActivity extends Activity {
         LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
         Button sheets=button(worksheet.title()+(pageCount>1?"  ▾":""));
         sheets.setSingleLine(true);sheets.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        sheets.setContentDescription(pageCount>1?I18n.t(I18n.t("Choose worksheet. "))+worksheet.title()+", "+(page+1)+I18n.t(I18n.t(" of "))+pageCount:worksheet.title());
+        sheets.setContentDescription(pageCount>1?I18n.t("Choose worksheet. ")+worksheet.title()+", "+(page+1)+I18n.t(" of ")+pageCount:worksheet.title());
         if(pageCount>1)sheets.setOnClickListener(v->chooseWorksheet(worksheet));
         column.addView(sheets,new LinearLayout.LayoutParams(-1,dp(48)));
         formatGuideTarget=sheets;
@@ -1412,10 +1412,10 @@ public final class FileViewerActivity extends Activity {
         Runnable show=()->{
             grid.setVisibility(readerSource?View.GONE:View.VISIBLE);
             textScroll.setVisibility(readerSource?View.VISIBLE:View.GONE);
-            mode.setText(readerSource?I18n.t(I18n.t("Grid")):I18n.t(I18n.t("Values as text")));
+            mode.setText(readerSource?I18n.t("Grid"):I18n.t("Values as text"));
         };
         show.run();mode.setOnClickListener(v->{readerSource=!readerSource;show.run();});
-        details.setText(metadata()+I18n.t(I18n.t(" · Excel workbook · "))+pageCount+(pageCount==1?I18n.t(I18n.t(" worksheet")):I18n.t(I18n.t(" worksheets"))));
+        details.setText(metadata()+I18n.t(" · Excel workbook · ")+pageCount+(pageCount==1?I18n.t(" worksheet"):I18n.t(" worksheets")));
         note((worksheet.limited?"Partial preview. ":"")+"Saved values only. Dates can appear as numbers.");
         previewContent.addView(column,new FrameLayout.LayoutParams(-1,-1));
     }
@@ -1429,7 +1429,7 @@ public final class FileViewerActivity extends Activity {
             Button choice=button(title+(i==worksheet.index?"  ✓":""));
             choice.setSingleLine(true);choice.setEllipsize(android.text.TextUtils.TruncateAt.END);
             choice.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-            choice.setContentDescription(title+(i==worksheet.index?I18n.t(I18n.t(", selected")):""));
+            choice.setContentDescription(title+(i==worksheet.index?I18n.t(", selected"):""));
             choice.setOnClickListener(v->{
                 sheet.dismiss();
                 if(index!=page){scrollY=0;changePage(index);}
@@ -1456,7 +1456,7 @@ public final class FileViewerActivity extends Activity {
         textScroll=panel[0].scroll;
         textScroll.addOnLayoutChangeListener(new RestoreScroll(scrollY));
         previewContent.addView(panel[0],new FrameLayout.LayoutParams(-1,-1));
-        details.setText(metadata()+I18n.t(I18n.t(" · EPUB")));
+        details.setText(metadata()+I18n.t(" · EPUB"));
         if(ebook.limited)note("This ebook has content outside the supported text reading limits.");
     }
 
@@ -1527,7 +1527,7 @@ public final class FileViewerActivity extends Activity {
         Runnable show=()->{
             grid.setVisibility(readerSource?View.GONE:View.VISIBLE);
             textScroll.setVisibility(readerSource?View.VISIBLE:View.GONE);
-            mode.setText(readerSource?I18n.t(I18n.t("Table view")):I18n.t(I18n.t("Source text")));
+            mode.setText(readerSource?I18n.t("Table view"):I18n.t("Source text"));
             if(readerSource&&preview.text.truncated)note("Source preview limited to the first 128 KiB or 2,000 lines.");
             else if(!readerSource&&table.limited)note("Showing a limited table preview. Open the full file for all cells.");
             else clearNotice();
@@ -1565,9 +1565,9 @@ public final class FileViewerActivity extends Activity {
                 // Selectable movement must be reinstalled when changing back from a rich document.
                 content.setMovementMethod(android.text.method.ArrowKeyMovementMethod.getInstance());
                 CodeSyntax.Model code=preview.code;
-                if(code==null){content.setText(result.text.isEmpty()?I18n.t(I18n.t("This file is empty.")):result.text);return;}
-                syntax.setText(I18n.t(I18n.t("Syntax: "))+code.language.label+(readerLanguage==null?I18n.t(I18n.t(" · Auto")):""));
-                syntax.setContentDescription(I18n.t(I18n.t("Syntax highlighting: "))+code.language.label+(readerLanguage==null?I18n.t(I18n.t(", automatic")):""));
+                if(code==null){content.setText(result.text.isEmpty()?I18n.t("This file is empty."):result.text);return;}
+                syntax.setText(I18n.t("Syntax: ")+code.language.label+(readerLanguage==null?I18n.t(" · Auto"):""));
+                syntax.setContentDescription(I18n.t("Syntax highlighting: ")+code.language.label+(readerLanguage==null?I18n.t(", automatic"):""));
                 boolean plain=code.language==CodeSyntax.Language.PLAIN;
                 content.setTypeface(kind==Kind.TEXT&&plain?getResources().getFont(R.font.inter):android.graphics.Typeface.MONOSPACE);
                 content.setLineSpacing(dp(3),1.08f);
@@ -1580,13 +1580,13 @@ public final class FileViewerActivity extends Activity {
             else clearNotice();
         };bind.run();
         if(preview.formatted!=null||kind==Kind.SVG){Button mode=button(kind==Kind.SVG?"Image":readerSource?"Read":"Source");
-            mode.setContentDescription(kind==Kind.SVG?I18n.t(I18n.t("Show SVG image")):readerSource?I18n.t(I18n.t("Show formatted document")):I18n.t(I18n.t("Show source text")));
+            mode.setContentDescription(kind==Kind.SVG?I18n.t("Show SVG image"):readerSource?I18n.t("Show formatted document"):I18n.t("Show source text"));
             mode.setOnClickListener(v->{if(kind==Kind.SVG){readerSource=false;previewContent.removeAllViews();textScroll=null;showImage(preview);}
-                else{readerSource=!readerSource;bind.run();mode.setText(readerSource?I18n.t(I18n.t("Read")):I18n.t(I18n.t("Source")));
-                    mode.setContentDescription(readerSource?I18n.t(I18n.t("Show formatted document")):I18n.t(I18n.t("Show source text")));}});
+                else{readerSource=!readerSource;bind.run();mode.setText(readerSource?I18n.t("Read"):I18n.t("Source"));
+                    mode.setContentDescription(readerSource?I18n.t("Show formatted document"):I18n.t("Show source text"));}});
             tools.addView(mode,new LinearLayout.LayoutParams(0,dp(48),1));}
         else tools.addView(text(result.encoding,12,MUTED),new LinearLayout.LayoutParams(0,dp(48),1));
-        Button smaller=button("A−"),larger=button("A+");smaller.setContentDescription(I18n.t(I18n.t("Smaller text")));larger.setContentDescription(I18n.t(I18n.t("Larger text")));
+        Button smaller=button("A−"),larger=button("A+");smaller.setContentDescription(I18n.t("Smaller text"));larger.setContentDescription(I18n.t("Larger text"));
         TextZoomScroll reader=readerScroll(()->{
             if((readerSource||preview.formatted==null)&&preview.code!=null){
                 int first=content.getSelectionStart(),last=content.getSelectionEnd();
@@ -1751,8 +1751,8 @@ public final class FileViewerActivity extends Activity {
             sheet.content.addView(detailPanel,new LinearLayout.LayoutParams(-1,0,1));
             filter=new android.widget.EditText(FileViewerActivity.this);
             filter.setSingleLine(true);
-            filter.setHint(I18n.t(I18n.t("Filter package paths")));
-            filter.setContentDescription(I18n.t(I18n.t("Filter package paths")));
+            filter.setHint(I18n.t("Filter package paths"));
+            filter.setContentDescription(I18n.t("Filter package paths"));
             filter.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(200)});
             filter.setMinHeight(dp(48));
             filter.setTextSize(14);
@@ -1808,7 +1808,7 @@ public final class FileViewerActivity extends Activity {
                     });
                 });
             } catch(java.util.concurrent.RejectedExecutionException busy) {
-                count.setText(I18n.t(I18n.t("The viewer is busy. Reopen package contents to retry.")));
+                count.setText(I18n.t("The viewer is busy. Reopen package contents to retry."));
             }
         }
 
@@ -1824,9 +1824,9 @@ public final class FileViewerActivity extends Activity {
             String found=NumberFormat.getIntegerInstance().format(filtered.size());
             String total=NumberFormat.getIntegerInstance().format(listing.totalEntries);
             if(listing.truncated)
-                count.setText(I18n.t(I18n.t("Showing "))+found+I18n.t(I18n.t(" match(es) in the first "))+listing.entries.size()+I18n.t(I18n.t(" of "))+total+I18n.t(I18n.t(" package entries.")));
-            else if(term.isEmpty()) count.setText(total+(listing.totalEntries==1?I18n.t(I18n.t(" package entry")):I18n.t(I18n.t(" package entries"))));
-            else count.setText(found+(filtered.size()==1?I18n.t(I18n.t(" match")):I18n.t(I18n.t(" matches")))+" · "+total+I18n.t(I18n.t(" entries")));
+                count.setText(I18n.t("Showing ")+found+I18n.t(" match(es) in the first ")+listing.entries.size()+I18n.t(" of ")+total+I18n.t(" package entries."));
+            else if(term.isEmpty()) count.setText(total+(listing.totalEntries==1?I18n.t(" package entry"):I18n.t(" package entries")));
+            else count.setText(found+(filtered.size()==1?I18n.t(" match"):I18n.t(" matches"))+" · "+total+I18n.t(" entries"));
         }
 
         private void showEntry(ZipDirectory.Entry entry) {
@@ -1862,11 +1862,11 @@ public final class FileViewerActivity extends Activity {
             ApkPackageContents.Format format=ApkPackageContents.format(entry);
             if(format==ApkPackageContents.Format.NONE) {
                 status.setText(ZipDirectory.isDexEntry(entry.name)
-                        ?I18n.t(I18n.t("Go back to the APK and use Browse DEX classes."))
-                        :I18n.t(I18n.t("Only the name and type are available for this entry.")));
+                        ?I18n.t("Go back to the APK and use Browse DEX classes.")
+                        :I18n.t("Only the name and type are available for this entry."));
                 return;
             }
-            status.setText(I18n.t(I18n.t("Loading read-only preview…")));
+            status.setText(I18n.t("Loading read-only preview…"));
             if(format==ApkPackageContents.Format.XML||format==ApkPackageContents.Format.RESOURCE_TABLE)
                 status.setTypeface(android.graphics.Typeface.MONOSPACE);
             int ticket=++request;
@@ -1907,12 +1907,12 @@ public final class FileViewerActivity extends Activity {
                             body.addView(image,new LinearLayout.LayoutParams(-1,-2));
                         } else {
                             status.setText(ready instanceof CharSequence?(CharSequence)ready:
-                                    message==null?I18n.t(I18n.t("This package entry couldn’t be previewed.")):message);
+                                    message==null?I18n.t("This package entry couldn’t be previewed."):message);
                         }
                     });
                 });
             } catch(java.util.concurrent.RejectedExecutionException busy) {
-                status.setText(I18n.t(I18n.t("The viewer is busy. Go back and tap this entry to retry.")));
+                status.setText(I18n.t("The viewer is busy. Go back and tap this entry to retry."));
             }
         }
 
@@ -2028,12 +2028,12 @@ public final class FileViewerActivity extends Activity {
         sheet.content.addView(sheet.text("Files go into a new folder. Nothing existing will be replaced.",13,MUTED));
         android.widget.EditText destination = new android.widget.EditText(this);
         destination.setSingleLine(true);
-        destination.setText(parent == null || parent.startsWith(I18n.t(I18n.t("/data/"))) ? downloads : parent);
-        destination.setContentDescription(I18n.t(I18n.t("Destination folder")));
+        destination.setText(parent == null || parent.startsWith(I18n.t("/data/")) ? downloads : parent);
+        destination.setContentDescription(I18n.t("Destination folder"));
         android.widget.EditText folder = new android.widget.EditText(this);
         folder.setSingleLine(true);
         folder.setText(base);
-        folder.setContentDescription(I18n.t(I18n.t("New folder name")));
+        folder.setContentDescription(I18n.t("New folder name"));
         sheet.content.addView(sheet.text("Destination folder",13,MUTED));
         LinearLayout destinationRow=row();
         destinationRow.addView(destination,new LinearLayout.LayoutParams(0,-2,1));
@@ -2049,9 +2049,9 @@ public final class FileViewerActivity extends Activity {
         extract.setOnClickListener(view->{
             String to = destination.getText().toString().trim(), leaf = folder.getText().toString().trim();
             try { FileOperationWorker.requirePath(to); }
-            catch (IOException invalid) { destination.setError(I18n.t(I18n.t("Enter an absolute folder path."))); return; }
+            catch (IOException invalid) { destination.setError(I18n.t("Enter an absolute folder path.")); return; }
             try { ArchiveExtraction.validateLeaf(leaf); }
-            catch (IOException invalid) { folder.setError(I18n.t(I18n.t("Enter a safe folder name."))); return; }
+            catch (IOException invalid) { folder.setError(I18n.t("Enter a safe folder name.")); return; }
             sheet.dismiss();
             extractArchive(to,leaf);
         });
@@ -2234,7 +2234,7 @@ public final class FileViewerActivity extends Activity {
         if(tree.omitted)archivePartial=joinArchiveNotes(archivePartial,"Unsafe or ambiguous paths were hidden.");
         if(tree.bounded)archivePartial=joinArchiveNotes(archivePartial,"Some folders exceed the preview limit.");
         if(recordCount>=0)details.setText(metadata()+" · "+NumberFormat.getIntegerInstance().format(recordCount)
-                +(recordCount==1?I18n.t(I18n.t(" entry")):I18n.t(I18n.t(" entries"))));
+                +(recordCount==1?I18n.t(" entry"):I18n.t(" entries")));
         LinearLayout column=new LinearLayout(this);column.setOrientation(LinearLayout.VERTICAL);
         LinearLayout breadcrumbBar=row();
         archiveUp=actionIcon(R.drawable.ic_back,"Up one archive folder",View.NO_ID);
@@ -2301,8 +2301,8 @@ public final class FileViewerActivity extends Activity {
         });
         int[] mark=archiveFolderScroll.get(archiveFolder);
         if(mark!=null&&!rows.isEmpty())archiveList.setSelectionFromTop(Math.max(0,Math.min(mark[0],rows.size()-1)),mark[1]);
-        archiveEmpty.setText(!archivePartial.isEmpty()?I18n.t(I18n.t("No items shown here."))
-                :archiveLocation.parent==null?I18n.t(I18n.t("This archive is empty.")):I18n.t(I18n.t("This folder is empty.")));
+        archiveEmpty.setText(!archivePartial.isEmpty()?I18n.t("No items shown here.")
+                :archiveLocation.parent==null?I18n.t("This archive is empty."):I18n.t("This folder is empty."));
         archiveEmpty.setVisibility(rows.isEmpty()?View.VISIBLE:View.GONE);
         drawArchiveBreadcrumb();
     }
@@ -2321,7 +2321,7 @@ public final class FileViewerActivity extends Activity {
             crumb.setMaxWidth(dp(188));crumb.setMinHeight(dp(48));crumb.setGravity(Gravity.CENTER_VERTICAL);
             crumb.setPadding(dp(8),0,dp(8),0);
             if(node!=archiveLocation){
-                crumb.setContentDescription(node.parent==null?I18n.t(I18n.t("Archive root")):I18n.t(I18n.t("Open folder "))+label);
+                crumb.setContentDescription(node.parent==null?I18n.t("Archive root"):I18n.t("Open folder ")+label);
                 crumb.setOnClickListener(v->moveArchiveFolder(node));
             }
             trail.addView(crumb,new LinearLayout.LayoutParams(-2,dp(48)));
@@ -2408,12 +2408,12 @@ public final class FileViewerActivity extends Activity {
                             if (!isCurrentSheet(sheet)) return;
                             share.setEnabled(true);
                             if (result != null) handOffFile(result, entryName, true, true);
-                            else Toast.makeText(this, message == null ? I18n.t(I18n.t("This ZIP entry could not be shared.")) : message, Toast.LENGTH_LONG).show();
+                            else Toast.makeText(this, message == null ? I18n.t("This ZIP entry could not be shared.") : message, Toast.LENGTH_LONG).show();
                         });
                     });
                 } catch (java.util.concurrent.RejectedExecutionException busy) {
                     share.setEnabled(true);
-                    Toast.makeText(this, I18n.t(I18n.t("File access is busy")), Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, I18n.t("File access is busy"), Toast.LENGTH_SHORT).show();
                 }
             });
             sheet.headerAction(share);
@@ -2459,7 +2459,7 @@ public final class FileViewerActivity extends Activity {
                         sheet.content.addView(image, new LinearLayout.LayoutParams(-1, -2));
                     } else {
                         status.setText(preview instanceof CharSequence ? (CharSequence) preview
-                                : message == null ? I18n.t(I18n.t("This entry could not be previewed.")) : message);
+                                : message == null ? I18n.t("This entry could not be previewed.") : message);
                         status.setTextIsSelectable(true);
                         status.setLineSpacing(dp(3), 1f);
                         simpleTextLayout(status);
@@ -2474,7 +2474,7 @@ public final class FileViewerActivity extends Activity {
                 if (activeSheet == sheet) activeSheet = null;
             });
         } catch (java.util.concurrent.RejectedExecutionException busy) {
-            status.setText(I18n.t(I18n.t("The preview is busy. Tap the entry again in a moment.")));
+            status.setText(I18n.t("The preview is busy. Tap the entry again in a moment."));
         }
         sheet.show();
     }
@@ -2555,7 +2555,7 @@ public final class FileViewerActivity extends Activity {
                 Uri prepared=uri;String message=error;long preparedSize=decodedSize;
                 if(canceled.isCanceled()||destroyed||!MAIN.post(()->{
                     if(!isCurrentSheet(progress)){ArchivePreviewSources.release(prepared);return;}
-                    if(prepared==null){status.setText(message==null?I18n.t(I18n.t("Could not open this archive entry.")):message);return;}
+                    if(prepared==null){status.setText(message==null?I18n.t("Could not open this archive entry."):message);return;}
                     pending.set(null);
                     progress.dismiss();activeSheet=null;
                     try{
@@ -2565,12 +2565,12 @@ public final class FileViewerActivity extends Activity {
                     }
                     catch(RuntimeException unable){
                         ArchivePreviewSources.release(prepared);
-                        Toast.makeText(this,I18n.t(I18n.t("Could not open this archive entry.")),Toast.LENGTH_LONG).show();
+                        Toast.makeText(this,I18n.t("Could not open this archive entry."),Toast.LENGTH_LONG).show();
                     }
                 }))ArchivePreviewSources.release(prepared);
             }));
         }catch(java.util.concurrent.RejectedExecutionException busy){
-            status.setText(I18n.t(I18n.t("Preview is busy. Close this message and try again.")));
+            status.setText(I18n.t("Preview is busy. Close this message and try again."));
         }
     }
 
@@ -2638,7 +2638,7 @@ public final class FileViewerActivity extends Activity {
                 if (pageView == null) {
                     pageView = new ZoomPreviewView(FileViewerActivity.this);
                     pageView.enablePageEdge(()->count,p->{if(p!=page)request(p);});
-                    pageView.setContentDescription(name + I18n.t(I18n.t(". Pinch or double tap to zoom.")));
+                    pageView.setContentDescription(name + I18n.t(". Pinch or double tap to zoom."));
                     sheet.content.addView(pageView, new LinearLayout.LayoutParams(-1, 0, 1));
                     previous = button("Previous page");
                     next = button("Next page");
@@ -2655,10 +2655,10 @@ public final class FileViewerActivity extends Activity {
                 count = result.pageCount;
                 pageView.setImage(result.bitmap, 1);
                 pageView.fit();
-                position.setText(I18n.t(I18n.t("Page ")) + (page + 1) + I18n.t(I18n.t(" of ")) + count);
+                position.setText(I18n.t("Page ") + (page + 1) + I18n.t(" of ") + count);
             }
             status.setVisibility(result == null ? View.VISIBLE : View.GONE);
-            if (result == null) status.setText(error == null ? I18n.t(I18n.t("This PDF page could not be previewed.")) : error);
+            if (result == null) status.setText(error == null ? I18n.t("This PDF page could not be previewed.") : error);
             if (previous != null) {
                 previous.setEnabled(page > 0);
                 next.setEnabled(page + 1 < count);
@@ -2781,8 +2781,8 @@ public final class FileViewerActivity extends Activity {
             icon.setImageTintList(UiTheme.fileTint(FileViewerActivity.this,FileTypes.category(entry)));
             LinearLayout labels=(LinearLayout)item.getChildAt(1);
             ((TextView)labels.getChildAt(0)).setText(node.leaf);
-            ((TextView)labels.getChildAt(1)).setText(node.folder?I18n.t(I18n.t("Folder")):
-                    joinArchiveNotes(node.detail,node.enabled?"":I18n.t(I18n.t("· Preview unavailable"))));
+            ((TextView)labels.getChildAt(1)).setText(node.folder?I18n.t("Folder"):
+                    joinArchiveNotes(node.detail,node.enabled?"":I18n.t("· Preview unavailable")));
             item.getChildAt(2).setVisibility(isEnabled(position)?View.VISIBLE:View.INVISIBLE);
             return item;
         }
@@ -2829,7 +2829,7 @@ public final class FileViewerActivity extends Activity {
             ((TextView) labels.getChildAt(0)).setText(entry.name);
             ((TextView) labels.getChildAt(1)).setText(packageContents
                     ? ApkPackageContents.type(entry)+(entry.directory?"":" · "+bytes(entry.size))
-                    : (entry.directory ? I18n.t(I18n.t("Folder")) : bytes(entry.size)) + (entry.encrypted ? I18n.t(I18n.t(" · encrypted")) : ""));
+                    : (entry.directory ? I18n.t("Folder") : bytes(entry.size)) + (entry.encrypted ? I18n.t(" · encrypted") : ""));
             item.getChildAt(2).setVisibility(!packageContents&&(entry.directory||entry.encrypted)?View.INVISIBLE:View.VISIBLE);
             return item;
         }
@@ -2916,7 +2916,7 @@ public final class FileViewerActivity extends Activity {
         if(uri==null){FileEntry entry=currentEntry();boolean root=session!=null&&session.root;String identity=shown==null?null:shown.identity;Context context=getApplicationContext();
             try{actions.execute(()->{try{Uri grant=RootFileProvider.issue(context,entry,root,identity);ui.post(()->{if(!destroyed&&!isFinishing()&&entry.path().equals(path)){uri=grant;sendCurrentFile(share);}});}
                 catch(Exception failure){ui.post(()->{if(!destroyed&&!isFinishing())Toast.makeText(this,failure.getMessage(),Toast.LENGTH_LONG).show();});}});}
-            catch(java.util.concurrent.RejectedExecutionException busy){Toast.makeText(this,I18n.t(I18n.t("File access is busy")),Toast.LENGTH_SHORT).show();}return;}
+            catch(java.util.concurrent.RejectedExecutionException busy){Toast.makeText(this,I18n.t("File access is busy"),Toast.LENGTH_SHORT).show();}return;}
         handOffFile(uri, name, share, false);
     }
 
@@ -3034,7 +3034,7 @@ public final class FileViewerActivity extends Activity {
     private void showMedia(PreviewResult result) {
         mediaAnchor=new FrameLayout(this);mediaAnchor.setBackgroundColor(stageColor(kind));
         mediaAnchor.setFocusable(true);mediaAnchor.setClickable(true);
-        mediaAnchor.setContentDescription(I18n.t(I18n.t("Media preview. Tap for playback controls.")));
+        mediaAnchor.setContentDescription(I18n.t("Media preview. Tap for playback controls."));
         previewContent.addView(mediaAnchor,new FrameLayout.LayoutParams(-1,-1));
         if(kind==Kind.VIDEO){
             if(videoTurned||videoAspect!=VideoControlsPolicy.Aspect.FIT)installVideoTexture();
@@ -3417,7 +3417,7 @@ public final class FileViewerActivity extends Activity {
         if(activeSheet!=null)activeSheet.dismiss();
         AppSheet controls=new AppSheet(this,brightness?"Brightness":"Volume");activeSheet=controls;
         android.widget.SeekBar slider=new android.widget.SeekBar(this);slider.setMinimumHeight(dp(48));
-        slider.setContentDescription(brightness?I18n.t(I18n.t("Player window brightness")):I18n.t(I18n.t("Android media volume")));
+        slider.setContentDescription(brightness?I18n.t("Player window brightness"):I18n.t("Android media volume"));
         slider.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         slider.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         slider.setMax(brightness?100:manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
@@ -3443,7 +3443,7 @@ public final class FileViewerActivity extends Activity {
         speedReadout.setPadding(0,dp(6),0,0);
         sheet.content.addView(speedReadout,new LinearLayout.LayoutParams(-1,dp(42)));
         android.widget.SeekBar slider=new android.widget.SeekBar(this);speedSlider=slider;slider.setId(R.id.video_speed_slider);
-        slider.setContentDescription(I18n.t(I18n.t("Playback speed, half to twice normal")));
+        slider.setContentDescription(I18n.t("Playback speed, half to twice normal"));
         slider.setMax((VideoControlsPolicy.MAX_SPEED-VideoControlsPolicy.MIN_SPEED)/VideoControlsPolicy.STEP);
         slider.setKeyProgressIncrement(1);
         slider.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
@@ -3487,7 +3487,7 @@ public final class FileViewerActivity extends Activity {
         try{player.setPlaybackParams(player.getPlaybackParams().setSpeed(playbackSpeed));appliedSpeed=playbackSpeed;refreshLocalSubtitles();}
         catch(RuntimeException unsupported){
             playbackSpeed=appliedSpeed;updateSpeedLabel();
-            Toast.makeText(this,I18n.t(I18n.t("This file or device doesn’t support that speed")),Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,I18n.t("This file or device doesn’t support that speed"),Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -3611,7 +3611,7 @@ public final class FileViewerActivity extends Activity {
             player.setDisplay(videoPlainSurface.getHolder());surfaceReady=true;maybeStart();
         }catch(RuntimeException invalid){mediaFailure();return;}
         updateVideoPresentation();
-        Toast.makeText(this,I18n.t(I18n.t("This decoder is keeping the original Fit view")),Toast.LENGTH_SHORT).show();
+        Toast.makeText(this,I18n.t("This decoder is keeping the original Fit view"),Toast.LENGTH_SHORT).show();
     }
     private static final class PlainVideoSurfaceCallbacks implements SurfaceHolder.Callback{
         private final WeakReference<FileViewerActivity> owner;

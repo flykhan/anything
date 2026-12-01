@@ -226,7 +226,7 @@ final class CleanerSheet {
         sheet.content.setPadding(0,dp(4),0,dp(4));
         if(!duplicateFinder){
             Button cache=button("Cache",R.drawable.ic_cleaner,this::reviewCache);
-            cache.setContentDescription(I18n.t(I18n.t("Anything’s thumbnail cache")));
+            cache.setContentDescription(I18n.t("Anything’s thumbnail cache"));
             cache.setLayoutParams(new LinearLayout.LayoutParams(-2,dp(48)));
             sheet.headerAction(cache);
         }
@@ -235,8 +235,8 @@ final class CleanerSheet {
         reviewOptions.setImageTintList(ColorStateList.valueOf(sheet.theme.accent));
         reviewOptions.setPadding(dp(13),dp(13),dp(13),dp(13));
         reviewOptions.setBackground(background(Color.TRANSPARENT));
-        reviewOptions.setContentDescription(I18n.t(I18n.t("Review options")));
-        reviewOptions.setTooltipText(I18n.t(I18n.t("Review options")));
+        reviewOptions.setContentDescription(I18n.t("Review options"));
+        reviewOptions.setTooltipText(I18n.t("Review options"));
         reviewOptions.setLayoutParams(new LinearLayout.LayoutParams(dp(48),dp(48)));
         reviewOptions.setOnClickListener(v->chooseReviewOptions());
         sheet.headerAction(reviewOptions);
@@ -253,10 +253,10 @@ final class CleanerSheet {
         controls.setBackground(AppSheet.shape(sheet.theme.chrome,dp(13)));
         scanType=button(mode.label,mode.icon,this::chooseScanType);
         scanType.setSingleLine();scanType.setEllipsize(TextUtils.TruncateAt.END);
-        scanType.setContentDescription(I18n.t(I18n.t("Scan type: "))+mode.label);
+        scanType.setContentDescription(I18n.t("Scan type: ")+mode.label);
         controls.addView(scanType,new LinearLayout.LayoutParams(0,dp(48),1));
         pick=button("Scope",R.drawable.ic_folder,this::chooseScope);
-        pick.setContentDescription(I18n.t(I18n.t("Choose storage or folder")));
+        pick.setContentDescription(I18n.t("Choose storage or folder"));
         controls.addView(pick,new LinearLayout.LayoutParams(-2,dp(48)));
         configure=button("Filters",R.drawable.ic_options,this::chooseFilters);
         controls.addView(configure,new LinearLayout.LayoutParams(-2,dp(48)));
@@ -277,8 +277,8 @@ final class CleanerSheet {
         resultControls.setGravity(Gravity.CENTER_VERTICAL);
         resultControls.setVisibility(View.GONE);
         resultSearch=new EditText(activity);
-        resultSearch.setSingleLine();resultSearch.setTextSize(14);resultSearch.setHint(I18n.t(I18n.t("Filter results")));
-        resultSearch.setContentDescription(I18n.t(I18n.t("Filter scan results")));
+        resultSearch.setSingleLine();resultSearch.setTextSize(14);resultSearch.setHint(I18n.t("Filter results"));
+        resultSearch.setContentDescription(I18n.t("Filter scan results"));
         resultSearch.setTextColor(sheet.theme.ink);resultSearch.setHintTextColor(sheet.theme.muted);
         resultSearch.setPaddingRelative(dp(12),0,dp(12),0);
         resultSearch.setBackground(sheet.theme.searchFieldBackground(dp(12),dp(1)));
@@ -391,7 +391,7 @@ final class CleanerSheet {
                 rebuildDisplay();files.setSelection(0);options.dismiss();if(secondary==options)secondary=null;
             });
             option.setSelected(i==(layout?resultView:resultSort));
-            option.setContentDescription(labels[i]+(option.isSelected()?I18n.t(I18n.t(", current")):""));
+            option.setContentDescription(labels[i]+(option.isSelected()?I18n.t(", current"):""));
             options.content.addView(option,new LinearLayout.LayoutParams(-1,-2));
         }
         options.action("Done",false,false,null);
@@ -588,8 +588,8 @@ final class CleanerSheet {
             FileClipboard.Snapshot verified=prepared;
             ui.post(()->{
                 if(closed||revision!=generation||secondary!=confirm)return;
-                notice.setText(verified==null?I18n.t(I18n.t("A file changed or is unavailable. Scan again."))
-                        :I18n.t(I18n.t("These files will be permanently deleted, not moved to Trash.")));
+                notice.setText(verified==null?I18n.t("A file changed or is unavailable. Scan again.")
+                        :I18n.t("These files will be permanently deleted, not moved to Trash."));
                 if(verified==null)return;
                 remove.setEnabled(true);
                 remove.setOnClickListener(view->{
@@ -678,7 +678,7 @@ final class CleanerSheet {
                     try{activity.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             android.net.Uri.fromParts("package",packageName,null)));}
                     catch(ActivityNotFoundException|SecurityException unavailable){
-                        body.setText(instructions+I18n.t(I18n.t("\nCouldn’t open it here. In Android Settings, open Apps and choose "))+title+".");
+                        body.setText(instructions+I18n.t("\nCouldn’t open it here. In Android Settings, open Apps and choose ")+title+".");
                     }
                 });
                 guide.content.addView(settings,new LinearLayout.LayoutParams(-1,dp(48)));
@@ -715,7 +715,7 @@ final class CleanerSheet {
         card.setMinimumHeight(dp(64));
         card.setSelected(current);
         card.setFocusable(true);
-        card.setContentDescription(title+". "+note+(current?I18n.t(I18n.t(" Current scan type.")):""));
+        card.setContentDescription(title+". "+note+(current?I18n.t(" Current scan type."):""));
         android.graphics.drawable.GradientDrawable fill=AppSheet.shape(
                 current?owner.theme.selected:owner.theme.surface,dp(14));
         fill.setStroke(dp(1),current?owner.theme.selectionLine():owner.theme.line);
@@ -784,17 +784,17 @@ final class CleanerSheet {
         Button apply=filters.action("Apply filters",true,false,null);
         apply.setOnClickListener(view->{
             String types=ext.getText().toString().trim();
-            if(!validExtensions(types)){ext.setError(I18n.t(I18n.t("Enter extensions separated by commas or semicolons.")));return;}
+            if(!validExtensions(types)){ext.setError(I18n.t("Enter extensions separated by commas or semicolons."));return;}
             List<String> blocked=new ArrayList<>();
             for(String line:excludedPaths.getText().toString().split("[\r\n]")){
                 if(line.trim().isEmpty())continue;
                 String value=normalize(line.trim());
                 if(!allowedScope(roots.keySet(),value)||roots.containsKey(value)
                         ||scope!=null&&(!isInside(value,scope)||scope.equals(value))){
-                    excludedPaths.setError(I18n.t(I18n.t("Exclude a folder inside the current scan scope, not an entire storage volume.")));return;
+                    excludedPaths.setError(I18n.t("Exclude a folder inside the current scan scope, not an entire storage volume."));return;
                 }
                 if(!blocked.contains(value)){
-                    if(blocked.size()==24){excludedPaths.setError(I18n.t(I18n.t("Use up to 24 excluded folders.")));return;}
+                    if(blocked.size()==24){excludedPaths.setError(I18n.t("Use up to 24 excluded folders."));return;}
                     blocked.add(value);
                 }
             }
@@ -967,30 +967,30 @@ final class CleanerSheet {
         android.graphics.drawable.Drawable glyph=activity.getDrawable(mode.icon);
         if(glyph!=null){glyph=glyph.mutate();glyph.setTint(sheet.theme.accent);glyph.setBounds(0,0,dp(17),dp(17));
             scanType.setCompoundDrawablesRelative(glyph,null,null,null);}
-        scanType.setContentDescription(I18n.t(I18n.t("Scan type: "))+mode.label);scanType.setEnabled(!scanning&&!deleting&&!savedBusy);
+        scanType.setContentDescription(I18n.t("Scan type: ")+mode.label);scanType.setEnabled(!scanning&&!deleting&&!savedBusy);
         scopeLabel.setText(scope!=null?scope:TextUtils.join(", ",roots.values()));
         scopeLabel.setVisibility(scope!=null||roots.size()>1?View.VISIBLE:View.GONE);
         scopeLabel.setTooltipText(scopeLabel.getText());
-        pick.setTooltipText(scope!=null?scope:roots.isEmpty()?I18n.t(I18n.t("Choose storage or folder")):
+        pick.setTooltipText(scope!=null?scope:roots.isEmpty()?I18n.t("Choose storage or folder"):
                 TextUtils.join(", ",roots.values()));
         updateDuplicateChoices();
         configure.setEnabled(!scanning&&!deleting&&!savedBusy);
         reviewOptions.setVisibility(hasResults||hasSavedReview?View.VISIBLE:View.GONE);
         reviewOptions.setEnabled(!scanning&&!savedBusy&&!deleting);
         int count=(age>0?1:0)+(size>0?1:0)+(extensions.isEmpty()?0:1)+excluded.size();
-        configure.setText(I18n.t(I18n.t("Filters"))+(count==0?"":" ("+number(count)+")"));
+        configure.setText(I18n.t("Filters")+(count==0?"":" ("+number(count)+")"));
         spinner.setVisibility(scanning?View.VISIBLE:View.GONE);
     }
 
     private void updatePrimaryAction(int selected){
         boolean hasSelection=selected>0;
-        run.setText(scanning?I18n.t(I18n.t("Cancel scan")):scope==null?I18n.t(I18n.t("Scan storage")):I18n.t(I18n.t("Scan folder")));
+        run.setText(scanning?I18n.t("Cancel scan"):scope==null?I18n.t("Scan storage"):I18n.t("Scan folder"));
         run.setTooltipText(scanning?"Stop scanning":"Find files without changing them");
         sheet.actions.setVisibility(hasSelection?View.GONE:View.VISIBLE);
         run.setEnabled(!deleting&&!savedBusy&&(scanning||!roots.isEmpty()&&scanner!=null));
         duplicateFooter.setVisibility(hasSelection?View.VISIBLE:View.GONE);
         duplicateFooter.primary.setText(mode==Mode.DUPLICATES
-                ?activity.getString(R.string.cleaner_review_cleanup):I18n.t(I18n.t("Review deletion")));
+                ?activity.getString(R.string.cleaner_review_cleanup):I18n.t("Review deletion"));
         duplicateFooter.primary.setEnabled(!deleting&&hasSelection
                 &&selected<=(mode==Mode.DUPLICATES?DuplicateCleanupPreflight.MAX_PAIRS:CleanerReviewState.MAX_MARKS));
     }
@@ -1023,19 +1023,19 @@ final class CleanerSheet {
             ThumbnailStore.CacheReview review=ThumbnailStore.reviewCache(activity);
             ui.post(()->{
                 if(closed||secondary!=confirm)return;
-                result.setText(review.entries.isEmpty()?(review.skipped==0?I18n.t(I18n.t("No generated thumbnails to clear.")):I18n.t(I18n.t("Thumbnail cache could not be fully inspected."))):
-                        number(review.entries.size())+I18n.t(I18n.t(" generated thumbnails  ·  "))+Formatter.formatShortFileSize(activity,review.bytes));
+                result.setText(review.entries.isEmpty()?(review.skipped==0?I18n.t("No generated thumbnails to clear."):I18n.t("Thumbnail cache could not be fully inspected.")):
+                        number(review.entries.size())+I18n.t(" generated thumbnails  ·  ")+Formatter.formatShortFileSize(activity,review.bytes));
                 clear.setEnabled(!review.entries.isEmpty());
                 clear.setOnClickListener(v->{
                     clear.setEnabled(false);
-                    result.setText(I18n.t(I18n.t("Clearing reviewed thumbnails…")));
+                    result.setText(I18n.t("Clearing reviewed thumbnails…"));
                     worker.submit(()->{
                         ThumbnailStore.CacheReceipt receipt=ThumbnailStore.clearReviewedCache(activity,review);
                         ui.post(()->{
                             if(closed||secondary!=confirm)return;
-                            result.setText(number(receipt.removed)+I18n.t(I18n.t(" thumbnails cleared  ·  "))
-                                    +Formatter.formatShortFileSize(activity,receipt.bytes)+I18n.t(I18n.t(" removed"))
-                                    +(receipt.skipped==0?"":"  ·  "+number(receipt.skipped)+I18n.t(I18n.t(" skipped"))));
+                            result.setText(number(receipt.removed)+I18n.t(" thumbnails cleared  ·  ")
+                                    +Formatter.formatShortFileSize(activity,receipt.bytes)+I18n.t(" removed")
+                                    +(receipt.skipped==0?"":"  ·  "+number(receipt.skipped)+I18n.t(" skipped")));
                         });
                     });
                 });
@@ -1060,14 +1060,14 @@ final class CleanerSheet {
         shownSelection.setVisibility(selected>0?View.VISIBLE:View.GONE);
         resultControls.setVisibility(resultSearch.getVisibility()==View.VISIBLE||selected>0?View.VISIBLE:View.GONE);
         if(!visible){
-            shownSelection.setText(onlySelected?I18n.t(I18n.t("Show all matches")):I18n.t(I18n.t("Show selected")));
+            shownSelection.setText(onlySelected?I18n.t("Show all matches"):I18n.t("Show selected"));
             long bytes=0;int hidden=0;
             for(Row row:rows)if(isMarked(row)){
                 bytes=DuplicateReview.add(bytes,row.entry.size);
                 if(!matchesResult(row.entry))hidden++;
             }
-            selectionStatus.setText(selected==0?"":number(selected)+I18n.t(I18n.t(" selected · "))+estimate(bytes)
-                    +(hidden==0?"":" · "+number(hidden)+I18n.t(I18n.t(" hidden by filter"))));
+            selectionStatus.setText(selected==0?"":number(selected)+I18n.t(" selected · ")+estimate(bytes)
+                    +(hidden==0?"":" · "+number(hidden)+I18n.t(" hidden by filter")));
             return;
         }
         int extras=0,hidden=0;
@@ -1076,10 +1076,10 @@ final class CleanerSheet {
             if(row.review.isSelected(row.member)&&!matches)hidden++;
             if(!onlySelected&&matches&&row.review.eligible(row.member)&&!row.review.isSelected(row.member))extras++;
         }
-        selectExtras.setText(resultQuery.isEmpty()?I18n.t(I18n.t("Select extras")):I18n.t(I18n.t("Select matching extras")));
+        selectExtras.setText(resultQuery.isEmpty()?I18n.t("Select extras"):I18n.t("Select matching extras"));
         selectExtras.setEnabled(extras>0);
         clearExtras.setEnabled(selected>0);
-        shownSelection.setText(onlySelected?I18n.t(I18n.t("Show all matches")):I18n.t(I18n.t("Show selected")));
+        shownSelection.setText(onlySelected?I18n.t("Show all matches"):I18n.t("Show selected"));
         if(selected==0){
             selectionStatus.setText("");
             return;
@@ -1344,7 +1344,7 @@ final class CleanerSheet {
         View first=files.getChildAt(0);
         int top=first==null?0:first.getTop()-files.getPaddingTop();
         final TextView message=detail==null?null:previewStatus(detail);
-        if(message!=null)message.setText(I18n.t(I18n.t("Checking current file access…")));
+        if(message!=null)message.setText(I18n.t("Checking current file access…"));
         try{
             previewTask=worker.submit(()->{
                 String checked=null;
@@ -1371,7 +1371,7 @@ final class CleanerSheet {
                 });
             });
         }catch(java.util.concurrent.RejectedExecutionException busy){
-            if(message!=null)message.setText(I18n.t(I18n.t("File access is busy. Try again.")));
+            if(message!=null)message.setText(I18n.t("File access is busy. Try again."));
         }
     }
 
@@ -1465,12 +1465,12 @@ final class CleanerSheet {
             location.setVisibility(resultView==1?View.GONE:View.VISIBLE);
             CheckBox check=(CheckBox)row.getChildAt(2);
             check.setChecked(selected);check.setVisibility(eligible?View.VISIBLE:View.GONE);
-            check.setContentDescription((selected?I18n.t(I18n.t("Deselect ")):I18n.t(I18n.t("Select ")))+entry.entry.name+I18n.t(I18n.t(" for review")));
+            check.setContentDescription((selected?I18n.t("Deselect "):I18n.t("Select "))+entry.entry.name+I18n.t(" for review"));
             check.setEnabled(!deleting);
             check.setOnClickListener(v->toggleReviewSelection(entry));
             ImageButton show=(ImageButton)row.getChildAt(3);
             show.setVisibility(canPreview(entry)?View.VISIBLE:View.GONE);
-            show.setContentDescription(I18n.t(I18n.t("Preview "))+entry.entry.name);
+            show.setContentDescription(I18n.t("Preview ")+entry.entry.name);
             show.setTooltipText("Preview file");
             show.setOnClickListener(v->openPreview(entry,null));
             boolean first=position==0||!(display.get(position-1) instanceof Row);
@@ -1531,15 +1531,15 @@ final class CleanerSheet {
                 DuplicateReview.Group group=row.review;
                 boolean eligible=group!=null?group.eligible(row.member):canRemove(row);
                 boolean selected=eligible&&isMarked(row);
-                details.setText(fileSize(row.entry)+(group!=null&&group.keeper()==row.member?I18n.t(I18n.t(" · Keep"))
-                        :group!=null&&!eligible?I18n.t(I18n.t(" · Protected")):""));
+                details.setText(fileSize(row.entry)+(group!=null&&group.keeper()==row.member?I18n.t(" · Keep")
+                        :group!=null&&!eligible?I18n.t(" · Protected"):""));
                 select.setChecked(selected);select.setVisibility(eligible?View.VISIBLE:View.GONE);
                 select.setEnabled(!deleting);
-                select.setContentDescription((selected?I18n.t(I18n.t("Deselect ")):I18n.t(I18n.t("Select ")))+row.entry.name+I18n.t(I18n.t(" for review")));
+                select.setContentDescription((selected?I18n.t("Deselect "):I18n.t("Select "))+row.entry.name+I18n.t(" for review"));
                 select.setOnClickListener(v->toggleReviewSelection(row));
                 show.setVisibility(canPreview(row)?View.VISIBLE:View.GONE);
                 show.setTooltipText("Preview file");
-                show.setContentDescription(I18n.t(I18n.t("Preview "))+row.entry.name);
+                show.setContentDescription(I18n.t("Preview ")+row.entry.name);
                 show.setOnClickListener(v->openPreview(row,null));
                 setFocusable(true);setOnClickListener(v->review(row));
                 GroupedSurface.bind(this,sheet.theme,GroupedSurface.START|GroupedSurface.END,selected);

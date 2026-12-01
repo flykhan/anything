@@ -56,7 +56,7 @@ final class ScanMarkEditor {
         TextView caution=text("A visual mark only. This does not digitally sign or certify the PDF.");
         main.addView(caution);
         preview=new Preview();
-        preview.setContentDescription(I18n.t(I18n.t("PDF page preview. Drag to place the mark or use the position sliders.")));
+        preview.setContentDescription(I18n.t("PDF page preview. Drag to place the mark or use the position sliders."));
         main.addView(preview,new LinearLayout.LayoutParams(-1,dp(270)));
         LinearLayout types=row();
         button(types,"Draw signature",this::drawSignature);
@@ -78,24 +78,24 @@ final class ScanMarkEditor {
         status=text(image==null?"Choose a mark, then place it on the page.":"Drag or use the sliders to place the mark.");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         main.addView(status);
-        dialog=new AlertDialog.Builder(activity).setTitle(I18n.t(I18n.t("Visual mark · page "))+pageNumber).setView(scroll)
-                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setNeutralButton(I18n.t(I18n.t("Remove")),null)
-                .setPositiveButton(I18n.t(I18n.t("Apply")),null).create();
+        dialog=new AlertDialog.Builder(activity).setTitle(I18n.t("Visual mark · page ")+pageNumber).setView(scroll)
+                .setNegativeButton(I18n.t("Cancel"),null).setNeutralButton(I18n.t("Remove"),null)
+                .setPositiveButton(I18n.t("Apply"),null).create();
         dialog.setOnDismissListener(ignored->dismissed.run());
         dialog.setOnShowListener(ignored->{
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
                 if(image==null||importing||lifting)return;
                 if(this.apply.test(mark(),chosenPages.clone()))dialog.dismiss();
-                else status.setText(I18n.t(I18n.t("This document cannot hold more visual marks. Use a smaller mark or remove one first.")));
+                else status.setText(I18n.t("This document cannot hold more visual marks. Use a smaller mark or remove one first."));
             });
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
                 if(importing||lifting)return;
                 if(page.mark!=null){
                     boolean[] current=new boolean[chosenPages.length];current[pageNumber-1]=true;
                     if(this.apply.test(null,current))dialog.dismiss();
-                    else status.setText(I18n.t(I18n.t("The mark could not be removed. Return to the page and check the draft.")));
+                    else status.setText(I18n.t("The mark could not be removed. Return to the page and check the draft."));
                 }
-                else{image=null;design.removeAllViews();status.setText(I18n.t(I18n.t("Draft visual mark cleared.")));refresh();}
+                else{image=null;design.removeAllViews();status.setText(I18n.t("Draft visual mark cleared."));refresh();}
             });
             refresh();
         });
@@ -104,22 +104,22 @@ final class ScanMarkEditor {
     void show(){dialog.show();}
     void dismiss(){dialog.dismiss();}
     void acceptImage(Bitmap ready){
-        importing=false;lifting=false;liftPanel=null;design.removeAllViews();image=ready;status.setText(I18n.t(I18n.t("Imported visual mark. Adjust placement or size.")));
+        importing=false;lifting=false;liftPanel=null;design.removeAllViews();image=ready;status.setText(I18n.t("Imported visual mark. Adjust placement or size."));
         refresh();
     }
     void reviewLift(Bitmap source){
         importing=false;lifting=true;design.removeAllViews();
         ScanLiftPanel panel=new ScanLiftPanel(activity,theme,source,mark->{
-            acceptImage(mark);status.setText(I18n.t(I18n.t("Lifted mark ready. Drag or use the sliders to place it.")));
+            acceptImage(mark);status.setText(I18n.t("Lifted mark ready. Drag or use the sliders to place it."));
         },this.saveLift);
         liftPanel=panel;design.addView(panel);
         LinearLayout buttons=row();
         button(buttons,"Cancel lift",()->{
             if(importing)return;
-            lifting=false;liftPanel=null;design.removeAllViews();status.setText(I18n.t(I18n.t("Lift canceled. No mark was added.")));refresh();
+            lifting=false;liftPanel=null;design.removeAllViews();status.setText(I18n.t("Lift canceled. No mark was added."));refresh();
         });
         design.addView(buttons);
-        status.setText(I18n.t(I18n.t("Choose the crop and check the transparent preview before using the mark.")));
+        status.setText(I18n.t("Choose the crop and check the transparent preview before using the mark."));
         refresh();
         panel.post(()->{
             if(panel.isAttachedToWindow()){
@@ -151,18 +151,18 @@ final class ScanMarkEditor {
         if(importing)return;
         String[] names=new String[chosenPages.length];boolean[] changed=chosenPages.clone();
         for(int i=0;i<names.length;i++)names[i]="Page "+(i+1);
-        AlertDialog chooser=new AlertDialog.Builder(activity).setTitle(I18n.t(I18n.t("Apply visual mark to pages")))
+        AlertDialog chooser=new AlertDialog.Builder(activity).setTitle(I18n.t("Apply visual mark to pages"))
                 .setMultiChoiceItems(names,changed,(dialog,index,on)->changed[index]=on)
-                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Done")),null).create();
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Done"),null).create();
         chooser.setOnShowListener(unused->chooser.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view->{
             int count=0;for(boolean checked:changed)if(checked)count++;
-            if(count==0){chooser.setTitle(I18n.t(I18n.t("Select at least one page")));return;}
+            if(count==0){chooser.setTitle(I18n.t("Select at least one page"));return;}
             System.arraycopy(changed,0,chosenPages,0,changed.length);
             StringBuilder list=new StringBuilder();
             for(int i=0;i<chosenPages.length;i++)if(chosenPages[i]){
                 if(list.length()>0)list.append(", ");list.append(i+1);
             }
-            pageSelection.setText((count==1?I18n.t(I18n.t("Apply to page ")):I18n.t(I18n.t("Apply to pages ")))+list);
+            pageSelection.setText((count==1?I18n.t("Apply to page "):I18n.t("Apply to pages "))+list);
             chooser.dismiss();
         }));
         chooser.show();
@@ -174,13 +174,13 @@ final class ScanMarkEditor {
         design.removeAllViews();
         EditText content=new EditText(activity);content.setSingleLine(true);
         content.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        content.setHint(I18n.t(I18n.t("Watermark text")));content.setContentDescription(I18n.t(I18n.t("Watermark text")));
+        content.setHint(I18n.t("Watermark text"));content.setContentDescription(I18n.t("Watermark text"));
         content.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
         design.addView(content);
         LinearLayout actions=row();design.addView(actions);
         button(actions,"Use text",()->{
             if(importing)return;
-            try{image=ScanMark.text(content.getText().toString());status.setText(I18n.t(I18n.t("Text watermark ready. Adjust placement or opacity.")));refresh();}
+            try{image=ScanMark.text(content.getText().toString());status.setText(I18n.t("Text watermark ready. Adjust placement or opacity."));refresh();}
             catch(IllegalArgumentException invalid){status.setText(invalid.getMessage());}
         });
     }
@@ -197,8 +197,8 @@ final class ScanMarkEditor {
         button(actions,"Use drawing",()->{
             if(importing)return;
             Bitmap signature=pad.snapshot();
-            if(signature==null){status.setText(I18n.t(I18n.t("Draw a mark first.")));return;}
-            image=signature;status.setText(I18n.t(I18n.t("Drawn mark ready. Drag it to where it belongs.")));refresh();
+            if(signature==null){status.setText(I18n.t("Draw a mark first."));return;}
+            image=signature;status.setText(I18n.t("Drawn mark ready. Drag it to where it belongs."));refresh();
         });
     }
 

@@ -82,7 +82,7 @@ final class ScanBatchEditSheet {
         compare=control(navigation,"Show before",()->{original=!original;refresh();});
         next=control(navigation,"Next",()->showPage(pageIndex+1));
         includeCurrent=new CheckBox(activity);
-        includeCurrent.setText(I18n.t(I18n.t("Include this page")));includeCurrent.setTextColor(panel.theme.ink);
+        includeCurrent.setText(I18n.t("Include this page"));includeCurrent.setTextColor(panel.theme.ink);
         includeCurrent.setButtonTintList(ColorStateList.valueOf(panel.theme.accent));
         body.addView(includeCurrent,new LinearLayout.LayoutParams(-1,panel.dp(48)));
         includeCurrent.setOnCheckedChangeListener((button,on)->{if(!setting)checks.get(pageIndex).setChecked(on);});
@@ -92,7 +92,7 @@ final class ScanBatchEditSheet {
         ScanPageTuning.Mode[] modes=ScanPageTuning.Mode.values();
         String[] names=new String[modes.length+1];names[0]="Keep each page’s cleanup";
         for(int i=0;i<modes.length;i++)names[i+1]=modes[i].label;
-        Spinner mode=new Spinner(activity);mode.setContentDescription(I18n.t(I18n.t("Cleanup preset")));
+        Spinner mode=new Spinner(activity);mode.setContentDescription(I18n.t("Cleanup preset"));
         ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,android.R.layout.simple_spinner_item,names);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         mode.setAdapter(adapter);body.addView(mode,new LinearLayout.LayoutParams(-1,panel.dp(48)));
@@ -117,7 +117,7 @@ final class ScanBatchEditSheet {
         control(scope,"Clear selection",()->setAll(false));
         for(int i=0;i<pages.size();i++){
             int index=i;
-            CheckBox check=new CheckBox(activity);check.setText(I18n.t(I18n.t("Page "))+(i+1));
+            CheckBox check=new CheckBox(activity);check.setText(I18n.t("Page ")+(i+1));
             check.setTextColor(panel.theme.ink);check.setChecked(true);check.setMinHeight(panel.dp(48));
             check.setButtonTintList(ColorStateList.valueOf(panel.theme.accent));checks.add(check);
             body.addView(check,new LinearLayout.LayoutParams(-1,-2));
@@ -168,16 +168,16 @@ final class ScanBatchEditSheet {
         if(closed||apply==null)return;
         int count=0;for(boolean enabled:selected)if(enabled)count++;
         int changed=changes().size(),index=pageIndex;
-        header.setText(I18n.t(I18n.t("Page "))+(index+1)+I18n.t(I18n.t(" of "))+pages.size()+(selected[index]?I18n.t(I18n.t(" · Selected")):I18n.t(I18n.t(" · Not selected"))));
+        header.setText(I18n.t("Page ")+(index+1)+I18n.t(" of ")+pages.size()+(selected[index]?I18n.t(" · Selected"):I18n.t(" · Not selected")));
         previous.setEnabled(index>0);next.setEnabled(index<pages.size()-1);
         setting=true;includeCurrent.setChecked(selected[index]);setting=false;
-        includeCurrent.setContentDescription(I18n.t(I18n.t("Include page "))+(index+1)+I18n.t(I18n.t(" in this edit")));
+        includeCurrent.setContentDescription(I18n.t("Include page ")+(index+1)+I18n.t(" in this edit"));
         compare.setEnabled(selected[index]&&plan(index).changes(recipes[index],turns[index]));
-        compare.setText(original?I18n.t(I18n.t("Show after")):I18n.t(I18n.t("Show before")));
+        compare.setText(original?I18n.t("Show after"):I18n.t("Show before"));
         setApplyEnabled(changed>0);
-        apply.setText(changed==0?I18n.t(I18n.t("Apply")):changed==1?I18n.t(I18n.t("Apply to 1 page")):I18n.t(I18n.t("Apply to "))+changed+I18n.t(I18n.t(" pages")));
+        apply.setText(changed==0?I18n.t("Apply"):changed==1?I18n.t("Apply to 1 page"):I18n.t("Apply to ")+changed+I18n.t(" pages"));
         String angle=delta==0?"No rotation":delta==3?"90° left":delta==2?"180° rotation":"90° right";
-        feedback.setText(angle+" · "+count+I18n.t(I18n.t(" of "))+pages.size()+I18n.t(I18n.t(" selected. Crops and marks stay.")));
+        feedback.setText(angle+" · "+count+I18n.t(" of ")+pages.size()+I18n.t(" selected. Crops and marks stay."));
         refreshPreview(index);
     }
     private void setApplyEnabled(boolean enabled){apply.setEnabled(enabled);apply.setAlpha(enabled?1f:.5f);}

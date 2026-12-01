@@ -81,7 +81,7 @@ final class FileProperties {
                 ClipboardManager clipboard = host.getSystemService(ClipboardManager.class);
                 if (clipboard == null) return;
                 clipboard.setPrimaryClip(ClipData.newPlainText("File path",path));
-                if (Build.VERSION.SDK_INT < 33) Toast.makeText(host,I18n.t(I18n.t("Path copied")),Toast.LENGTH_SHORT).show();
+                if (Build.VERSION.SDK_INT < 33) Toast.makeText(host,I18n.t("Path copied"),Toast.LENGTH_SHORT).show();
             });
             location.addView(copy,new LinearLayout.LayoutParams(-2,-2));
         }
@@ -98,8 +98,8 @@ final class FileProperties {
                 if(badge==null||!sheet.isShowing()||host.isDestroyed())return;
                 boolean folder=badge.source==AppFileOwners.Source.APP_FOLDER;
                 TextView caption=(TextView)association.getChildAt(0), value=(TextView)association.getChildAt(1);
-                caption.setText(folder?I18n.t(I18n.t("Associated app")):I18n.t(I18n.t("Media contributor")));
-                value.setText(badge.label+"\n"+badge.packageName+"\n"+(folder?I18n.t(I18n.t("Stored in this app’s Android folder. This does not identify the file’s creator.")):I18n.t(I18n.t("Android MediaStore lists this app as the contributor, not necessarily the creator."))));
+                caption.setText(folder?I18n.t("Associated app"):I18n.t("Media contributor"));
+                value.setText(badge.label+"\n"+badge.packageName+"\n"+(folder?I18n.t("Stored in this app’s Android folder. This does not identify the file’s creator."):I18n.t("Android MediaStore lists this app as the contributor, not necessarily the creator.")));
                 value.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
                 association.setVisibility(android.view.View.VISIBLE);
             });

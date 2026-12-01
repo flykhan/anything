@@ -18,7 +18,7 @@ final class FileDeletion {
                 && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         != PackageManager.PERMISSION_GRANTED) {
             activity.requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 33);
-            Toast.makeText(activity, I18n.t(I18n.t("Allow storage changes, then tap Delete again. If no prompt appears, check the app’s storage permission in Settings.")), Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, I18n.t("Allow storage changes, then tap Delete again. If no prompt appears, check the app’s storage permission in Settings."), Toast.LENGTH_LONG).show();
             return null;
         }
         int count=entries.size();StringBuilder names=new StringBuilder();
@@ -29,7 +29,7 @@ final class FileDeletion {
         android.widget.TextView files=sheet.text(names.toString(),15,sheet.theme.ink);files.setPadding(0,0,0,sheet.dp(16));sheet.content.addView(files);
         sheet.content.addView(sheet.text("Permanently delete these items and any folder contents?",13,sheet.theme.muted));
         SelectionPreparation preparation=new SelectionPreparation();
-        android.widget.ProgressBar preparing=new android.widget.ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);preparing.setIndeterminate(true);preparing.setContentDescription(I18n.t(I18n.t("Preparing deletion")));sheet.content.addView(preparing,new android.widget.LinearLayout.LayoutParams(-1,sheet.dp(2)));
+        android.widget.ProgressBar preparing=new android.widget.ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);preparing.setIndeterminate(true);preparing.setContentDescription(I18n.t("Preparing deletion"));sheet.content.addView(preparing,new android.widget.LinearLayout.LayoutParams(-1,sheet.dp(2)));
         sheet.action("Cancel",false,false,null);android.widget.Button confirm=sheet.action("Checking files…",true,true,null);
         confirm.setOnClickListener(view->{try{
             if(!canDelete.getAsBoolean())throw new java.io.IOException("File access changed. Select the items again.");
@@ -37,7 +37,7 @@ final class FileDeletion {
             FileOperationService.delete(activity,preparation.snapshot);sheet.dismiss();accepted.run();}
             catch(Exception failure){Toast.makeText(activity,failure.getMessage(),Toast.LENGTH_LONG).show();}});
         confirm.setEnabled(false);confirm.setAlpha(.4f);sheet.show();preparation.start(sheet,entries,root,executor,()->{
-            preparing.setVisibility(android.view.View.GONE);confirm.setText(I18n.t(I18n.t("Delete")));confirm.setEnabled(preparation.snapshot!=null);confirm.setAlpha(preparation.snapshot!=null?1:.4f);
+            preparing.setVisibility(android.view.View.GONE);confirm.setText(I18n.t("Delete"));confirm.setEnabled(preparation.snapshot!=null);confirm.setAlpha(preparation.snapshot!=null?1:.4f);
             if(preparation.error!=null)sheet.content.addView(sheet.text(preparation.error,13,sheet.theme.muted));
         });return sheet;
     }

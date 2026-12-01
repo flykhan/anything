@@ -304,7 +304,7 @@ public final class FileOperationService extends Service {
     private Notification notification(String text) {
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this, FileOperationService.class).setAction(CANCEL), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        return new Notification.Builder(this, "file-operations").setSmallIcon(R.drawable.ic_search).setContentTitle(I18n.t(I18n.t("File operations")))
+        return new Notification.Builder(this, "file-operations").setSmallIcon(R.drawable.ic_search).setContentTitle(I18n.t("File operations"))
                 .setContentText(text).setContentIntent(open).setOngoing(true).setOnlyAlertOnce(true)
                 .addAction(new Notification.Action.Builder(null, "Stop", stop).build()).build();
     }

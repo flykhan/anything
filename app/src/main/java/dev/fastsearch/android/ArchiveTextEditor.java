@@ -41,7 +41,7 @@ final class ArchiveTextEditor {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         EditText editor = new EditText(activity);
-        editor.setContentDescription(I18n.t(I18n.t("ZIP text content")));
+        editor.setContentDescription(I18n.t("ZIP text content"));
         editor.setTextColor(sheet.theme.ink);
         editor.setTypeface(Typeface.MONOSPACE);
         editor.setTextSize(14);
@@ -82,12 +82,12 @@ final class ArchiveTextEditor {
                         save.setOnClickListener(view -> save(context, worker, main, sheet, editor, status, save, draft));
                     });
                 } catch (Exception failure) {
-                    main.post(() -> { if (sheet.isShowing()) status.setText(reason(failure, I18n.t(I18n.t("This ZIP text can't be edited here.")))); });
+                    main.post(() -> { if (sheet.isShowing()) status.setText(reason(failure, I18n.t("This ZIP text can't be edited here."))); });
                 }
             });
         } catch (RejectedExecutionException unavailable) {
             sheet.setOnDismissListener(dialog -> dismissed.accept(sheet));
-            status.setText(I18n.t(I18n.t("File access is busy. Try again.")));
+            status.setText(I18n.t("File access is busy. Try again."));
             sheet.show();
             return sheet;
         }
@@ -99,8 +99,8 @@ final class ArchiveTextEditor {
     private static void save(Context context, ExecutorService worker, Handler main, AppSheet sheet, EditText editor,
                              TextView status, Button save, ArchiveEditedCopy.Draft draft) {
         String text = editor.getText().toString();
-        if (text.equals(draft.text)) { status.setText(I18n.t(I18n.t("No changes to save."))); return; }
-        status.setText(I18n.t(I18n.t("Writing and checking the revised ZIP…")));
+        if (text.equals(draft.text)) { status.setText(I18n.t("No changes to save.")); return; }
+        status.setText(I18n.t("Writing and checking the revised ZIP…"));
         save.setEnabled(false); editor.setEnabled(false);
         try {
             worker.execute(() -> {
@@ -110,7 +110,7 @@ final class ArchiveTextEditor {
                     catch (RuntimeException unavailable) { /* A saved copy is not undone by an unavailable index. */ }
                     String name = new File(output).getName();
                     main.post(() -> {
-                        Toast.makeText(context, I18n.t(I18n.t("Saved ")) + name + I18n.t(I18n.t(" beside the original.")), Toast.LENGTH_LONG).show();
+                        Toast.makeText(context, I18n.t("Saved ") + name + I18n.t(" beside the original."), Toast.LENGTH_LONG).show();
                         if (sheet.isShowing()) sheet.dismiss();
                     });
                 } catch (Exception failure) {
@@ -122,7 +122,7 @@ final class ArchiveTextEditor {
                 }
             });
         } catch (RejectedExecutionException unavailable) {
-            status.setText(I18n.t(I18n.t("File access is busy. Try again.")));
+            status.setText(I18n.t("File access is busy. Try again."));
             save.setEnabled(true); editor.setEnabled(true);
         }
     }

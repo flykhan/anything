@@ -87,7 +87,7 @@ final class FileCompareSheet {
                     if(bytes)close.setText(R.string.compare_bytes_done);
                     summary.setText(bytes?byteFailure(activity,failure):
                             failure instanceof IOException&&failure.getMessage()!=null
-                            ?failure.getMessage():I18n.t(I18n.t("One of the selected files could not be opened.")));
+                            ?failure.getMessage():I18n.t("One of the selected files could not be opened."));
                 });
             }
         });
@@ -249,8 +249,8 @@ final class FileCompareSheet {
                 kind=kind==FileComparison.Kind.ADDED?FileComparison.Kind.REMOVED:FileComparison.Kind.ADDED;
             String label=row.label;
             if(reverse&&mode==FileComparison.Mode.TEXT)label=(label.startsWith("A")?"B":"A")+label.substring(1);
-            title.setText((kind==FileComparison.Kind.CHANGED?I18n.t(I18n.t("Changed")):
-                    kind==FileComparison.Kind.ADDED?I18n.t(I18n.t("Added")):I18n.t(I18n.t("Removed")))+" · "+label);
+            title.setText((kind==FileComparison.Kind.CHANGED?I18n.t("Changed"):
+                    kind==FileComparison.Kind.ADDED?I18n.t("Added"):I18n.t("Removed"))+" · "+label);
             detail(left,"A",reverse?row.after:row.before);
             detail(right,"B",reverse?row.before:row.after);
         }

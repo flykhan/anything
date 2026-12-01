@@ -82,11 +82,11 @@ public final class PdfWorkbookActivity extends Activity {
         setContentView(content);
         if(state!=null){picking=state.getBoolean("pickerOpen");restoredDestination=state.getParcelable("pendingDestination");}
         if(android.os.Build.VERSION.SDK_INT<35){
-            status.setText(I18n.t(I18n.t("PDF table conversion needs Android 15 or newer with PDF text analysis.")));return;
+            status.setText(I18n.t("PDF table conversion needs Android 15 or newer with PDF text analysis."));return;
         }
         if(inputPath==null||!inputPath.startsWith("/")||expected==null||page<0
                 ||!inputPath.toLowerCase(Locale.ROOT).endsWith(".pdf")){
-            status.setText(I18n.t(I18n.t("Open a local PDF in Anything Files first.")));return;
+            status.setText(I18n.t("Open a local PDF in Anything Files first."));return;
         }
         reader=new PdfTableClient(this);
         io.execute(()->{
@@ -129,11 +129,11 @@ public final class PdfWorkbookActivity extends Activity {
 
     private void draw(PdfTableReconstruction.Table table,int pages){
         review.removeAllViews();
-        status.setText(I18n.t(I18n.t("Page "))+(page+1)+I18n.t(I18n.t(" of "))+pages+" · "+table.rows.size()+I18n.t(I18n.t(" rows × "))+table.columns+I18n.t(I18n.t(" columns\n"))
+        status.setText(I18n.t("Page ")+(page+1)+I18n.t(" of ")+pages+" · "+table.rows.size()+I18n.t(" rows × ")+table.columns+I18n.t(" columns\n")
                 +(table.evidence==PdfTableReconstruction.Evidence.ALIGNED_SELECTABLE_TEXT
-                ?I18n.t(I18n.t("Columns were inferred from consistent text alignment. Check every column and row before saving."))
-                :I18n.t(I18n.t("Columns were verified from the table's ruling lines.")))
-                +I18n.t(I18n.t(" Numbers and dates are kept as text."))+(pages>1?I18n.t(I18n.t(" Only this page is included.")):""));
+                ?I18n.t("Columns were inferred from consistent text alignment. Check every column and row before saving.")
+                :I18n.t("Columns were verified from the table's ruling lines."))
+                +I18n.t(" Numbers and dates are kept as text.")+(pages>1?I18n.t(" Only this page is included."):""));
         HorizontalScrollView side=new HorizontalScrollView(this);
         TableLayout grid=new TableLayout(this);side.addView(grid);
         TableRow headings=new TableRow(this);
@@ -146,7 +146,7 @@ public final class PdfWorkbookActivity extends Activity {
             for(String value:row)line.addView(cell(value,false,false));
             grid.addView(line);
         }
-        side.setContentDescription(I18n.t(I18n.t("Workbook preview. Swipe horizontally for more columns.")));
+        side.setContentDescription(I18n.t("Workbook preview. Swipe horizontally for more columns."));
         review.addView(side,new LinearLayout.LayoutParams(-1,-2));
         save.setEnabled(!picking&&!saving);
     }
@@ -176,7 +176,7 @@ public final class PdfWorkbookActivity extends Activity {
             try{picking=true;save.setEnabled(false);startActivityForResult(choice,CREATE_COPY);return;}
             catch(RuntimeException unavailable){picking=false;save.setEnabled(true);}
         }
-        status.setText(I18n.t(I18n.t("Android's local document picker is unavailable. Nothing was exported.")));
+        status.setText(I18n.t("Android's local document picker is unavailable. Nothing was exported."));
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
@@ -189,7 +189,7 @@ public final class PdfWorkbookActivity extends Activity {
     }
     private void saveTo(Uri output){
         Snapshot selected=ready;
-        saving=true;save.setEnabled(false);status.setText(I18n.t(I18n.t("Saving the workbook copy…")));
+        saving=true;save.setEnabled(false);status.setText(I18n.t("Saving the workbook copy…"));
         io.execute(()->{
             try{
                 if(selected==null)throw new IOException("Review the table first.");
@@ -211,7 +211,7 @@ public final class PdfWorkbookActivity extends Activity {
                 }
                 runOnUiThread(()->{
                     if(closed)return;
-                    saving=false;save.setEnabled(true);status.setText(I18n.t(I18n.t("Saved workbook: "))+name+I18n.t(I18n.t("\nThe source PDF was not changed.")));
+                    saving=false;save.setEnabled(true);status.setText(I18n.t("Saved workbook: ")+name+I18n.t("\nThe source PDF was not changed."));
                 });
             }catch(Exception failure){error(failure,"Couldn't verify the saved copy. The source PDF was not changed.");}
         });

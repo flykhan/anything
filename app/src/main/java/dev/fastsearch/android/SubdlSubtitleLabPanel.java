@@ -97,16 +97,16 @@ final class SubdlSubtitleLabPanel implements AutoCloseable {
             finally{Arrays.fill(entered,'\0');}
         }
         SubdlSubtitleProvider api=session;
-        if(api==null){notice.setText(I18n.t(I18n.t("Enter an API key from your own SubDL account.")));return;}
+        if(api==null){notice.setText(I18n.t("Enter an API key from your own SubDL account."));return;}
         clearResults();
         long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(22);
-        notice.setText(I18n.t(I18n.t("Searching SubDL…")));
+        notice.setText(I18n.t("Searching SubDL…"));
         submit(()->api.search(criteria,()->allow(until)),this::showMatches);
     }
     private void showMatches(List<SubdlSubtitleProvider.Candidate> matches){
         clearResults();
-        notice.setText(matches.isEmpty()?I18n.t(I18n.t("No confirmed single-file SRT matches. Subtitle packs are not downloaded."))
-                :I18n.t(I18n.t("Choose a release. Timing may differ from your video. Selecting one sends one download request.")));
+        notice.setText(matches.isEmpty()?I18n.t("No confirmed single-file SRT matches. Subtitle packs are not downloaded.")
+                :I18n.t("Choose a release. Timing may differ from your video. Selecting one sends one download request."));
         for(SubdlSubtitleProvider.Candidate match:matches){
             Button candidate=button(match.label+" · "+match.language.toUpperCase(java.util.Locale.ROOT),()->download(match));
             transientRows.add(candidate);sheet.content.addView(candidate);
@@ -116,7 +116,7 @@ final class SubdlSubtitleLabPanel implements AutoCloseable {
         if(closed||work!=null||session==null)return;
         SubdlSubtitleProvider api=session;
         long until=System.nanoTime()+TimeUnit.SECONDS.toNanos(22);
-        notice.setText(I18n.t(I18n.t("Getting the selected plain-text subtitle…")));
+        notice.setText(I18n.t("Getting the selected plain-text subtitle…"));
         submit(()->api.fetch(candidate,()->allow(until)),track->{
             Selection match=new Selection("SubDL · "+candidate.label,track);
             sheet.dismiss();
@@ -141,12 +141,12 @@ final class SubdlSubtitleLabPanel implements AutoCloseable {
                 SubdlSubtitleLabPanel panel=reference.get();
                 if(panel==null||panel.closed||expected!=panel.generation||panel.owner.isFinishing()||panel.owner.isDestroyed())return;
                 panel.work=null;panel.search.setEnabled(true);for(View row:panel.transientRows)row.setEnabled(true);
-                if(delivered==null)panel.notice.setText(failed==null?I18n.t(I18n.t("The SubDL request couldn’t be finished.")):failed);
+                if(delivered==null)panel.notice.setText(failed==null?I18n.t("The SubDL request couldn’t be finished."):failed);
                 else result.accept(delivered);
             });
         });}catch(RejectedExecutionException busy){
             search.setEnabled(true);for(View row:transientRows)row.setEnabled(true);
-            notice.setText(I18n.t(I18n.t("A SubDL request is still finishing. Try again.")));
+            notice.setText(I18n.t("A SubDL request is still finishing. Try again."));
         }
     }
     private void clearResults(){for(View row:transientRows)sheet.content.removeView(row);transientRows.clear();}

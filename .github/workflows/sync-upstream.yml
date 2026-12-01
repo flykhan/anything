@@ -1,0 +1,78 @@
+name: Sync upstream
+
+# 每天检查上游有没有新提交，有就合并进本仓库的 zh-cn，然后触发一次构建。
+# 合并冲突时不硬来：放弃合并，用 ntfy 通知，等人工处理。
+# 新出现的界面文案会先显示英文，中文翻译随后补。
+
+on:
+  schedule:
+    - cron: '40 1 * * *' # UTC 01:40 = 北京时间 09:40
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+env:
+  UPSTREAM: https://github.com/shamrat05/anything.git
+  BRANCH: zh-cn
+  BUILD_WORKFLOW: zh-CN build
+  NTFY_URL: https://ntfy.flykhan.com
+  NTFY_TOPIC: flykhan-ci
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: zh-cn
+          fetch-depth: 0
+
+      - name: Merge upstream
+        id: merge
+        run: |
+          git config user.name "rikka-bot"
+          git config user.email "rikka-bot@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM"
+          git fetch --no-tags --prune upstream main
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "上游没有新提交"
+            echo "status=uptodate" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          count=$(git rev-list --count HEAD..upstream/main)
+          echo "上游有 $count 个新提交"
+          if git merge --no-edit upstream/main; then
+            git push origin "HEAD:$BRANCH"
+            echo "count=$count" >> "$GITHUB_OUTPUT"
+            echo "status=merged" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort
+            echo "status=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Notify
+        if: steps.merge.outputs.status != 'uptodate'
+        env:
+          TOKEN: ${{ secrets.NTFY_TOKEN }}
+          STATUS: ${{ steps.merge.outputs.status }}
+          COUNT: ${{ steps.merge.outputs.count }}
+        run: |
+          if [ "$STATUS" = "merged" ]; then
+            TITLE="Anything 上游有更新，已合并 $COUNT 个提交"
+            BODY="已合并进 $BRANCH，接下来构建 APK 并发 release。新文案可能还是英文。"
+            PRIO=default
+          else
+            TITLE="Anything 上游合并冲突"
+            BODY="需要人工处理：git merge upstream/main 在 $BRANCH 上有冲突。"
+            PRIO=urgent
+          fi
+          curl -s -H "Authorization: Bearer $TOKEN" -H "Title: $TITLE" -H "Priority: $PRIO" \
+            -d "$BODY" "$NTFY_URL/$NTFY_TOPIC"
+
+      - name: Trigger the build
+        if: steps.merge.outputs.status == 'merged'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run "$BUILD_WORKFLOW" --ref "$BRANCH"

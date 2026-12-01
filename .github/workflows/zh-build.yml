@@ -109,3 +109,20 @@ jobs:
             --title "Anything ${version}（中文化）" \
             --notes-file notes.md \
             --latest
+
+      - name: Notify via ntfy
+        if: always()
+        env:
+          TOKEN: ${{ secrets.NTFY_TOKEN }}
+        run: |
+          if [ "${{ job.status }}" = "success" ]; then
+            TITLE="Anything 中文版 构建完成"
+            BODY="新的中文版 APK 已发到 GitHub Releases。"
+            PRIO=default
+          else
+            TITLE="Anything 中文版 构建失败"
+            BODY="查看日志: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            PRIO=high
+          fi
+          curl -s -H "Authorization: Bearer $TOKEN" -H "Title: $TITLE" -H "Priority: $PRIO" \
+            -d "$BODY" https://ntfy.flykhan.com/flykhan-ci

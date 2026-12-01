@@ -2,6 +2,10 @@ name: Anything Android build
 on:
   push:
     branches: [main]
+    # 只改文档（README 等）时不跑构建
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   pull_request:
   workflow_dispatch:
 permissions:

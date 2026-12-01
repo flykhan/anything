@@ -9,6 +9,9 @@ on:
         options: ['29', '37.0']
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
 permissions:
   contents: read
 concurrency:

@@ -24,7 +24,7 @@ final class QuickPasteConfirmation {
         AppSheet sheet=new AppSheet(activity,snapshot.move?"Move here?":"Paste here?");
         TextView path=sheet.text(directory,14,sheet.theme.ink);
         path.setTextIsSelectable(true);
-        sheet.content.addView(sheet.text("Destination",13,sheet.theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("Destination"),13,sheet.theme.muted));
         sheet.content.addView(path);
         int count=snapshot.entries.length();
         StringBuilder names=new StringBuilder();
@@ -35,9 +35,9 @@ final class QuickPasteConfirmation {
             names.append(new File(item.optString("path")).getName());
         }
         if(count>5)names.append("\n+").append(count-5).append(" more");
-        TextView files=sheet.text(count+(count==1?" item\n":" items\n")+names,14,sheet.theme.ink);
+        TextView files=sheet.text(count+(count==1?I18n.t(" item\n"):I18n.t(" items\n"))+names,14,sheet.theme.ink);
         files.setPadding(0,sheet.dp(12),0,0);sheet.content.addView(files);
-        sheet.content.addView(sheet.text("Existing files are never replaced.",13,sheet.theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("Existing files are never replaced."),13,sheet.theme.muted));
         sheet.action(I18n.t("Cancel"),false,false,null);
         sheet.action(snapshot.move?I18n.t("Move here"):I18n.t("Paste here"),true,false,()->{
             FileClipboard.Snapshot latest=FileClipboard.read(activity);

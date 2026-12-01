@@ -121,9 +121,9 @@ public final class StudyActivity extends Activity {
         incomingPanel.setVisibility(View.VISIBLE);
         boolean restoring=incomingProfile==ToolInputPicker.Profile.STUDY_BACKUP;
         LinearLayout notice=ui.notice(restoring?"Selected Study backup":"Selected card file",incomingFile.name);
-        ui.add(notice,ui.text(restoring?"Review the backup before restoring a new deck."
-                :selected==null?"Choose or create a deck first. No cards have been imported."
-                :"Review the cards before importing into this deck.",13,theme.muted),6);
+        ui.add(notice,ui.text(restoring?I18n.t("Review the backup before restoring a new deck.")
+                :selected==null?I18n.t("Choose or create a deck first. No cards have been imported.")
+                :I18n.t("Review the cards before importing into this deck."),13,theme.muted),6);
         if(restoring||selected!=null)ui.add(notice,primary(restoring?"Review selected backup":"Review selected cards",this::reviewIncoming),8);
         ui.add(notice,button("Clear selected file",()->{clearIncoming();renderIncoming();}),8);
         ui.add(incomingPanel,notice,0);
@@ -139,7 +139,7 @@ public final class StudyActivity extends Activity {
             return;
         }
         AppSheet sheet=new AppSheet(this,"Review TSV import");
-        ui.add(sheet.content,ui.text("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview.",14,theme.muted),0);
+        ui.add(sheet.content,ui.text(I18n.t("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview."),14,theme.muted),0);
         CheckBox header=new CheckBox(this);header.setText(I18n.t("First row is a front/back header"));header.setTextColor(theme.ink);
         header.setMinHeight(dp(48));ui.add(sheet.content,header,6);
         sheet.action(I18n.t("Review cards"),true,false,()->prepareIncomingImport(file,ImportSource.DELIMITED,header.isChecked()));
@@ -202,7 +202,7 @@ public final class StudyActivity extends Activity {
         if(!filter.isEmpty())ui.weight(searchActions,button("Clear search",this::clearSearch));
         ui.add(operations,searchActions,8);
         if(!filter.isEmpty()){
-            TextView active=ui.text("Showing cards containing: "+search,14,theme.muted);
+            TextView active=ui.text(I18n.t("Showing cards containing: ")+search,14,theme.muted);
             active.setMaxLines(2);active.setEllipsize(android.text.TextUtils.TruncateAt.END);
             ui.add(operations,active,6);
         }
@@ -234,7 +234,7 @@ public final class StudyActivity extends Activity {
     private void findCards(){
         if(busy||selected==null||findDialog!=null)return;
         LinearLayout body=column();body.setPadding(dp(20),dp(8),dp(20),dp(4));
-        ui.add(body,ui.text("Search both sides in this deck. It doesn’t change which cards are due for review.",14,theme.muted),0);
+        ui.add(body,ui.text(I18n.t("Search both sides in this deck. It doesn’t change which cards are due for review."),14,theme.muted),0);
         EditText query=input("Words to find",cardQuery,StudyCardFilter.MAX_QUERY,false);
         query.setMinHeight(dp(48));query.setImeOptions(query.getImeOptions()|EditorInfo.IME_ACTION_SEARCH);
         ui.add(body,query,4);
@@ -460,7 +460,7 @@ public final class StudyActivity extends Activity {
     }
     private void chooseDelimitedImport(){
         AppSheet sheet=new AppSheet(this,"Import CSV / TSV");
-        ui.add(sheet.content,ui.text("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview.",14,theme.muted),0);
+        ui.add(sheet.content,ui.text(I18n.t("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview."),14,theme.muted),0);
         CheckBox header=new CheckBox(this);header.setText(I18n.t("First row is a front/back header"));header.setTextColor(theme.ink);
         header.setMinHeight(dp(48));ui.add(sheet.content,header,6);
         CheckBox androidFiles=new CheckBox(this);androidFiles.setText(I18n.t("Use Android Files instead"));androidFiles.setTextColor(theme.ink);
@@ -471,7 +471,7 @@ public final class StudyActivity extends Activity {
     }
     private void restoreOptions(){
         AppSheet sheet=new AppSheet(this,"Restore backup");
-        ui.add(sheet.content,ui.text("Open a .studybak file and review it before restoring a new copy.",14,theme.muted),0);
+        ui.add(sheet.content,ui.text(I18n.t("Open a .studybak file and review it before restoring a new copy."),14,theme.muted),0);
         ui.add(sheet.content,button("Choose from Android Files",()->{sheet.dismiss();startPicker(RESTORE);}),10);
         sheet.action(I18n.t("Browse in Anything"),true,false,()->startSharedPicker(PICK_RESTORE,ToolInputPicker.Profile.STUDY_BACKUP));
         sheet.show();

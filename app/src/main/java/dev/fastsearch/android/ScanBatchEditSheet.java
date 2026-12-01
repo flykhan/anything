@@ -87,7 +87,7 @@ final class ScanBatchEditSheet {
         body.addView(includeCurrent,new LinearLayout.LayoutParams(-1,panel.dp(48)));
         includeCurrent.setOnCheckedChangeListener((button,on)->{if(!setting)checks.get(pageIndex).setChecked(on);});
 
-        TextView clean=panel.text("Cleanup preset",14,panel.theme.ink);
+        TextView clean=panel.text(I18n.t("Cleanup preset"),14,panel.theme.ink);
         clean.setPadding(0,panel.dp(5),0,0);body.addView(clean);
         ScanPageTuning.Mode[] modes=ScanPageTuning.Mode.values();
         String[] names=new String[modes.length+1];names[0]="Keep each page’s cleanup";

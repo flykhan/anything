@@ -62,7 +62,7 @@ public final class DeviceInfoActivity extends Activity {
         LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);bar.setBackgroundColor(theme.chrome);
         bar.setPaddingRelative(dp(12),dp(6),dp(12),dp(8));
         bar.addView(ui.iconButton(R.drawable.ic_back,"Back",this::finish),new LinearLayout.LayoutParams(dp(48),dp(48)));
-        TextView title=ui.text("Device info",20,theme.ink,true);ui.heading(title);
+        TextView title=ui.text(I18n.t("Device info"),20,theme.ink,true);ui.heading(title);
         title.setPaddingRelative(dp(12),dp(4),dp(8),dp(4));
         bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
         refresh=ui.iconButton(R.drawable.ic_refresh,"Refresh",()->request(true));
@@ -83,7 +83,7 @@ public final class DeviceInfoActivity extends Activity {
         LinearLayout battery=section(body,"Battery and charging");chargingPanel=battery;
         LinearLayout overview=column();overview.setPaddingRelative(dp(12),dp(8),dp(12),dp(10));
         overview.setBackground(AppSheet.shape(theme.selected,dp(14)));
-        TextView batteryLabel=ui.text("Battery",13,theme.muted,true);overview.addView(batteryLabel);
+        TextView batteryLabel=ui.text(I18n.t("Battery"),13,theme.muted,true);overview.addView(batteryLabel);
         LinearLayout glance=new LinearLayout(this);glance.setGravity(Gravity.CENTER_VERTICAL);
         level=ui.text(DeviceSnapshot.UNKNOWN,28,theme.ink,true);
         glance.addView(level,new LinearLayout.LayoutParams(0,-2,1));
@@ -91,7 +91,7 @@ public final class DeviceInfoActivity extends Activity {
         chargeState.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);chargeState.setPaddingRelative(dp(6),0,0,0);
         glance.addView(chargeState,new LinearLayout.LayoutParams(0,-2,1));overview.addView(glance);
         eta=row(overview,"Est. time to full");
-        sampled=ui.text("Reading available system data…",12,theme.muted,false);overview.addView(sampled);
+        sampled=ui.text(I18n.t("Reading available system data…"),12,theme.muted,false);overview.addView(sampled);
         battery.addView(overview,new LinearLayout.LayoutParams(-1,-2));
         live=new Switch(this);
         live.setText(I18n.t("Live battery samples (every 2 s)"));live.setTextColor(theme.ink);live.setTextSize(14);

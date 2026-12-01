@@ -32,7 +32,7 @@ final class ScanSmartCropReview {
     static AppSheet create(Activity activity,List<Suggestion> suggestions,int unclear,int protectedCount,int unprocessed,
                            BiConsumer<List<Suggestion>,Boolean> apply,Runnable dismissed){
         AppSheet sheet=new AppSheet(activity,"Review smart crops");
-        TextView intro=sheet.text("Review the outline on each page. Uncheck any crop you want to skip.",14,sheet.theme.ink);
+        TextView intro=sheet.text(I18n.t("Review the outline on each page. Uncheck any crop you want to skip."),14,sheet.theme.ink);
         intro.setPadding(0,0,0,dp(activity,8));sheet.content.addView(intro);
         String notes=(unclear==0?"":unclear+(unclear==1?" page has":" pages have")+" unclear edges. ")
                 +(protectedCount==0?"":protectedCount+(protectedCount==1?" adjusted page stays":" adjusted pages stay")+" unchanged. ")

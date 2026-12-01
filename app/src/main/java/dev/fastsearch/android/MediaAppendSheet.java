@@ -42,9 +42,9 @@ final class MediaAppendSheet {
     private MediaAppendSheet(Activity activity,ExecutorService worker,String path,String identity){
         this.worker=worker;this.first=path;this.identity=identity;this.app=activity.getApplicationContext();
         sheet=new AppSheet(activity,LABEL);
-        TextView intro=sheet.text("Choose a second clip from this folder. Both originals stay untouched.",14,sheet.theme.ink);
+        TextView intro=sheet.text(I18n.t("Choose a second clip from this folder. Both originals stay untouched."),14,sheet.theme.ink);
         intro.setPadding(0,0,0,sheet.dp(10));sheet.content.addView(intro);
-        status=sheet.text("Looking for video clips…",14,sheet.theme.muted);
+        status=sheet.text(I18n.t("Looking for video clips…"),14,sheet.theme.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         progress=new ProgressBar(activity);

@@ -692,7 +692,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                 ()->startActivity(new Intent(this,TerminalWorkbenchActivity.class)));
         if(BuildConfig.DEBUG)toolRow(tools,"Local terminal (lab)","Open an explicit foreground app shell or fixed root diagnostics.",R.drawable.ic_options,
                 GroupedSurface.END,()->startActivity(new Intent().setClassName(this,"dev.fastsearch.android.LocalTerminalActivity")));
-        TextView editing=tools.text("File actions depend on what you select. For example, long-press a JPEG or PNG and choose Scan to PDF.",13,tools.theme.muted);
+        TextView editing=tools.text(I18n.t("File actions depend on what you select. For example, long-press a JPEG or PNG and choose Scan to PDF."),13,tools.theme.muted);
         editing.setPaddingRelative(dp(8),dp(10),dp(8),0);tools.content.addView(editing);
         tools.show();
     }
@@ -979,7 +979,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         mapView.setVisibility(View.GONE);body.addView(mapView,new FrameLayout.LayoutParams(-1,-1));
         for(int i=0;i<mapSizeSwatches.length;i++){
             final int band=i;
-            TextView swatch=text(i==0?"Smallest":i==mapSizeSwatches.length-1?"Largest":"",9);
+            TextView swatch=text(i==0?I18n.t("Smallest"):i==mapSizeSwatches.length-1?I18n.t("Largest"):"",9);
             swatch.setGravity(Gravity.CENTER);
             swatch.setSingleLine(true);swatch.setEllipsize(TextUtils.TruncateAt.END);swatch.setFocusable(true);
             swatch.setOnClickListener(v->setMapSizeBand(mapSizeBand==band?StorageMapData.UNKNOWN:band));
@@ -1082,7 +1082,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             if(mapFolderCount!=0)summary+="  •  Folder sizes not included";
             if(mapAnalysis.largestFile!=null){
                 FileEntry largest=mapAnalysis.largestFile;
-                summary+="\nLargest match: "+largest.name.replace('\n',' ').replace('\r',' ')+" · "+size(largest.size);
+                summary+="\n"+I18n.t("Largest match: ")+largest.name.replace('\n',' ').replace('\r',' ')+" · "+size(largest.size);
             }
             folderOverview.setMaxLines(2);folderOverview.setEllipsize(TextUtils.TruncateAt.END);
             folderOverview.setText(summary);return;
@@ -1090,13 +1090,13 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         int folders=mapFolderCount;
         if(!storageMap){folders=0;for(FileEntry entry:adapter.items)if(entry.directory)folders++;}
         int files=(storageMap?mapTiles.size():adapter.items.size())-folders;
-        String totals=format(folders)+(folders==1?" folder":" folders")+"  •  "+format(files)+(files==1?" file":" files");
+        String totals=format(folders)+(folders==1?I18n.t(" folder"):I18n.t(" folders"))+"  •  "+format(files)+(files==1?I18n.t(" file"):I18n.t(" files"));
         if(!storageMap){folderOverview.setMaxLines(1);folderOverview.setText(totals);return;}
         FileEntry largest=mapAnalysis.largestFile;
-        String summary=size(mapTotalBytes)+" in files  •  "+totals;
+        String summary=I18n.t("In files: ")+size(mapTotalBytes)+"  •  "+totals;
         if(largest!=null){
             String name=largest.name.replace('\n',' ').replace('\r',' ');
-            summary+="\n"+(mapAnalysis.indexed?"Largest indexed: ":"Largest file: ")+name+" · "+size(largest.size);
+            summary+="\n"+(mapAnalysis.indexed?I18n.t("Largest indexed: "):I18n.t("Largest file: "))+name+" · "+size(largest.size);
         }
         folderOverview.setMaxLines(2);folderOverview.setEllipsize(TextUtils.TruncateAt.END);
         folderOverview.setText(summary);
@@ -2334,7 +2334,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     if(restore!=null){if(state.loaded||manager||map){restoreBrowsePosition(restore);browseRestore=null;}}
                     else results.setSelection(0);
                 }
-                if(map&&unreadable>0)showError("Some entries could not be read ("+format(unreadable)+").");
+                if(map&&unreadable>0)showError(I18n.t("Some entries could not be read (")+format(unreadable)+I18n.t(")."));
                 else if(manager||map||state.error==null||state.error.isEmpty())message.setVisibility(View.GONE);
                 if(manager&&!refreshViewport){
                     List<String> recent=stored("folderRecents");
@@ -2894,7 +2894,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(clipboard==null){updateClipboard();toast("Clipboard is empty");return;}
         AppSheet sheet=new AppSheet(this,clipboard.move?"Move files":"Paste files");
         LinearLayout content=sheet.content;
-        TextView itemsLabel=sheet.text(clipboard.entries.length()+(clipboard.move?" to move":" copied"),13,theme.muted);
+        TextView itemsLabel=sheet.text(clipboard.entries.length()+(clipboard.move?I18n.t(" to move"):I18n.t(" copied")),13,theme.muted);
         content.addView(itemsLabel);
         StringBuilder names=new StringBuilder();
         for(int i=0;i<clipboard.entries.length();i++){
@@ -2903,7 +2903,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             if(names.length()>0)names.append('\n');
             names.append(new File(entry.optString("path")).getName());
         }
-        TextView destinationLabel=sheet.text("Destination",13,theme.muted);
+        TextView destinationLabel=sheet.text(I18n.t("Destination"),13,theme.muted);
         destinationLabel.setPadding(0,dp(12),0,0);
         content.addView(destinationLabel);
         LinearLayout navigation=row();
@@ -3220,7 +3220,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         public View getView(int p,View reuse,ViewGroup parent){return make(p,reuse,false);}public View getDropDownView(int p,View reuse,ViewGroup parent){return make(p,reuse,true);}
         private View make(int p,View reuse,boolean dropdown){LinearLayout r;if(reuse==null){r=row();r.setPadding(dp(10),0,dp(8),0);ImageView i=new ImageView(MainActivity.this);i.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);r.addView(i,new LinearLayout.LayoutParams(dp(22),dp(22)));TextView label=text("",14);label.setPadding(dp(10),0,dp(2),0);label.setSingleLine();label.setEllipsize(TextUtils.TruncateAt.END);r.addView(label,new LinearLayout.LayoutParams(0,dp(48),1));r.setTag(new Object[]{i,label});}else r=(LinearLayout)reuse;
             int type=p==FILE_MANAGER?2:p;
-            Object[] h=(Object[])r.getTag();((ImageView)h[0]).setImageResource(UiTheme.fileIcon(MainActivity.this,type));((ImageView)h[0]).setImageTintList(UiTheme.fileTint(MainActivity.this,type));((TextView)h[1]).setText(!dropdown&&p==FILE_MANAGER?I18n.t("Files"):!dropdown&&p==0&&multiTypes!=0?typeLabel():(String)getItem(p));r.setBackgroundColor(dropdown?theme.surface:Color.TRANSPARENT);return r;}
+            Object[] h=(Object[])r.getTag();((ImageView)h[0]).setImageResource(UiTheme.fileIcon(MainActivity.this,type));((ImageView)h[0]).setImageTintList(UiTheme.fileTint(MainActivity.this,type));((TextView)h[1]).setText(!dropdown&&p==FILE_MANAGER?I18n.t("Files"):!dropdown&&p==0&&multiTypes!=0?typeLabel():I18n.t((String)getItem(p)));r.setBackgroundColor(dropdown?theme.surface:Color.TRANSPARENT);return r;}
     }
     private static final class Holder {
         LinearLayout root; FrameLayout picture; ImageView image, check, appOwner; TextView name, path, size, date;

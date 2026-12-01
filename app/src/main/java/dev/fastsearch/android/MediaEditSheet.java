@@ -52,9 +52,9 @@ final class MediaEditSheet {
         this.worker=worker;this.path=path;this.identity=identity;this.app=activity.getApplicationContext();
         playbackUs=Math.max(0L,playbackMs*1000L);
         sheet=new AppSheet(activity,audioOnly?AUDIO_COPY_LABEL:LABEL);
-        TextView intro=sheet.text(audioOnly?"Save a new M4A with just the audio. The video stays untouched.":"Keep the original. New clips are saved beside it without re-encoding.",14,sheet.theme.ink);
+        TextView intro=sheet.text(audioOnly?I18n.t("Save a new M4A with just the audio. The video stays untouched."):I18n.t("Keep the original. New clips are saved beside it without re-encoding."),14,sheet.theme.ink);
         intro.setPadding(0,0,0,sheet.dp(12));sheet.content.addView(intro);
-        status=sheet.text("Checking the media tracks…",14,sheet.theme.muted);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        status=sheet.text(I18n.t("Checking the media tracks…"),14,sheet.theme.muted);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         spinner=new ProgressBar(activity);
         LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(sheet.dp(26),sheet.dp(26));

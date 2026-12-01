@@ -55,7 +55,7 @@ final class HexInspectionSheet {
         columns=activity.getResources().getConfiguration().screenWidthDp>=660?16:8;
         LinearLayout content=sheet.content;
         content.setPaddingRelative(0,0,0,sheet.dp(4));
-        total=sheet.text(entry.name+"  ·  Read only",13,sheet.theme.muted);
+        total=sheet.text(entry.name+I18n.t("  ·  Read only"),13,sheet.theme.muted);
         total.setSingleLine();total.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         content.addView(total,new LinearLayout.LayoutParams(-1,sheet.dp(24)));
 

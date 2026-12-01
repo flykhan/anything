@@ -2034,7 +2034,7 @@ public final class FileViewerActivity extends Activity {
         folder.setSingleLine(true);
         folder.setText(base);
         folder.setContentDescription(I18n.t("New folder name"));
-        sheet.content.addView(sheet.text("Destination folder",13,MUTED));
+        sheet.content.addView(sheet.text(I18n.t("Destination folder"),13,MUTED));
         LinearLayout destinationRow=row();
         destinationRow.addView(destination,new LinearLayout.LayoutParams(0,-2,1));
         ImageButton browse=actionIcon(R.drawable.ic_folder,"Browse extraction destination",View.generateViewId());
@@ -2042,7 +2042,7 @@ public final class FileViewerActivity extends Activity {
         browse.setOnClickListener(v->chooseExtractionFolder(destination));
         destinationRow.addView(browse,new LinearLayout.LayoutParams(dp(48),dp(48)));
         sheet.content.addView(destinationRow);
-        sheet.content.addView(sheet.text("New folder name",13,MUTED));
+        sheet.content.addView(sheet.text(I18n.t("New folder name"),13,MUTED));
         sheet.content.addView(folder,new LinearLayout.LayoutParams(-1,-2));
         sheet.action(I18n.t("Cancel"),false,false,sheet::dismiss);
         Button extract = sheet.action(I18n.t("Extract here"),true,false,null);

@@ -27,7 +27,7 @@ final class FileDeletion {
         String title=count==1?"Delete this item?":"Delete "+count+" items?";
         AppSheet sheet=new AppSheet(activity,title);
         android.widget.TextView files=sheet.text(names.toString(),15,sheet.theme.ink);files.setPadding(0,0,0,sheet.dp(16));sheet.content.addView(files);
-        sheet.content.addView(sheet.text("Permanently delete these items and any folder contents?",13,sheet.theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("Permanently delete these items and any folder contents?"),13,sheet.theme.muted));
         SelectionPreparation preparation=new SelectionPreparation();
         android.widget.ProgressBar preparing=new android.widget.ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);preparing.setIndeterminate(true);preparing.setContentDescription(I18n.t("Preparing deletion"));sheet.content.addView(preparing,new android.widget.LinearLayout.LayoutParams(-1,sheet.dp(2)));
         sheet.action(I18n.t("Cancel"),false,false,null);android.widget.Button confirm=sheet.action(I18n.t("Checking files…"),true,true,null);

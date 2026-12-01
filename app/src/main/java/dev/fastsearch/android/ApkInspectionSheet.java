@@ -23,9 +23,9 @@ final class ApkInspectionSheet {
         report.setPadding(sheet.dp(12),sheet.dp(8),sheet.dp(12),sheet.dp(18));
         sheet.content.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         scroll.addView(report,new ScrollView.LayoutParams(-1,-2));
-        report.addView(sheet.text("Read-only facts from this APK. This does not say whether it’s safe to install.",14,sheet.theme.muted));
+        report.addView(sheet.text(I18n.t("Read-only facts from this APK. This does not say whether it’s safe to install."),14,sheet.theme.muted));
         section(sheet,report,"APK file SHA-256",apk.fileSha256);
-        TextView status=sheet.text("Reading package details…",13,sheet.theme.muted);
+        TextView status=sheet.text(I18n.t("Reading package details…"),13,sheet.theme.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(0,sheet.dp(12),0,0);report.addView(status);
         Future<?>[] task=new Future<?>[1];

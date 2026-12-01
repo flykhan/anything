@@ -417,7 +417,7 @@ public final class DocumentScanActivity extends Activity {
         if(library.isEmpty()){status.setText(I18n.t("No saved scan drafts yet. Use Keep a draft copy to save one."));return;}
         AppSheet sheet=new AppSheet(this,"Saved scan drafts",true);
         savedDrafts=sheet;
-        sheet.content.addView(sheet.text("These drafts stay on this device. Opening one makes a working copy.",13,theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("These drafts stay on this device. Opening one makes a working copy."),13,theme.muted));
         java.text.DateFormat dates=java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM,java.text.DateFormat.SHORT);
         for(ScanDraftPacket.Summary item:library){
             TextView name=sheet.text(item.name,16,theme.ink);
@@ -482,8 +482,8 @@ public final class DocumentScanActivity extends Activity {
                 .format(new java.util.Date()));
         title.selectAll();
         sheet.content.addView(title);
-        sheet.content.addView(sheet.text("Keeps an editable copy on this device, including your page order, crop, cleanup and marks. "
-                +"Original photos and exported files aren't changed.",13,theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("Keeps an editable copy on this device, including your page order, crop, cleanup and marks. ")
+                +I18n.t("Original photos and exported files aren't changed."),13,theme.muted));
         sheet.action(I18n.t("Cancel"),false,false,null);
         Button keep=sheet.action(close?I18n.t("Keep and close"):I18n.t("Keep draft"),true,false,null);
         keep.setOnClickListener(view->{
@@ -1022,7 +1022,7 @@ public final class DocumentScanActivity extends Activity {
         replacementPreview(sheet,previews,"Current",target.original);
         replacementPreview(sheet,previews,"New image",candidate);
         sheet.content.addView(previews);
-        sheet.content.addView(sheet.text("The new image keeps this page's place. Crop and rotation start fresh for its new framing.",13,theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("The new image keeps this page's place. Crop and rotation start fresh for its new framing."),13,theme.muted));
         boolean hasCleanup=target.original.tuning.mode!=ScanPageTuning.Mode.ORIGINAL,hasMark=target.original.mark!=null;
         boolean hasEdits=hasCleanup||hasMark;
         android.widget.CheckBox keep=new android.widget.CheckBox(this);
@@ -1030,9 +1030,9 @@ public final class DocumentScanActivity extends Activity {
         keep.setText(hasCleanup&&hasMark?I18n.t("Keep cleanup and visual mark"):hasCleanup?I18n.t("Keep cleanup settings"):I18n.t("Keep visual mark"));
         if(hasEdits){
             sheet.content.addView(keep);
-            sheet.content.addView(sheet.text("The preview shows the new image before these optional edits.",12,theme.muted));
+            sheet.content.addView(sheet.text(I18n.t("The preview shows the new image before these optional edits."),12,theme.muted));
         }
-        else sheet.content.addView(sheet.text("The new image starts with no cleanup or visual mark.",13,theme.muted));
+        else sheet.content.addView(sheet.text(I18n.t("The new image starts with no cleanup or visual mark."),13,theme.muted));
         boolean[] accepted={false};
         sheet.setOnDismissListener(dialog->{
             if(replacementReview==sheet)replacementReview=null;
@@ -1271,7 +1271,7 @@ public final class DocumentScanActivity extends Activity {
             panel.setUserCloseAction(this::close);
             panel.setBackNavigation(()->{close();return true;});
             panel.content.setFocusableInTouchMode(true);
-            feedback=panel.text("Compare the page, then correct the text. Nothing is sent online.",13,theme.muted);
+            feedback=panel.text(I18n.t("Compare the page, then correct the text. Nothing is sent online."),13,theme.muted);
             feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             feedback.setPadding(dp(6),0,dp(6),dp(4));
             panel.content.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
@@ -1493,7 +1493,7 @@ public final class DocumentScanActivity extends Activity {
         range.setContentDescription(I18n.t("Page range, or leave blank for all pages"));
         range.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
         range.setMinHeight(dp(48));sheet.content.addView(range);
-        sheet.content.addView(sheet.text("Leave blank for all pages, or enter a number or range.",13,theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("Leave blank for all pages, or enter a number or range."),13,theme.muted));
         android.widget.Spinner paper=exportChoice(sheet,"Paper size",ScanExportPlan.Paper.values(),0);
         android.widget.Spinner quality=exportChoice(sheet,"Image detail",ScanExportPlan.Quality.values(),1);
         android.widget.CheckBox wide=new android.widget.CheckBox(this);
@@ -1503,10 +1503,10 @@ public final class DocumentScanActivity extends Activity {
         android.widget.Spinner format=ocrUnavailable==null?exportChoice(sheet,"PDF format",
                 new String[]{"Image PDF","Searchable PDF · English","Searchable PDF · Bengali (বাংলা)"},0):null;
         if(format!=null)sheet.content.addView(sheet.text(
-                "Searchable PDFs add an invisible text layer offline. Use one recognition language per export. "
-                +"The scan and visual marks look the same. Marks do not redact underlying text.",13,theme.muted));
+                I18n.t("Searchable PDFs add an invisible text layer offline. Use one recognition language per export. ")
+                +I18n.t("The scan and visual marks look the same. Marks do not redact underlying text."),13,theme.muted));
         else sheet.content.addView(sheet.text(ocrUnavailable,13,theme.muted));
-        sheet.content.addView(sheet.text("The scan stays unchanged. Visual marks keep their shape; their position can shift when paper size changes.",13,theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("The scan stays unchanged. Visual marks keep their shape; their position can shift when paper size changes."),13,theme.muted));
         sheet.action(I18n.t("Cancel"),false,false,null);
         Button choose=sheet.action(I18n.t("Choose location"),true,false,null);
         choose.setOnClickListener(v->{

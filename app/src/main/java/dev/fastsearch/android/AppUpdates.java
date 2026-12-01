@@ -41,7 +41,7 @@ final class AppUpdates {
     static AppSheet dialog(Activity activity, UpdateRoute.Edition edition, Launcher launch, String versionName,
             int versionCode, ReleaseLookup lookup, Executor worker) {
         AppSheet sheet = new AppSheet(activity, "App updates");
-        TextView version = sheet.text("Installed version " + versionName + " · build " + versionCode, 16, sheet.theme.ink);
+        TextView version = sheet.text(I18n.t("Installed version ") + versionName + I18n.t(" · build ") + versionCode, 16, sheet.theme.ink);
         version.setTypeface(activity.getResources().getFont(R.font.inter_semibold));
         sheet.content.addView(version, new LinearLayout.LayoutParams(-1,-2));
         append(sheet, edition.label);

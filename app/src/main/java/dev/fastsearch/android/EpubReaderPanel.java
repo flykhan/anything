@@ -124,7 +124,7 @@ final class EpubReaderPanel extends LinearLayout {
     private void style(){
         AppSheet sheet=new AppSheet(owner,"Reading appearance");
         activeSheet.accept(sheet);
-        sheet.content.addView(sheet.text("Reflowed text and supported local images · No fixed layout or active content.",14,sheet.theme.muted));
+        sheet.content.addView(sheet.text(I18n.t("Reflowed text and supported local images · No fixed layout or active content."),14,sheet.theme.muted));
         LinearLayout size=new LinearLayout(owner);
         Button less=button("Smaller text",()->resize.accept(-1)),more=button("Larger text",()->resize.accept(1));
         size.addView(less,new LayoutParams(0,dp(50),1));size.addView(more,new LayoutParams(0,dp(50),1));

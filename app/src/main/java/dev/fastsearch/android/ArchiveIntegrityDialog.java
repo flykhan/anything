@@ -29,9 +29,9 @@ final class ArchiveIntegrityDialog {
         Future<?>[] pending=new Future<?>[1];
         ProgressBar progress=new ProgressBar(owner);
         progress.setIndeterminate(true);
-        TextView status=sheet.text("Checking "+ZipDirectory.safeLabel(name)+"…",14,sheet.theme.ink);
+        TextView status=sheet.text(I18n.t("Checking ")+ZipDirectory.safeLabel(name)+"…",14,sheet.theme.ink);
         status.setAccessibilityLiveRegion(TextView.ACCESSIBILITY_LIVE_REGION_POLITE);
-        TextView scope=sheet.text("Checks ZIP data and CRCs only. It does not verify signatures, detect malware, or say whether an APK is safe to install.",13,sheet.theme.muted);
+        TextView scope=sheet.text(I18n.t("Checks ZIP data and CRCs only. It does not verify signatures, detect malware, or say whether an APK is safe to install."),13,sheet.theme.muted);
         scope.setPadding(0,sheet.dp(10),0,0);
         sheet.content.addView(status);
         sheet.content.addView(progress);

@@ -71,7 +71,7 @@ final class FileProperties {
         boolean canCopy = path != null && !path.isEmpty();
         LinearLayout location = field(sheet,"Location",canCopy ? path : "Unavailable");
         if (canCopy) {
-            TextView copy = sheet.text("Copy path",13,theme.accent);
+            TextView copy = sheet.text(I18n.t("Copy path"),13,theme.accent);
             copy.setMinHeight(sheet.dp(48));
             copy.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             copy.setPaddingRelative(sheet.dp(6),0,sheet.dp(6),0);

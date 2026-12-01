@@ -35,9 +35,9 @@ final class ArchiveTextEditor {
         AppSheet sheet = new AppSheet(activity, "Edit ZIP text");
         TextView memberLabel = sheet.text(ZipDirectory.safeLabel(member), 14, sheet.theme.ink);
         memberLabel.setMaxLines(2); sheet.content.addView(memberLabel);
-        TextView description = sheet.text("Save a revised ZIP beside the original. The original stays unchanged.", 13, sheet.theme.muted);
+        TextView description = sheet.text(I18n.t("Save a revised ZIP beside the original. The original stays unchanged."), 13, sheet.theme.muted);
         description.setPadding(0, sheet.dp(5), 0, sheet.dp(9)); sheet.content.addView(description);
-        TextView status = sheet.text("Checking the archive…", 13, sheet.theme.muted);
+        TextView status = sheet.text(I18n.t("Checking the archive…"), 13, sheet.theme.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         EditText editor = new EditText(activity);

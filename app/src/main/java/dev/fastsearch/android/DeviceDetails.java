@@ -70,7 +70,7 @@ final class DeviceDetails {
         name.setPadding(sheet.dp(12), sheet.dp(8), sheet.dp(12), sheet.dp(6));
         name.setMaxLines(3);
         sheet.content.addView(name, new LinearLayout.LayoutParams(-1, -2));
-        TextView notice = sheet.text(sms ? "On-device · read only · SMS text" : "From your device contacts", 13, sheet.theme.muted);
+        TextView notice = sheet.text(sms ? I18n.t("On-device · read only · SMS text") : I18n.t("From your device contacts"), 13, sheet.theme.muted);
         notice.setPadding(sheet.dp(12), 0, sheet.dp(12), sheet.dp(8));
         sheet.content.addView(notice, new LinearLayout.LayoutParams(-1, -2));
 

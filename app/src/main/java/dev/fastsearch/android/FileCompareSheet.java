@@ -41,7 +41,7 @@ final class FileCompareSheet {
         files.setPadding(sheet.dp(12),sheet.dp(8),sheet.dp(12),sheet.dp(8));
         header.addView(files,new LinearLayout.LayoutParams(-1,-2));
 
-        TextView summary=sheet.text(bytes?activity.getString(R.string.compare_bytes_reading):"Reading comparison…",14,sheet.theme.ink);
+        TextView summary=sheet.text(bytes?activity.getString(R.string.compare_bytes_reading):I18n.t("Reading comparison…"),14,sheet.theme.ink);
         summary.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         summary.setPadding(sheet.dp(4),sheet.dp(12),sheet.dp(4),sheet.dp(4));
         header.addView(summary,new LinearLayout.LayoutParams(-1,-2));

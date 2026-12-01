@@ -573,8 +573,8 @@ final class CleanerSheet {
             TextView path=confirm.text(ZipDirectory.safeLabel(entries.get(i).path()),13,confirm.theme.ink);
             path.setTextIsSelectable(true);confirm.content.addView(path);
         }
-        if(entries.size()>5)confirm.content.addView(confirm.text("+"+number(entries.size()-5)+" more",13,confirm.theme.muted));
-        TextView notice=confirm.text("Checking files…",13,confirm.theme.muted);
+        if(entries.size()>5)confirm.content.addView(confirm.text("+"+number(entries.size()-5)+I18n.t(" more"),13,confirm.theme.muted));
+        TextView notice=confirm.text(I18n.t("Checking files…"),13,confirm.theme.muted);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         confirm.content.addView(notice);
         confirm.action(I18n.t("Cancel"),false,false,null);
@@ -640,7 +640,7 @@ final class CleanerSheet {
         if(closed||secondary!=null)return;
         AppSheet guide=new AppSheet(activity,"Popular app cleanup");
         secondary=guide;guide.setOnDismissListener(ignored->{if(secondary==guide)secondary=null;});
-        guide.content.addView(guide.text("App media can include chat attachments, drafts, and the only copy of a photo. Review it before moving anything.",14,guide.theme.ink));
+        guide.content.addView(guide.text(I18n.t("App media can include chat attachments, drafts, and the only copy of a photo. Review it before moving anything."),14,guide.theme.ink));
         guideEntry(guide,"WhatsApp","Settings › Storage and data › Manage storage. Review by chat. Keep a separate copy of anything important first.");
         guideEntry(guide,"Telegram","Settings › Data and Storage › Storage Usage. Clear Telegram’s cache here, not exported files or drafts.");
         guideEntry(guide,"Snapchat","Settings › App & Privacy › My Privacy & Data › Manage My Data › Clear Data › Clear Cache. Use Clear Cache, not Android’s Clear storage.");
@@ -1012,8 +1012,8 @@ final class CleanerSheet {
         AppSheet confirm=new AppSheet(activity,"Safe cleanup");
         secondary=confirm;
         confirm.setOnDismissListener(ignored->{if(secondary==confirm)secondary=null;});
-        confirm.content.addView(confirm.text("Only thumbnail copies created by Anything can be cleared here. Original files, downloads, backups and other apps are untouched. Thumbnails regenerate when needed.",14,confirm.theme.ink));
-        TextView result=confirm.text("Measuring thumbnail cache…",13,confirm.theme.muted);
+        confirm.content.addView(confirm.text(I18n.t("Only thumbnail copies created by Anything can be cleared here. Original files, downloads, backups and other apps are untouched. Thumbnails regenerate when needed."),14,confirm.theme.ink));
+        TextView result=confirm.text(I18n.t("Measuring thumbnail cache…"),13,confirm.theme.muted);
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         confirm.content.addView(result);
         confirm.action(I18n.t("Close"),false,false,null);
@@ -1238,10 +1238,10 @@ final class CleanerSheet {
         if(closed||secondary!=null||!duplicateReview.matches(group))return;
         AppSheet details=new AppSheet(activity,group.label);
         secondary=details;details.setOnDismissListener(ignored->{if(secondary==details)secondary=null;});
-        details.content.addView(details.text(number(group.proof.members.size())+" byte-for-byte copies",16,details.theme.ink));
+        details.content.addView(details.text(number(group.proof.members.size())+I18n.t(" byte-for-byte copies"),16,details.theme.ink));
         details.content.addView(details.text(groupEstimate(group),14,details.theme.ink));
-        details.content.addView(details.text("Keep: "+group.keeper().entry.path(),13,details.theme.muted));
-        details.content.addView(details.text("Selection marks files to review. It never changes them. Protected folders, backups and files with multiple hard links are not selected. Possible space is a logical estimate, not guaranteed disk savings.",13,details.theme.muted));
+        details.content.addView(details.text(I18n.t("Keep: ")+group.keeper().entry.path(),13,details.theme.muted));
+        details.content.addView(details.text(I18n.t("Selection marks files to review. It never changes them. Protected folders, backups and files with multiple hard links are not selected. Possible space is a logical estimate, not guaranteed disk savings."),13,details.theme.muted));
         details.action(I18n.t("Done"),!group.complete||group.eligibleCount()==0,false,null);
         if(group.complete&&group.eligibleCount()>0)details.action(I18n.t("Select extras in group"),true,false,()->{
             if(duplicateReview.matches(group)){
@@ -1275,12 +1275,12 @@ final class CleanerSheet {
         TextView path=details.text(row.entry.path(),13,details.theme.muted);path.setTextIsSelectable(true);
         path.setPadding(0,dp(5),0,dp(12));details.content.addView(path);
         details.content.addView(details.text(fileSize(row.entry)+"  ·  "+duplicateReason(row),14,details.theme.ink));
-        if(row.group!=null)details.content.addView(details.text(row.group+" · Keep at least one verified copy. Nothing is changed here.",13,details.theme.muted));
+        if(row.group!=null)details.content.addView(details.text(row.group+I18n.t(" · Keep at least one verified copy. Nothing is changed here."),13,details.theme.muted));
         else details.content.addView(details.text(mode==Mode.BACKUPS
-                ?"Review only · This may be the only recoverable copy. Confirm that another backup opens before deciding what to keep."
-                :row.suggestedReview?"Likely junk · Check this file before removing it."
-                :canRemove(row)?"Not counted as junk. Check this file before removing it."
-                :"Review only · Not counted as possible savings.",13,details.theme.muted));
+                ?I18n.t("Review only · This may be the only recoverable copy. Confirm that another backup opens before deciding what to keep.")
+                :row.suggestedReview?I18n.t("Likely junk · Check this file before removing it.")
+                :canRemove(row)?I18n.t("Not counted as junk. Check this file before removing it.")
+                :I18n.t("Review only · Not counted as possible savings."),13,details.theme.muted));
         DuplicateReview.Group group=row.review;
         if(group!=null&&group.complete&&group.keeper()!=row.member){
             Button keep=button("Keep this copy",R.drawable.ic_check,()->{
@@ -1324,7 +1324,7 @@ final class CleanerSheet {
     private void reviewBackupLocation(Row row){
         AppSheet confirm=new AppSheet(activity,"Review backup in Files");
         secondary=confirm;confirm.setOnDismissListener(ignored->{if(secondary==confirm)secondary=null;});
-        confirm.content.addView(confirm.text("This file may be your only recoverable copy. Opening its folder will not change it.",14,confirm.theme.ink));
+        confirm.content.addView(confirm.text(I18n.t("This file may be your only recoverable copy. Opening its folder will not change it."),14,confirm.theme.ink));
         confirm.action(I18n.t("Stay in Cleaner"),false,false,null);
         confirm.action(I18n.t("Open folder"),true,false,()->{sheet.dismiss();reveal.accept(row.entry.path());});
         confirm.show();

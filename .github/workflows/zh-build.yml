@@ -8,6 +8,10 @@ on:
   workflow_dispatch:
   push:
     branches: [zh-cn]
+    # 只改文档（README 等）时不重新打包
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
 
 permissions:
   contents: write

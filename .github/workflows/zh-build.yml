@@ -29,6 +29,21 @@ jobs:
       - name: Install Android platform, build tools and NDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Prepare signing key
+        run: |
+          set -e
+          if [ ! -f release.keystore ]; then
+            keytool -genkeypair -keystore release.keystore -alias anything \
+              -keyalg RSA -keysize 2048 -validity 10950 \
+              -storepass anythingzh -keypass anythingzh \
+              -dname "CN=Anything zh-CN, O=flykhan, C=CN"
+            echo "NEW_KEYSTORE=1" >> "$GITHUB_ENV"
+          fi
+          printf '%s\n' \
+            'storeFile=../release.keystore' \
+            'storePassword=anythingzh' \
+            'keyAlias=anything' \
+            'keyPassword=anythingzh' > release-signing.properties
       - name: Assemble GitHub-edition release APK
         run: ./gradlew :app:assembleGithubRelease --console=plain
       - name: Record APK hashes
@@ -41,4 +56,13 @@ jobs:
           name: anything-zh-apk
           path: dist/
           if-no-files-found: error
+          retention-days: 30
+      - name: Keep the signing key for the next build
+        if: env.NEW_KEYSTORE == '1'
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-keystore
+          path: |
+            release.keystore
+            release-signing.properties
           retention-days: 30

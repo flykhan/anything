@@ -61,6 +61,7 @@ final class StorageDrawer extends Dialog {
 
     @Override public void show(){
         super.show();
+        UiText.install(this);
         Window window=getWindow();
         int width=owner.getResources().getDisplayMetrics().widthPixels;
         if(window!=null)window.setLayout(Math.max(1,Math.min(dp(256),Math.round(width*.66f))),-1);

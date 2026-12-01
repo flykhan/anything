@@ -55,7 +55,7 @@ final class SubdlSubtitleLabPanel implements AutoCloseable {
         sheet=new AppSheet(owner,"Find subtitles on SubDL");
         if(sheet.getWindow()!=null)sheet.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         sheet.setOnDismissListener(dialog->close());
-        sheet.content.addView(sheet.text("Optional. Search sends the title and language you type, and your own API key, to SubDL. "
+        sheet.content.addView(sheet.text(I18n.t("Optional. Search sends the title and language you type, and your own API key, to SubDL. ")
                 +"It does not send the video, local path or filename. Search and download count toward your account limits.",13,sheet.theme.muted));
         key=entry("Your SubDL API key, not your password",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
         key.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);

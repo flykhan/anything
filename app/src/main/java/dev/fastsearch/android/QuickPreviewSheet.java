@@ -53,6 +53,7 @@ final class QuickPreviewSheet extends Dialog {
 
     @Override public void show(){
         super.show();
+        UiText.install(this);
         if(getWindow()!=null)getWindow().setLayout(width,height);
     }
 

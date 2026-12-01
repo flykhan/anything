@@ -35,6 +35,8 @@ import java.util.function.Consumer;
 
 /** One bounded native menu window. Back pops a level before dismissing the root. */
 final class MenuDialog extends Dialog {
+    @Override public void show(){super.show();UiText.install(this);}
+
     private final UiTheme theme;
     private final View anchor;
     private final Consumer<String> action;

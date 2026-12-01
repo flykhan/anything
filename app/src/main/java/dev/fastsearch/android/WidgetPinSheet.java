@@ -22,7 +22,7 @@ final class WidgetPinSheet {
         intro.setPadding(0,0,0,sheet.dp(10));
         sheet.content.addView(intro);
         boolean supported=supported(manager);
-        TextView status=sheet.text(supported?PICKER:"This launcher does not offer in-app widget pinning. "+PICKER,13,sheet.theme.muted);
+        TextView status=sheet.text(supported?PICKER:I18n.t("This launcher does not offer in-app widget pinning. ")+PICKER,13,sheet.theme.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         if(supported){

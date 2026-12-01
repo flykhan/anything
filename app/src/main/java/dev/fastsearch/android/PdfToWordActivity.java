@@ -176,10 +176,10 @@ public final class PdfToWordActivity extends Activity {
         if(!busy&&available())ui.add(sheet.content,button("Choose from Android Files",()->{
             sheet.dismiss();replaceSource(()->open(OPEN));
         }),0);
-        ui.add(sheet.content,ui.text("Creates an editable Word copy without changing the original PDF.",15,theme.ink),0);
-        ui.add(sheet.content,ui.text("Check reading order in columns and forms. Edit page text before saving if needed. Images, tables, and layout aren’t copied.",14,theme.muted),8);
+        ui.add(sheet.content,ui.text(I18n.t("Creates an editable Word copy without changing the original PDF."),15,theme.ink),0);
+        ui.add(sheet.content,ui.text(I18n.t("Check reading order in columns and forms. Edit page text before saving if needed. Images, tables, and layout aren’t copied."),14,theme.muted),8);
         if(scannedTextAvailable())
-            ui.add(sheet.content,ui.text("Offline scan recognition supports English or Bengali and up to 5 pages at once.",14,theme.muted),8);
+            ui.add(sheet.content,ui.text(I18n.t("Offline scan recognition supports English or Bengali and up to 5 pages at once."),14,theme.muted),8);
         else if(!PdfOcrRaster.supported())
             ui.add(sheet.content,ui.text(PdfOcrRaster.UNSUPPORTED,14,theme.muted),8);
         sheet.action(I18n.t("Done"),true,false,null);sheet.show();

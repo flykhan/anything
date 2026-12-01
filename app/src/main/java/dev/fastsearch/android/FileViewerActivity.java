@@ -1763,7 +1763,7 @@ public final class FileViewerActivity extends Activity {
                 @Override public void afterTextChanged(android.text.Editable editable){}
             });
             listingPanel.addView(filter,new LinearLayout.LayoutParams(-1,-2));
-            count=sheet.text("Reading package directory…",13,MUTED);
+            count=sheet.text(I18n.t("Reading package directory…"),13,MUTED);
             count.setPadding(dp(4),dp(8),dp(4),dp(8));
             count.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             listingPanel.addView(count,new LinearLayout.LayoutParams(-1,-2));
@@ -2025,7 +2025,7 @@ public final class FileViewerActivity extends Activity {
         String base = (stream == null ? name.substring(0,Math.max(0,name.lastIndexOf('.'))) : stream.stem(name)).trim();
         try { ArchiveExtraction.validateLeaf(base); }
         catch (IOException invalid) { base = "Extracted files"; }
-        sheet.content.addView(sheet.text("Files go into a new folder. Nothing existing will be replaced.",13,MUTED));
+        sheet.content.addView(sheet.text(I18n.t("Files go into a new folder. Nothing existing will be replaced."),13,MUTED));
         android.widget.EditText destination = new android.widget.EditText(this);
         destination.setSingleLine(true);
         destination.setText(parent == null || parent.startsWith(I18n.t("/data/")) ? downloads : parent);
@@ -2371,7 +2371,7 @@ public final class FileViewerActivity extends Activity {
         location.setMaxLines(2);
         location.setPadding(0, 0, 0, dp(8));
         sheet.content.addView(location, new LinearLayout.LayoutParams(-1, -2));
-        TextView status = sheet.text("Loading preview…", 14, INK);
+        TextView status = sheet.text(I18n.t("Loading preview…"), 14, INK);
         sheet.content.addView(status);
         String archivePath = path;
         String identity = shown.identity;
@@ -2506,7 +2506,7 @@ public final class FileViewerActivity extends Activity {
         if(shown==null)return;
         AppSheet progress=new AppSheet(this,entryName);
         activeSheet=progress;
-        TextView status=progress.text("Checking archive entry…",14,MUTED);
+        TextView status=progress.text(I18n.t("Checking archive entry…"),14,MUTED);
         progress.content.addView(status);
         progress.action(I18n.t("Close"),false,false,null);
         String sourcePath=path,identity=shown.identity;
@@ -3105,7 +3105,7 @@ public final class FileViewerActivity extends Activity {
             playbackOption(sheet,kind==Kind.VIDEO?"Play audio in background":"Play in background",
                     this::beginBackgroundPlayback);added=true;
         }
-        if(!added)sheet.content.addView(sheet.text("There are no additional options for this preview.",13,theme.muted));
+        if(!added)sheet.content.addView(sheet.text(I18n.t("There are no additional options for this preview."),13,theme.muted));
         sheet.action(I18n.t("Close"),false,false,null);
         sheet.setOnDismissListener(d->{if(activeSheet==sheet)activeSheet=null;syncViewerChrome();});
         sheet.show();syncViewerChrome();
@@ -3449,7 +3449,7 @@ public final class FileViewerActivity extends Activity {
         slider.setProgressTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         slider.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));
         sheet.content.addView(slider,new LinearLayout.LayoutParams(-1,dp(56)));
-        TextView range=sheet.text("0.5×   ·   1× normal   ·   2×",12,MUTED);range.setGravity(Gravity.CENTER);
+        TextView range=sheet.text(I18n.t("0.5×   ·   1× normal   ·   2×"),12,MUTED);range.setGravity(Gravity.CENTER);
         sheet.content.addView(range);
         slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean user){

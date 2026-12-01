@@ -137,7 +137,7 @@ final class LocalVideoSubtitles implements AutoCloseable {
         AppSheet sheet=new AppSheet(owner,"Subtitles");
         controls=sheet;
         sheet.setOnDismissListener(ignored->{if(controls==sheet)controls=null;});
-        TextView local=sheet.text(tracks.isEmpty()?"Add a local .srt or .vtt file. Nothing is uploaded."
+        TextView local=sheet.text(tracks.isEmpty()?I18n.t("Add a local .srt or .vtt file. Nothing is uploaded.")
                 :"Subtitles apply to this video session only.",13,sheet.theme.muted);
         local.setPadding(0,0,0,dp(8));sheet.content.addView(local);
         row(sheet,selected==null?"Off  ✓":"Off",true,()->select(null));
@@ -169,7 +169,7 @@ final class LocalVideoSubtitles implements AutoCloseable {
         sheet.action(I18n.t("Close"),false,false,null);
         Button file=sheet.action(I18n.t("Add local file"),true,false,this::pick);
         file.setEnabled(pending==null&&tracks.size()<MAX_TRACKS);
-        if(tracks.size()>=MAX_TRACKS)sheet.content.addView(sheet.text("Four tracks are attached. Remove them to add another.",12,sheet.theme.muted));
+        if(tracks.size()>=MAX_TRACKS)sheet.content.addView(sheet.text(I18n.t("Four tracks are attached. Remove them to add another."),12,sheet.theme.muted));
         sheet.show();
     }
     private void row(AppSheet sheet,String label,boolean dismiss,Runnable run){

@@ -104,7 +104,7 @@ final class AppSheet extends Dialog {
         button.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line),(primary&&!destructive?theme.primaryAction(dp(14)):shape(primary?fill:Color.TRANSPARENT,dp(14))),null));
         LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(0,dp(48),1);if(actions.getChildCount()>0)layout.leftMargin=dp(10);actions.addView(button,layout);
         button.setOnClickListener(v->{dismiss();if(action!=null)action.run();});return button;}
-    @Override public void show(){super.show();Window window=getWindow();if(window!=null){
+    @Override public void show(){super.show();UiText.install(this);Window window=getWindow();if(window!=null){
         if(reader){window.setLayout(-1,-1);return;}
         int width=Math.min(getContext().getResources().getDisplayMetrics().widthPixels-dp(24),dp(560));window.setLayout(width,-2);WindowManager.LayoutParams layout=window.getAttributes();layout.y=dp(12);window.setAttributes(layout);}}
     int dp(float value){return Math.round(value*getContext().getResources().getDisplayMetrics().density);}

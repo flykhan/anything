@@ -50,7 +50,7 @@ final class StorageOverview {
             arrow.setBounds(0,0,sheet.dp(18),sheet.dp(18));
             name.setCompoundDrawablesRelative(null,null,arrow,null);
             card.addView(name,new LinearLayout.LayoutParams(-1,sheet.dp(48)));
-            TextView value=sheet.text("Checking space…",13,sheet.theme.muted);
+            TextView value=sheet.text(I18n.t("Checking space…"),13,sheet.theme.muted);
             value.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             card.addView(value,new LinearLayout.LayoutParams(-1,-2));
             labels.add(value);

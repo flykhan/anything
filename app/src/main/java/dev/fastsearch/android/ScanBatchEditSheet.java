@@ -110,7 +110,7 @@ final class ScanBatchEditSheet {
         feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         body.addView(feedback,new LinearLayout.LayoutParams(-1,-2));
 
-        TextView selection=panel.text("Pages to change",16,panel.theme.ink);
+        TextView selection=panel.text(I18n.t("Pages to change"),16,panel.theme.ink);
         selection.setPadding(0,panel.dp(12),0,0);body.addView(selection);
         LinearLayout scope=row(body);
         control(scope,"Select all",()->setAll(true));

@@ -48,9 +48,9 @@ final class VideoSoundtrackSheet {
     private VideoSoundtrackSheet(Activity owner,ExecutorService worker,String video,String identity){
         this.worker=worker;this.video=video;this.identity=identity;
         app=owner.getApplicationContext();sheet=new AppSheet(owner,LABEL);
-        TextView intro=sheet.text("Choose an AAC M4A from the same folder. Both originals stay untouched.",14,sheet.theme.ink);
+        TextView intro=sheet.text(I18n.t("Choose an AAC M4A from the same folder. Both originals stay untouched."),14,sheet.theme.ink);
         intro.setPadding(0,0,0,sheet.dp(8));sheet.content.addView(intro);
-        status=sheet.text("Looking for audio…",14,sheet.theme.muted);
+        status=sheet.text(I18n.t("Looking for audio…"),14,sheet.theme.muted);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         progress=new ProgressBar(owner);
@@ -108,7 +108,7 @@ final class VideoSoundtrackSheet {
                         if(VideoSoundtrack.canMix(prepared)){
                             mixMode=new Switch(sheet.getContext());mixMode.setText(I18n.t("Mix both audio tracks"));mixMode.setMinHeight(sheet.dp(48));
                             mixing.addView(mixMode);
-                            TextView levels=sheet.text("Original 50% · Added 50%",14,sheet.theme.ink);
+                            TextView levels=sheet.text(I18n.t("Original 50% · Added 50%"),14,sheet.theme.ink);
                             mixing.addView(levels);
                             balance=new SeekBar(sheet.getContext());balance.setMax(100);balance.setProgress(50);
                             balance.setContentDescription(I18n.t("Original soundtrack level in percent"));
@@ -125,7 +125,7 @@ final class VideoSoundtrackSheet {
                                 levels.setVisibility(on?View.VISIBLE:View.GONE);
                                 balance.setVisibility(on?View.VISIBLE:View.GONE);renderReview();
                             });
-                        }else mixing.addView(sheet.text("Mixing needs matching 44.1 or 48 kHz mono/stereo AAC-LC tracks and a video no longer than 90 seconds.",
+                        }else mixing.addView(sheet.text(I18n.t("Mixing needs matching 44.1 or 48 kHz mono/stereo AAC-LC tracks and a video no longer than 90 seconds."),
                                 13,sheet.theme.muted));
                         sheet.content.addView(mixing);
                     }

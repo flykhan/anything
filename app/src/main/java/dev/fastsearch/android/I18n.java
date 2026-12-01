@@ -1290,6 +1290,14 @@ final class I18n {
         ZH.put("Showing cards containing: ", "显示包含以下内容的卡片：");
         ZH.put("Search both sides in this deck. It doesn’t change which cards are due for review.", "在该卡组中搜索正反两面，不会改变哪些卡片到期需复习。");
         ZH.put("Open a .studybak file and review it before restoring a new copy.", "打开 .studybak 文件并检查，然后再恢复新副本。");
+        ZH.put(" in indexed files", "（已索引文件）");
+        ZH.put(" used  ·  ", " 已用  ·  ");
+        ZH.put(" available", " 可用");
+        ZH.put(" reserved by the system", " 由系统保留");
+        ZH.put("Internal storage", "内部存储");
+        ZH.put("Analysis", "分析");
+        ZH.put("Space on each volume. Open a volume to browse its folders.", "每个存储卷的空间。点开一个卷可浏览其中的文件夹。");
+        ZH.put("Space information unavailable", "空间信息不可用");
     }
 
     static String t(String text) {

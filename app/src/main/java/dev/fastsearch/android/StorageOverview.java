@@ -34,7 +34,7 @@ final class StorageOverview {
     private StorageOverview(Activity activity,List<Volume> volumes,Consumer<String> open){
         this.volumes=volumes;
         sheet=new AppSheet(activity,"Storage overview");
-        TextView description=sheet.text("Space on each volume. Open a volume to browse its folders.",13,sheet.theme.muted);
+        TextView description=sheet.text(I18n.t("Space on each volume. Open a volume to browse its folders."),13,sheet.theme.muted);
         description.setPadding(0,0,0,sheet.dp(14));
         sheet.content.addView(description);
         for(Volume volume:volumes){
@@ -98,8 +98,8 @@ final class StorageOverview {
                         long available=Math.max(0,Math.min(free,stats.getAvailableBytes()));
                         long used=total-free;
                         fill=(int)Math.round(1000.0*used/total);
-                        description=format.apply(used)+" used  ·  "+format.apply(available)+" available";
-                        if(free>available)description+="\n"+format.apply(free-available)+" reserved by the system";
+                        description=format.apply(used)+I18n.t(" used  ·  ")+format.apply(available)+I18n.t(" available");
+                        if(free>available)description+="\n"+format.apply(free-available)+I18n.t(" reserved by the system");
                     }
                 }catch(RuntimeException unavailable){/* Mounted volumes may be removed before StatFs runs. */}
                 String value=description;int progress=fill, position=i;

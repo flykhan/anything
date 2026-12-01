@@ -629,7 +629,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         });
         drawer.section("Views");
         drawer.action(I18n.t("Search"),R.drawable.ic_search,analysisResults==null&&(!isFolderView()||mapSearchResults),()->selectBrowseMode(0));
-        drawer.action(AnalysisResults.LABEL,R.drawable.ic_grid,analysisResults!=null,()->{
+        drawer.action(I18n.t(AnalysisResults.LABEL),R.drawable.ic_grid,analysisResults!=null,()->{
             if(analysisResults==null)analyzeCurrentResults(null);
         });
         drawer.action(I18n.t("Files"),R.drawable.ic_folder,isFileManager()&&!storageMap,()->selectBrowseMode(1));
@@ -642,7 +642,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         drawer.action(I18n.t("Cleaner"),R.drawable.ic_cleaner,false,()->showCleaner(CleanerSheet.Mode.TEMP_CACHE));
         drawer.action(I18n.t("Anything tools"),R.drawable.ic_options,false,this::showAnythingTools);
         drawer.action(I18n.t("Duplicate finder"),R.drawable.ic_copy,false,()->showCleaner(CleanerSheet.Mode.DUPLICATES));
-        addDrawerVolume(drawer,"Internal storage",internalStoragePath(),Environment.getExternalStorageDirectory().getAbsolutePath());
+        addDrawerVolume(drawer,I18n.t("Internal storage"),internalStoragePath(),Environment.getExternalStorageDirectory().getAbsolutePath());
         for(Map.Entry<String,String> volume:removableLocations().entrySet())addDrawerVolume(drawer,volume.getKey(),volume.getValue(),volume.getValue());
         if(index.isRootEnabled())drawer.action(I18n.t("Device root"),R.drawable.ic_root,"/".equals(folderScope),()->openDrawerFolder("/",true));
         drawer.section("Folders");
@@ -716,12 +716,12 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         container.addView(mark,new LinearLayout.LayoutParams(dp(24),dp(24)));
         LinearLayout labels=new LinearLayout(this);labels.setOrientation(LinearLayout.VERTICAL);
         labels.setPaddingRelative(dp(10),0,dp(8),0);
-        TextView name=tools.text(title,16,tools.theme.ink);
+        TextView name=tools.text(I18n.t(title),16,tools.theme.ink);
         name.setTypeface(getResources().getFont(R.font.inter_medium));
         labels.addView(name,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout.LayoutParams summary=new LinearLayout.LayoutParams(-1,-2);
         summary.topMargin=dp(2);
-        labels.addView(tools.text(description,13,tools.theme.muted),summary);
+        labels.addView(tools.text(I18n.t(description),13,tools.theme.muted),summary);
         labels.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         container.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         ImageView disclosure=new ImageView(this);
@@ -732,7 +732,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         disclosure.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         container.addView(disclosure,new LinearLayout.LayoutParams(dp(32),dp(32)));
         container.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        container.setContentDescription(title+". "+description);
+        container.setContentDescription(I18n.t(title)+". "+I18n.t(description));
         container.setFocusable(true);container.setOnClickListener(v->{tools.dismiss();action.run();});
         GroupedSurface.bind(container,tools.theme,edges,false);
         LinearLayout.LayoutParams placement=new LinearLayout.LayoutParams(-1,-2);placement.bottomMargin=dp(2);
@@ -755,7 +755,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         boolean ownedProbe=probeIndex==index&&!index.roots().isEmpty();
         String primary=ownedProbe?index.roots().get(0):internalStoragePath();
         String capacity=ownedProbe?primary:Environment.getExternalStorageDirectory().getAbsolutePath();
-        volumes.add(new StorageOverview.Volume("Internal storage",primary,capacity));
+        volumes.add(new StorageOverview.Volume(I18n.t("Internal storage"),primary,capacity));
         if(!ownedProbe){
             for(Map.Entry<String,String> volume:removableLocations().entrySet()){
                 volumes.add(new StorageOverview.Volume(volume.getKey(),volume.getValue(),volume.getValue()));
@@ -790,7 +790,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                 long total=fs.getTotalBytes(),free=Math.max(0,Math.min(total,fs.getAvailableBytes()));
                 if(total>0){
                     long used=total-free;percent=(int)Math.round(100.0*used/total);
-                    description=size(used)+" used  ·  "+size(free)+" available";
+                    description=size(used)+I18n.t(" used  ·  ")+size(free)+I18n.t(" available");
                 }
             }catch(RuntimeException unavailable){/* Some volumes are unavailable without a grant. */}
             String value=description;int capacity=percent;
@@ -1078,7 +1078,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         if(!isFolderView())return;
         if(searchRunning){folderOverview.setText(mapSearchResults?I18n.t("Mapping indexed results…"):I18n.t("Checking folder…"));return;}
         if(mapSearchResults){
-            String summary=size(mapTotalBytes)+" in indexed files";
+            String summary=size(mapTotalBytes)+I18n.t(" in indexed files");
             if(mapFolderCount!=0)summary+="  •  Folder sizes not included";
             if(mapAnalysis.largestFile!=null){
                 FileEntry largest=mapAnalysis.largestFile;
@@ -1123,7 +1123,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             if(path!=null)name="/".equals(path)?"Root":new File(path).getName();
         }
         if(name.length()>42)name=name.substring(0,42)+"…";
-        return name.isEmpty()?mode:mode+": "+name;
+        return name.isEmpty()?I18n.t(mode):I18n.t(mode)+": "+name;
     }
     private View windowsButton(){return findViewById(R.id.workspace_switcher);}
     private boolean analysisMayOpen(){
@@ -1857,7 +1857,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         displayFolderOverview();
         folderBar.setVisibility(isFolderView()||analysisResults!=null?View.VISIBLE:View.GONE);
         folderPath.setText(analysisResults!=null
-                ?AnalysisResults.LABEL+(analysisResults.fence!=null?I18n.t(" · Selected items"):"")
+                ?I18n.t(AnalysisResults.LABEL)+(analysisResults.fence!=null?I18n.t(" · Selected items"):"")
                         +(scoped?" · "+displayFolderPath(folderScope):analysisResults.fence==null?I18n.t(" · All files"):"")
                 :mapSearchResults?(scoped?I18n.t("Map results · ")+displayFolderPath(folderScope):I18n.t("Map results"))
                 :displayFolderPath(storageMap?mapScope():folderScope));

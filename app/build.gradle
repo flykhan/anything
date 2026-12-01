@@ -104,7 +104,9 @@ android {
         buildConfigField 'boolean', 'MODERN_ANKI_ENABLED', modernAnkiEnabled.toString()
         minSdk 26
         targetSdk 36
-        versionCode 7
+        // CI 构建用 run number 递增，这样 Obtainium 和系统都能看出是新版本
+        def ciRun = System.getenv('GITHUB_RUN_NUMBER')?.toInteger()
+        versionCode (ciRun != null ? 20000 + ciRun : 7)
         versionName '1.0.3'
         resValue 'string', 'app_name', appId.endsWith('.fresh') ? (appId.contains('.sms.') ? 'Anything SMS test' : 'Anything test') : 'Anything'
         testInstrumentationRunner 'dev.fastsearch.android.IndexProbe'

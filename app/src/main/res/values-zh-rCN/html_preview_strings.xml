@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="html_preview_preview">预览</string>
+    <string name="html_preview_show_preview">显示 HTML 预览</string>
+    <string name="html_preview_code">代码</string>
+    <string name="html_preview_show_code">显示 HTML 代码</string>
+    <string name="html_preview_options">选项</string>
+    <string name="html_preview_options_title">预览选项</string>
+    <string name="html_preview_show_options">HTML 预览选项</string>
+    <string name="html_preview_copy">复制</string>
+    <string name="html_preview_copy_desc">复制显示的 HTML 代码</string>
+    <string name="html_preview_viewport">视口</string>
+    <string name="html_preview_mobile">手机</string>
+    <string name="html_preview_mobile_desc">手机 HTML 布局</string>
+    <string name="html_preview_desktop">桌面</string>
+    <string name="html_preview_desktop_desc">桌面 HTML 布局</string>
+    <string name="html_preview_assets_enabled">此预览已启用文件夹资源。</string>
+    <string name="html_preview_assets_explain">允许使用此文件夹及其子文件夹中的本地样式、图片、字体和小型媒体。</string>
+    <string name="html_preview_assets_off">关闭文件夹资源</string>
+    <string name="html_preview_assets_on">使用文件夹资源</string>
+    <string name="html_preview_assets_desc">选择预览是否可以使用此文件夹中的资源</string>
+    <string name="html_preview_boundary">静态预览中网络、外部链接和脚本都保持关闭。</string>
+    <string name="html_preview_source_read_only">只读 HTML 源码</string>
+    <string name="html_preview_source_limited">受限源码预览</string>
+    <string name="html_preview_assets_count">已加载 %1$d 个文件夹资源</string>
+    <string name="html_preview_offline">离线预览</string>
+    <string name="html_preview_scripts_off">脚本已关闭</string>
+    <string name="html_preview_limited">预览受限</string>
+    <string name="html_preview_done">完成</string>
+</resources>

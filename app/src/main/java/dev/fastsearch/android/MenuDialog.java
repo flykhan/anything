@@ -181,7 +181,7 @@ final class MenuDialog extends Dialog {
         list.setVerticalScrollBarEnabled(false);
         // A ListView selector keeps drawing at the old position after the submenu replaces its items.
         list.setSelector(new ColorDrawable(Color.TRANSPARENT));list.setAdapter(adapter);content.addView(list);
-        empty=label(14);empty.setText("No actions available");empty.setTextColor(theme.muted);
+        empty=label(14);empty.setText(I18n.t("No actions available"));empty.setTextColor(theme.muted);
         empty.setPaddingRelative(dp(10),0,dp(10),0);
         content.addView(empty,new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,rowHeight));
         if(applyAction!=null){
@@ -313,7 +313,7 @@ final class MenuDialog extends Dialog {
         params.y=y-frame.top;params.width=width;params.height=WindowManager.LayoutParams.WRAP_CONTENT;getWindow().setAttributes(params);
     }
     private void render(){clearPick();boolean nested=levels.size()>1;header.setVisibility(nested||applyAction!=null?View.VISIBLE:View.GONE);back.setVisibility(nested?View.VISIBLE:View.GONE);
-        title.setText(titles.get(titles.size()-1));back.setContentDescription("Back to "+titles.get(Math.max(0,titles.size()-2)));
+        title.setText(titles.get(titles.size()-1));back.setContentDescription(I18n.t("Back to ")+titles.get(Math.max(0,titles.size()-2)));
         items.clear();Menu current=levels.get(levels.size()-1);for(int n=0;n<current.size();n++)if(current.getItem(n).isVisible())items.add(current.getItem(n));
         int space=Math.max(rowHeight,maxHeight-dp(10)-(nested||applyAction!=null?rowHeight:0)-(applyAction!=null?dp(48):0));
         list.setLayoutParams(new LinearLayout.LayoutParams(-1,Math.min(rowHeight*((items.size()+columns-1)/columns),space)));

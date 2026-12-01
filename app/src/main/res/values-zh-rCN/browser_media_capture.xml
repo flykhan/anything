@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_captured_playlist">HLS 视频 · 清晰度不可用</string>
+    <string name="browser_captured_adaptive">HLS 视频 · 自适应</string>
+    <string name="browser_captured_quality">HLS 视频 · %1$s</string>
+    <string name="browser_captured_subtitle">字幕 · %1$s</string>
+    <string name="browser_captured_subtitle_unnamed">字幕</string>
+    <string name="browser_captured_mp4_quality">MP4 视频 · %1$s</string>
+    <string name="browser_captured_mp4_duration">MP4 视频 · %1$s · %2$s 秒</string>
+    <string name="browser_captured_save_mp4">要保存 MP4 视频吗？</string>
+    <string name="browser_captured_save_action">保存 MP4</string>
+    <string name="browser_captured_unavailable">此媒体使用了 Anything 暂时无法保存的下载地址或格式。</string>
+</resources>

@@ -183,7 +183,7 @@ final class CloudDocuments {
 
     private static void pick(Activity owner,boolean folder){
         try{owner.startActivityForResult(picker(folder),folder?FOLDER_REQUEST:FILE_REQUEST);}
-        catch(ActivityNotFoundException unavailable){Toast.makeText(owner,"Android’s file picker is unavailable.",Toast.LENGTH_LONG).show();}
+        catch(ActivityNotFoundException unavailable){Toast.makeText(owner,I18n.t("Android’s file picker is unavailable."),Toast.LENGTH_LONG).show();}
     }
 
     static boolean accepted(Uri uri,int flags,boolean folder){
@@ -394,7 +394,7 @@ final class CloudDocuments {
         if(picker==null){toast("Trusted Android Files is unavailable. Nothing was saved.");return;}
         cancel();mutating=true;setControlsEnabled(false);
         localCopyPreviousStatus=status.getText().toString();
-        status.setText("Reading the selected provider file…");
+        status.setText(I18n.t("Reading the selected provider file…"));
         cancelCopy.setVisibility(View.VISIBLE);
         CancellationSignal ticket=new CancellationSignal();localCopySignal=ticket;
         Context app=activity.getApplicationContext();
@@ -404,7 +404,7 @@ final class CloudDocuments {
                 activity.runOnUiThread(()->{
                     if(!localCopyCurrent(ticket))return;
                     cancelCopy.setVisibility(View.GONE);
-                    localCopyBytes=snapshot;localCopySource=source;status.setText("Choose a new file in local Android Files.");
+                    localCopyBytes=snapshot;localCopySource=source;status.setText(I18n.t("Choose a new file in local Android Files."));
                     try{activity.startActivityForResult(picker,LOCAL_COPY_REQUEST);}
                     catch(RuntimeException unavailable){finishLocalCopy("Android Files could not open. Nothing was saved.",null);}
                 });
@@ -427,7 +427,7 @@ final class CloudDocuments {
         }
         Uri local=data.getData();int flags=data.getFlags();
         Context app=activity.getApplicationContext();
-        status.setText("Saving and verifying the new local copy…");
+        status.setText(I18n.t("Saving and verifying the new local copy…"));
         try{worker.execute(()->{
             try{
                 ConnectedLocalCopy.Receipt copy=ConnectedLocalCopy.save(app,source,local,flags,snapshot,ticket);
@@ -497,10 +497,10 @@ final class CloudDocuments {
         Item parent=currentFolder();Uri root=tree;
         if(closed||mutating||!sessionWrite||parent==null||!CloudDocumentActions.creatable(parent)
                 ||!CloudDocumentActions.editableText(source))return;
-        status.setText("Opening a read-only copy of the text…");
+        status.setText(I18n.t("Opening a read-only copy of the text…"));
         run(signal->{
             ProviderTextDraft draft=CloudDocumentActions.readText(activity.getApplicationContext(),root,parent.id,source,signal);
-            return ()->{status.setText(parent.name+"  ·  Edits allowed this session");showDraft(root,parent,source,draft);};
+            return ()->{status.setText(parent.name+I18n.t("  ·  Edits allowed this session"));showDraft(root,parent,source,draft);};
         });
     }
 
@@ -514,7 +514,7 @@ final class CloudDocuments {
                 |android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         body.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
         body.setMinLines(5);body.setMaxLines(12);
-        body.setHint("Plain text");body.setContentDescription("Revised text");
+        body.setHint(I18n.t("Plain text"));body.setContentDescription(I18n.t("Revised text"));
         body.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(ProviderTextDraft.MAX_BYTES)});
         body.setText(draft.text);
         AppSheet editor=prompt("Edit copy of "+source.name,"The original is read-only. Nothing is saved until you confirm a new copy.");
@@ -741,7 +741,7 @@ final class CloudDocuments {
     private interface Named {void accept(String name)throws IOException;}
     private void askName(String title,String message,String initial,String action,Named selected){
         if(closed||mutating)return;
-        EditText input=new EditText(activity);input.setSingleLine(true);input.setContentDescription("Name");input.setText(initial);
+        EditText input=new EditText(activity);input.setSingleLine(true);input.setContentDescription(I18n.t("Name"));input.setText(initial);
         input.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setSelectAllOnFocus(true);
         input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(120)});
@@ -830,14 +830,14 @@ final class CloudDocuments {
             catch(OperationCanceledException cancelled){return;}
             catch(IOException|RuntimeException unavailable){
                 done=()->{
-                    status.setText("Couldn’t read this location.");
+                    status.setText(I18n.t("Couldn’t read this location."));
                     if(tree!=null&&rows.getCount()==0)showEmpty("Folder unavailable",
                             "Check provider access, tap Refresh, or go Up.");
-                    else status.setText("Couldn’t read this location. Check provider access and try again.");
+                    else status.setText(I18n.t("Couldn’t read this location. Check provider access and try again."));
                 };
             }
             Runnable delivery=done;
             activity.runOnUiThread(()->{if(!closed&&ticket==sequence&&!activity.isDestroyed()){pending=null;delivery.run();}});
-        });}catch(RejectedExecutionException busy){if(!closed)status.setText("File browser busy. Tap Refresh.");}
+        });}catch(RejectedExecutionException busy){if(!closed)status.setText(I18n.t("File browser busy. Tap Refresh."));}
     }
 }

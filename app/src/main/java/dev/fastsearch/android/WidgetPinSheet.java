@@ -47,10 +47,10 @@ final class WidgetPinSheet {
         try{
             if(!activity.isFinishing()&&!activity.isDestroyed()&&supported(manager)
                     &&manager.requestPinAppWidget(new ComponentName(activity,provider),null,null)){
-                status.setText("Finish adding the widget in your launcher. If no prompt appears, use its Widgets picker. "+PICKER);
+                status.setText(I18n.t("Finish adding the widget in your launcher. If no prompt appears, use its Widgets picker. ")+PICKER);
                 return;
             }
         }catch(RuntimeException unavailable){ /* The launcher may reject requests while locked or restricted. */ }
-        status.setText("Your launcher did not accept the add request. "+PICKER);
+        status.setText(I18n.t("Your launcher did not accept the add request. ")+PICKER);
     }
 }

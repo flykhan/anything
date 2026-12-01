@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="battery_trend_waiting">正在等待实时电流读数</string>
+    <string name="battery_trend_unknown">本次会话中 Android 未报告电流读数</string>
+    <string name="battery_trend_range">实时电流：%1$s 至 %2$s（最近 %3$d 次读数）</string>
+</resources>

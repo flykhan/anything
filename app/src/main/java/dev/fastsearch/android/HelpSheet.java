@@ -151,12 +151,12 @@ final class HelpSheet {
         text.setPadding(sheet.dp(10), sheet.dp(4), sheet.dp(10), sheet.dp(12));
         body.addView(text, new LinearLayout.LayoutParams(-1, -2));
         text.setVisibility(View.GONE);
-        disclosure.setContentDescription(label + " Collapsed");
+        disclosure.setContentDescription(label + I18n.t(" Collapsed"));
         disclosure.setOnClickListener(v -> {
             boolean expand = text.getVisibility() != View.VISIBLE;
             text.setVisibility(expand ? View.VISIBLE : View.GONE);
             disclosure.setSelected(expand);
-            disclosure.setContentDescription(label + (expand ? " Expanded" : " Collapsed"));
+            disclosure.setContentDescription(label + (expand ? I18n.t(" Expanded") : I18n.t(" Collapsed")));
             disclosure.setCompoundDrawablesRelative(null, null, chevron(expand), null);
         });
     }
@@ -173,7 +173,7 @@ final class HelpSheet {
         paragraph("Include the steps, what you expected, and what happened instead. Use sample filenames and leave out private information.", false);
         if (description == null) {
             description = new EditText(activity);
-            description.setHint("Steps, expected result, and actual result");
+            description.setHint(I18n.t("Steps, expected result, and actual result"));
             description.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
                     | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
             description.setFilters(new InputFilter[]{new InputFilter.LengthFilter(SupportLog.DESCRIPTION_LIMIT)});
@@ -183,7 +183,7 @@ final class HelpSheet {
             description.setTextColor(sheet.theme.ink);
             description.setHintTextColor(sheet.theme.muted);
             include = new CheckBox(activity);
-            include.setText("Include optional diagnostics");
+            include.setText(I18n.t("Include optional diagnostics"));
             include.setTextColor(sheet.theme.ink);
             preview = sheet.text("", 13, sheet.theme.ink);
             preview.setTextIsSelectable(true);
@@ -268,16 +268,16 @@ final class HelpSheet {
             return;
         }
         FileIndex.State state = index.getState();
-        preview.setText(SupportLog.limitDiagnostics("Anything " + BuildConfig.VERSION_NAME + " (build " + BuildConfig.VERSION_CODE + ", "
-                + (BuildConfig.SMS_ENABLED ? "SMS edition" : "Standard edition") + ")\nAndroid "
-                + Build.VERSION.RELEASE + " (API " + Build.VERSION.SDK_INT + ")\nIndex mode: "
-                + (index.isRootEnabled() ? "Root folders" : "Shared storage")
-                + "\nShared-storage access: " + (FileIndex.hasAccess(activity) ? "granted" : "not granted")
-                + "\nIndex loaded: " + state.loaded + "; scanning: " + state.scanning
-                + "; error present: " + !state.error.isEmpty()
-                + "\nIndexed entries: " + state.entries.size() + "; watch requests: " + state.watchCount
-                + "; access errors: " + state.deniedDirectories + "\nLast scan duration (ms): "
-                + state.scanDurationMillis + "\n\nRecent app events (counters only):\n" + SupportLog.snapshot()
+        preview.setText(SupportLog.limitDiagnostics(I18n.t("Anything ") + BuildConfig.VERSION_NAME + I18n.t(" (build ") + BuildConfig.VERSION_CODE + ", "
+                + (BuildConfig.SMS_ENABLED ? I18n.t("SMS edition") : I18n.t("Standard edition")) + I18n.t(")\nAndroid ")
+                + Build.VERSION.RELEASE + I18n.t(" (API ") + Build.VERSION.SDK_INT + I18n.t(")\nIndex mode: ")
+                + (index.isRootEnabled() ? I18n.t("Root folders") : I18n.t("Shared storage"))
+                + I18n.t("\nShared-storage access: ") + (FileIndex.hasAccess(activity) ? "granted" : "not granted")
+                + I18n.t("\nIndex loaded: ") + state.loaded + I18n.t("; scanning: ") + state.scanning
+                + I18n.t("; error present: ") + !state.error.isEmpty()
+                + I18n.t("\nIndexed entries: ") + state.entries.size() + I18n.t("; watch requests: ") + state.watchCount
+                + I18n.t("; access errors: ") + state.deniedDirectories + I18n.t("\nLast scan duration (ms): ")
+                + state.scanDurationMillis + I18n.t("\n\nRecent app events (counters only):\n") + SupportLog.snapshot()
                 + "\n\n" + exitReasons()));
     }
 
@@ -307,7 +307,7 @@ final class HelpSheet {
     String checkedReport() {
         String text = description.getText().toString().trim();
         if (text.length() < 10) {
-            description.setError("Add at least 10 characters describing what happened");
+            description.setError(I18n.t("Add at least 10 characters describing what happened"));
             description.requestFocus();
             return null;
         }
@@ -320,7 +320,7 @@ final class HelpSheet {
         try {
             activity.startActivity(emailIntent(report));
         } catch (ActivityNotFoundException | SecurityException unavailable) {
-            Toast.makeText(activity, "Couldn’t open an email draft. Try the web form or copy the report.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, I18n.t("Couldn’t open an email draft. Try the web form or copy the report."), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -334,16 +334,16 @@ final class HelpSheet {
         if (report == null || !copy(report)) return;
         try {
             activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(FORM)));
-            Toast.makeText(activity, "Paste the report into the form message, then review before sending.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, I18n.t("Paste the report into the form message, then review before sending."), Toast.LENGTH_LONG).show();
         } catch (ActivityNotFoundException | SecurityException unavailable) {
-            Toast.makeText(activity, "Couldn’t open the web form. The report is still copied.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, I18n.t("Couldn’t open the web form. The report is still copied."), Toast.LENGTH_LONG).show();
         }
     }
 
     private boolean copy(String report) {
         ClipboardManager clipboard = activity.getSystemService(ClipboardManager.class);
         if (clipboard == null) {
-            Toast.makeText(activity, "Couldn’t copy the report. Try opening an email draft.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, I18n.t("Couldn’t copy the report. Try opening an email draft."), Toast.LENGTH_LONG).show();
             return false;
         }
         ClipData clip = ClipData.newPlainText(SUBJECT, report);
@@ -353,10 +353,10 @@ final class HelpSheet {
         try {
             clipboard.setPrimaryClip(clip);
         } catch (RuntimeException unavailable) {
-            Toast.makeText(activity, "Couldn’t copy the report. Try opening an email draft.", Toast.LENGTH_LONG).show();
+            Toast.makeText(activity, I18n.t("Couldn’t copy the report. Try opening an email draft."), Toast.LENGTH_LONG).show();
             return false;
         }
-        Toast.makeText(activity, "Report copied", Toast.LENGTH_SHORT).show();
+        Toast.makeText(activity, I18n.t("Report copied"), Toast.LENGTH_SHORT).show();
         return true;
     }
 }

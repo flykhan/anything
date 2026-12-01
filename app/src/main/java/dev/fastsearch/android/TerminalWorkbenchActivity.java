@@ -43,7 +43,7 @@ public final class TerminalWorkbenchActivity extends Activity {
         LinearLayout pad=ui.section(body);
         pad.addView(ui.heading("Local command pad",16));
         ui.add(pad,label("Type or paste a small built-in program. Supports echo, printf, variables, true, false, set, sleep and exit only. No Android shell, root, file access or network.",13,theme.muted),4,8);
-        typed=new EditText(this);typed.setHint("Type built-in commands");typed.setContentDescription("Local command pad source, not executed until reviewed");
+        typed=new EditText(this);typed.setHint(I18n.t("Type built-in commands"));typed.setContentDescription(I18n.t("Local command pad source, not executed until reviewed"));
         typed.setSaveEnabled(false);typed.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
 
         typed.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -87,21 +87,21 @@ public final class TerminalWorkbenchActivity extends Activity {
     private void fillExample(){
         if(!foreground||closed||pending!=null||prompt!=null||typed.length()!=0)return;
         typed.setText("echo Hello from Anything");
-        status.setText("Example loaded. Review it before running.");
+        status.setText(I18n.t("Example loaded. Review it before running."));
     }
 
     private void handoff(){
         if(!foreground||pending!=null||prompt!=null)return;
         ComponentName pinned=TerminalHandoff.target(this);
-        if(pinned==null){status.setText("Termux is not installed or available in this Android profile. No app was opened.");return;}
-        prompt=new AlertDialog.Builder(this).setTitle("Open Termux separately?")
-                .setMessage("Opens Termux in its own task. Anything sends no command, draft, file or permission. Termux controls its own startup and any permissions or root approval.")
-                .setNegativeButton("Cancel",null).setPositiveButton("Open Termux",(d,w)->{
+        if(pinned==null){status.setText(I18n.t("Termux is not installed or available in this Android profile. No app was opened."));return;}
+        prompt=new AlertDialog.Builder(this).setTitle(I18n.t("Open Termux separately?"))
+                .setMessage(I18n.t("Opens Termux in its own task. Anything sends no command, draft, file or permission. Termux controls its own startup and any permissions or root approval."))
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Open Termux"),(d,w)->{
                     if(!foreground||closed||isFinishing())return;
                     Intent launch=pinned.equals(TerminalHandoff.target(this))?TerminalHandoff.launchIntent(pinned):null;
-                    if(launch==null){status.setText("The Termux launcher changed. Open it again from the button.");return;}
+                    if(launch==null){status.setText(I18n.t("The Termux launcher changed. Open it again from the button.")I18n.t("The Termux launcher changed. Open it again from the button."));return;}
                     try{startActivity(launch);}
-                    catch(RuntimeException unavailable){status.setText("Android could not open Termux. No command was sent.");}
+                    catch(RuntimeException unavailable){status.setText(I18n.t("Android could not open Termux. No command was sent.")I18n.t("Android could not open Termux. No command was sent."));}
                 }).create();
         prompt.setOnDismissListener(d->prompt=null);ui.showConfirmation(prompt);
     }
@@ -110,14 +110,14 @@ public final class TerminalWorkbenchActivity extends Activity {
         String source=typed.getText().toString().replace("\r\n","\n");
         LocalScript.Program accepted;
         try{accepted=LocalScript.compile(source);}
-        catch(LocalScript.Unsupported unsupported){status.setText("Not run. "+unsupported.getMessage());return;}
-        if(accepted.commands()==0){status.setText("Enter at least one supported command.");return;}
+        catch(LocalScript.Unsupported unsupported){status.setText(I18n.t("Not run. ")+unsupported.getMessage());return;}
+        if(accepted.commands()==0){status.setText(I18n.t("Enter at least one supported command."));return;}
         LinearLayout review=ui.column();review.setPadding(dp(14),dp(4),dp(14),dp(10));
         review.addView(label("Run this exact in-memory draft once? No shell, files, root or network.",14,theme.muted));
         TextView listing=label(source,14,theme.ink);listing.setTypeface(Typeface.MONOSPACE);review.addView(listing);
         ScrollView content=new ScrollView(this);content.addView(review);
-        prompt=new AlertDialog.Builder(this).setTitle("Review built-ins").setView(content)
-                .setNegativeButton("Cancel",null).setPositiveButton("Run reviewed commands",(d,w)->{
+        prompt=new AlertDialog.Builder(this).setTitle(I18n.t("Review built-ins")).setView(content)
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Run reviewed commands"),(d,w)->{
                     if(foreground&&!closed&&!isFinishing()&&pending==null&&source.equals(typed.getText().toString().replace("\r\n","\n")))
                         run(accepted);
                 }).create();
@@ -125,15 +125,15 @@ public final class TerminalWorkbenchActivity extends Activity {
     }
     private void run(LocalScript.Program accepted){
         AtomicBoolean token=new AtomicBoolean();pending=token;
-        showOutput(null);status.setText("Running reviewed built-ins…");enable();
+        showOutput(null);status.setText(I18n.t("Running reviewed built-ins…"));enable();
         worker.execute(()->{
             LocalScript.Result result=accepted.run(token::get);
             runOnUiThread(()->{
                 if(closed||pending!=token)return;
                 pending=null;
                 if(!foreground)return;
-                status.setText(token.get()?"Run canceled.":result.status==LocalScript.Status.EXITED?
-                        "Finished · Exit "+result.exitCode:result.message);
+                status.setText(token.get()?I18n.t("Run canceled."):result.status==LocalScript.Status.EXITED?
+                        I18n.t("Finished · Exit ")+result.exitCode:result.message);
                 showOutput(token.get()?null:result.output);
                 enable();
             });
@@ -141,11 +141,11 @@ public final class TerminalWorkbenchActivity extends Activity {
     }
     private void cancelWork(){
         AtomicBoolean active=pending;
-        if(active!=null){active.set(true);status.setText("Canceling the run…");}
+        if(active!=null){active.set(true);status.setText(I18n.t("Canceling the run…"));}
         enable();
     }
     private void showOutput(String result){
-        output.setText(result==null?"":result.isEmpty()?"No output.":result);
+        output.setText(result==null?"":result.isEmpty()?I18n.t("No output."):result);
         boolean displayed=result!=null;
         outputPanel.setVisibility(displayed?View.VISIBLE:View.GONE);
         jump.setVisibility(displayed?View.VISIBLE:View.GONE);
@@ -162,7 +162,7 @@ public final class TerminalWorkbenchActivity extends Activity {
     @Override protected void onPause(){
         foreground=false;
         if(prompt!=null)prompt.dismiss();
-        if(pending!=null){pending.set(true);pending=null;showOutput(null);status.setText("Run canceled when this screen left the foreground.");}
+        if(pending!=null){pending.set(true);pending=null;showOutput(null);status.setText(I18n.t("Run canceled when this screen left the foreground."));}
         enable();super.onPause();
     }
     @Override protected void onDestroy(){closed=true;worker.shutdownNow();super.onDestroy();}

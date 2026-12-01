@@ -47,7 +47,7 @@ final class ToolScreenStyle {
     ImageButton back(Runnable action){
         ImageButton button=new ImageButton(context);
         button.setImageResource(R.drawable.ic_back);button.setImageTintList(ColorStateList.valueOf(theme.ink));
-        button.setContentDescription("Back");button.setBackground(ripple(null,24));button.setPadding(dp(12),dp(12),dp(12),dp(12));
+        button.setContentDescription(I18n.t("Back"));button.setBackground(ripple(null,24));button.setPadding(dp(12),dp(12),dp(12),dp(12));
         button.setOnClickListener(v->action.run());return button;
     }
     Button button(String label,boolean primary,Runnable action){

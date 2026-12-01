@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_bytes_title">比较字节</string>
+    <string name="compare_bytes_reading">正在比较两个文件…</string>
+    <string name="compare_bytes_scope">只读，仅限可本地访问的文件，每个最大 128 MiB。第一个字节位于偏移 0。</string>
+    <string name="compare_bytes_cancel">取消</string>
+    <string name="compare_bytes_done">完成</string>
+    <string name="compare_bytes_limit">每个文件必须不超过 128 MiB，两个文件都未改动。</string>
+    <string name="compare_bytes_changed">比较期间文件发生变更，请重新选择两个文件。</string>
+    <string name="compare_bytes_unavailable">无法读取两个文件。请选择两个 Anything 无需 root 即可打开的本地普通文件。</string>
+    <string name="compare_bytes_identical">逐字节完全相同。</string>
+    <string name="compare_bytes_difference">首个差异位于字节偏移 %1$s（%2$s）。</string>
+    <string name="compare_bytes_ended">文件 %1$s 在字节偏移 %2$s（%3$s）处结束，此前字节一致。</string>
+    <string name="compare_bytes_fingerprints">A · SHA-256\n%1$s\n\nB · SHA-256\n%2$s</string>
+</resources>

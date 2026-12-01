@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="audio_join_title">合并音频片段</string>
+    <string name="audio_join_intro">在新的 M4A 中依次播放两个片段，两个原文件都不会被改动。</string>
+    <string name="audio_join_searching">正在查找 M4A 文件…</string>
+    <string name="audio_join_empty">请把另一个 M4A 移动或复制到此文件夹，然后重新打开「合并音频片段」。</string>
+    <string name="audio_join_choose">选择第二个播放的 M4A。</string>
+    <string name="audio_join_selected">第二段片段：%1$s</string>
+    <string name="audio_join_cancel">取消</string>
+    <string name="audio_join_review">审核合并</string>
+    <string name="audio_join_change">更换片段</string>
+    <string name="audio_join_save">保存副本</string>
+    <string name="audio_join_done">完成</string>
+    <string name="audio_join_checking">正在检查两个音频片段…</string>
+    <string name="audio_join_order">1. %1$s\n2. %2$s\n\n共 %3$s。在不重新编码的情况下保存在原文件旁，不会复制标签和封面图。</string>
+    <string name="audio_join_copying">正在复制并校验已编码音频…</string>
+    <string name="audio_join_saved">已在未重新编码的情况下保存。\n%1$s</string>
+    <string name="audio_join_canceling">正在取消…</string>
+    <string name="audio_join_finishing">正在完成保存…</string>
+    <string name="audio_join_canceled">合并已取消，未保存副本。</string>
+    <string name="audio_join_folder_error">无法读取此音频文件夹。</string>
+    <string name="audio_join_verify_error">无法校验这些 AAC 片段，两个文件都未改动。</string>
+    <string name="audio_join_save_error">无法保存合并后的副本，原文件都未被替换。</string>
+    <string name="audio_join_busy">文件访问繁忙，请重试。</string>
+    <string name="audio_join_mismatch">请选择两个参数一致的单轨 AAC-LC M4A：44.1 或 48 kHz，单声道或双声道。带有时间编辑或编码器延迟的文件无法在不重新编码的情况下合并。</string>
+    <string name="audio_join_packet_count">本次合并需要 1 到 200,000 个 AAC 数据包。</string>
+    <string name="audio_join_timing">某个音频片段存在间隙、非零起点或不完整的末尾 AAC 数据包。</string>
+    <string name="audio_join_unverified">无法校验合并后的音频，未保存副本。</string>
+</resources>

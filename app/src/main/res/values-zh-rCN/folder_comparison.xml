@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="compare_folders_title">比较文件夹</string>
+    <string name="compare_folders_running">正在比较所选文件夹…</string>
+    <string name="compare_folders_limits">只读。精确匹配名称并检查文件内容。添加或删除的文件夹只计一次。</string>
+    <string name="compare_folders_match">比较的条目之间没有差异。</string>
+    <string name="compare_folders_summary">%1$d 项新增 · %2$d 项删除 · %3$d 项变更</string>
+    <string name="compare_folders_skipped">已排除 %1$d 个链接、特殊条目或跨卷挂载点。</string>
+    <string name="compare_folders_truncated">显示 %1$d 项差异，共 %2$d 项。</string>
+    <string name="compare_folders_added">新增文件</string>
+    <string name="compare_folders_removed">已删除文件</string>
+    <string name="compare_folders_added_folder">新增文件夹</string>
+    <string name="compare_folders_removed_folder">已删除文件夹</string>
+    <string name="compare_folders_type">变更 · 文件或文件夹类型</string>
+    <string name="compare_folders_content">变更 · 文件内容</string>
+    <string name="compare_folders_scope">请选择可访问共享存储中的两个子文件夹。不支持整个磁盘、链接和受限的 Android 文件夹。</string>
+    <string name="compare_folders_overlap">请选择两个不同的文件夹，两者不能互相包含。</string>
+    <string name="compare_folders_changed">比较期间文件夹或文件发生变更，请重新选择两个文件夹。</string>
+    <string name="compare_folders_entry_limit">比较在 4096 个条目处停止，请选择更小的文件夹。</string>
+    <string name="compare_folders_depth_limit">比较在 16 层嵌套处停止，请选择更接近目标文件的文件夹。</string>
+    <string name="compare_folders_byte_limit">检查到 256 MiB 文件内容后停止比较，请选择更小的文件夹。</string>
+    <string name="compare_folders_time_limit">比较达到时间上限，请选择更小的文件夹重试。</string>
+    <string name="compare_folders_inaccessible">两个文件夹都必须无需 root 即可本地读取，未返回比较结果。</string>
+    <string name="compare_folders_busy">上一次比较尚未结束，请重试。</string>
+</resources>

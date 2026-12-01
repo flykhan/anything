@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_download_channel">浏览器下载</string>
+    <string name="browser_download_pause">暂停</string>
+    <string name="browser_download_resume">继续</string>
+    <string name="browser_download_refresh">刷新链接</string>
+    <string name="browser_download_cancel">取消</string>
+    <string name="browser_download_unavailable">此下载已不再有效。</string>
+    <string name="browser_download_refresh_prompt">请重新播放媒体并选择其下载项以刷新链接。</string>
+    <string name="browser_download_use_link">使用刷新后的链接</string>
+    <string name="browser_download_refresh_failed">请选择与暂停时相同格式和清晰度的内容。</string>
+    <string name="browser_download_service_failed">无法启动浏览器下载服务。</string>
+</resources>

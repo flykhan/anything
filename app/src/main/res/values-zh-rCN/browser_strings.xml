@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="browser_reveal_controls">%1$s · 显示控件</string>
+    <string name="browser_reveal_controls_accessibility">显示 %1$s 的浏览器控件</string>
+    <string name="browser_fullscreen_origin">HTTPS · %1$s</string>
+    <string name="browser_fullscreen_exit">退出全屏</string>
+    <string name="browser_fullscreen_assist">全屏辅助</string>
+    <string name="browser_fullscreen_assist_hint">请在 15 秒内在播放器中启用全屏，以便审核它的请求。</string>
+    <string name="browser_fullscreen_assist_cancel">取消辅助</string>
+    <string name="browser_fullscreen_review_title">允许全屏吗？</string>
+    <string name="browser_fullscreen_review_text">此页面请求进入全屏。退出后网站名称仍然可见。</string>
+    <string name="browser_fullscreen_review_allow">进入全屏</string>
+</resources>

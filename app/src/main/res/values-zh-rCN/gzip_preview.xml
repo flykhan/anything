@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gzip_preview_contains">GZIP 压缩文件 · %1$s</string>
+    <string name="gzip_preview_hint">无需解压即可预览该文件。此查看器仅支持单个 GZIP 成员。</string>
+    <string name="gzip_preview_open">预览压缩文件</string>
+    <string name="gzip_preview_limit">此预览支持解压前后各 32 MiB 以内。</string>
+    <string name="gzip_preview_header">GZIP 文件头无效或过大，未打开预览。</string>
+    <string name="gzip_preview_checksum">GZIP 校验和不匹配，未打开预览。</string>
+    <string name="gzip_preview_trailer">该 GZIP 文件已损坏、包含多个成员或有额外数据，未打开预览。</string>
+    <string name="gzip_preview_unsupported">压缩预览不支持此文件类型。</string>
+</resources>

@@ -64,7 +64,7 @@ final class MediaAppendSheet {
                 main.post(()->{
                     if(!sheet.isShowing())return;
                     progress.setVisibility(View.GONE);
-                    if(files.isEmpty()){status.setText("No other MP4 or M4V clips in this folder.");return;}
+                    if(files.isEmpty()){status.setText(I18n.t("No other MP4 or M4V clips in this folder."));return;}
                     pick(files);
                 });
             }catch(Exception failure){report(failure,"Couldn’t read this video folder.");}
@@ -72,7 +72,7 @@ final class MediaAppendSheet {
     }
 
     private void pick(List<String> files){
-        status.setText("Both clips must be matching H.264 video without audio.");
+        status.setText(I18n.t("Both clips must be matching H.264 video without audio."));
         for(String path:files){
             Button row=new Button(sheet.getContext(),null,android.R.attr.borderlessButtonStyle);
             row.setText(ZipDirectory.safeLabel(new File(path).getName()));row.setTextColor(sheet.theme.ink);
@@ -84,7 +84,7 @@ final class MediaAppendSheet {
                     View item=choices.getChildAt(i);item.setActivated(item==row);
                     item.setBackground(AppSheet.shape(item==row?sheet.theme.selected:sheet.theme.chrome,sheet.dp(10)));
                 }
-                status.setText("Second clip: "+ZipDirectory.safeLabel(new File(path).getName()));
+                status.setText(I18n.t("Second clip: ")+ZipDirectory.safeLabel(new File(path).getName()));
             });choices.addView(row,new LinearLayout.LayoutParams(-1,sheet.dp(48)));
         }
     }
@@ -92,7 +92,7 @@ final class MediaAppendSheet {
     private void review(){
         String second=selected;
         if(second==null)return;
-        setBusy(true);status.setText("Checking the frame timing and encoded video…");
+        setBusy(true);status.setText(I18n.t("Checking the frame timing and encoded video…"));
         submit(()->{
             try{
                 MediaClipAppend.Plan ready=MediaClipAppend.prepare(first,identity,second);
@@ -101,12 +101,12 @@ final class MediaAppendSheet {
                     setBusy(false);plan=ready;choices.setVisibility(View.GONE);
                     status.setText("1. "+ZipDirectory.safeLabel(new File(first).getName())
                             +"\n2. "+ZipDirectory.safeLabel(new File(second).getName())
-                            +"\n\n"+MediaEditSheet.time(ready.duration())+" total. Save a new copy beside the originals without re-encoding.");
-                    action.setText("Save copy");
+                            +"\n\n"+MediaEditSheet.time(ready.duration())+I18n.t(" total. Save a new copy beside the originals without re-encoding."));
+                    action.setText(I18n.t("Save copy"));
                     Button back=sheet.action("Change clip",false,false,null);
                     back.setOnClickListener(v->{
                         sheet.actions.removeView(back);plan=null;choices.setVisibility(View.VISIBLE);
-                        action.setText("Review join");status.setText("Choose a different second clip.");
+                        action.setText(I18n.t("Review join"));status.setText(I18n.t("Choose a different second clip."));
                     });
                 });
             }catch(Exception failure){report(failure,"Couldn’t verify this pair of clips. Neither file changed.");}
@@ -118,7 +118,7 @@ final class MediaAppendSheet {
         if(ready==null)return;
         saving=true;setBusy(true);sheet.setCancelable(false);sheet.setCanceledOnTouchOutside(false);
         for(int i=0;i<sheet.actions.getChildCount();i++)sheet.actions.getChildAt(i).setEnabled(false);
-        status.setText("Copying and verifying the encoded frames…");
+        status.setText(I18n.t("Copying and verifying the encoded frames…"));
         submit(()->{
             try{
                 String output=MediaLosslessTrim.exportAppend(app,ready);
@@ -127,7 +127,7 @@ final class MediaAppendSheet {
                     saving=false;
                     if(!sheet.isShowing())return;
                     progress.setVisibility(View.GONE);
-                    status.setText("Saved without re-encoding.\n"+ZipDirectory.safeLabel(new File(output).getName()));
+                    status.setText(I18n.t("Saved without re-encoding.\n")+ZipDirectory.safeLabel(new File(output).getName()));
                     sheet.actions.removeAllViews();sheet.action("Done",true,false,null);sheet.setCancelable(true);
                 });
             }catch(Exception failure){report(failure,"Couldn’t save a joined copy. Neither original was replaced.");}

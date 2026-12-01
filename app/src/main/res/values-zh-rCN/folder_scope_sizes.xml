@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="folder_scope_title">选择扫描文件夹</string>
+    <string name="folder_scope_sort">排序</string>
+    <string name="folder_scope_sort_title">文件夹排序</string>
+    <string name="folder_scope_sort_description">排序文件夹，%1$s</string>
+    <string name="folder_scope_size_pending">大小待计算</string>
+    <string name="folder_scope_size_unknown">大小未知</string>
+    <string name="folder_scope_size_indexed">已索引 %1$s</string>
+    <string name="folder_scope_size_partial">已索引 %1$s 以上</string>
+</resources>

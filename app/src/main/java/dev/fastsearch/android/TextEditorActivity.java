@@ -86,7 +86,7 @@ public final class TextEditorActivity extends Activity {
         ImageButton back=new ImageButton(this);
         back.setImageResource(R.drawable.ic_back);back.setColorFilter(theme.ink);
         back.setBackgroundResource(android.R.drawable.list_selector_background);
-        back.setContentDescription("Back to preview");back.setOnClickListener(v->closeEditor());
+        back.setContentDescription(I18n.t("Back to preview"));back.setOnClickListener(v->closeEditor());
         heading.addView(back,new LinearLayout.LayoutParams(dp(48),dp(48)));
         LinearLayout label=new LinearLayout(this);label.setOrientation(LinearLayout.VERTICAL);
         TextView title=label("Edit text",16,theme.ink);title.setTypeface(getResources().getFont(R.font.inter_semibold));
@@ -95,7 +95,7 @@ public final class TextEditorActivity extends Activity {
         filename.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         label.addView(title);label.addView(filename);
         heading.addView(label,new LinearLayout.LayoutParams(0,-2,1));
-        save=new Button(this);save.setAllCaps(false);save.setText("Save copy");save.setEnabled(false);
+        save=new Button(this);save.setAllCaps(false);save.setText(I18n.t("Save copy"));save.setEnabled(false);
         save.setTextColor(theme.accent);save.setPadding(dp(12),0,dp(12),0);
         save.setBackground(AppSheet.shape(theme.selected,dp(12)));
         save.setOnClickListener(v->pickDestination());
@@ -104,7 +104,7 @@ public final class TextEditorActivity extends Activity {
         View divider=new View(this);divider.setBackgroundColor(theme.line);
         column.addView(divider,new LinearLayout.LayoutParams(-1,dp(1)));
         edit=new EditText(this);edit.setSaveEnabled(false);edit.setEnabled(false);
-        edit.setContentDescription("File contents");edit.setTextSize(15);edit.setTextColor(theme.ink);
+        edit.setContentDescription(I18n.t("File contents"));edit.setTextSize(15);edit.setTextColor(theme.ink);
         edit.setGravity(Gravity.TOP|Gravity.START);edit.setBackgroundColor(theme.surface);
         edit.setPadding(dp(16),dp(12),dp(16),dp(12));edit.setLineSpacing(dp(2),1);
         edit.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -169,7 +169,7 @@ public final class TextEditorActivity extends Activity {
                     });
                 }
             }catch(Exception failure){runOnUiThread(()->{if(!closed)status.setText(message(failure,
-                    "Could not open this text file. The original was not changed."));});}
+                    I18n.t("Could not open this text file. The original was not changed.")));});}
         });
     }
 
@@ -184,10 +184,10 @@ public final class TextEditorActivity extends Activity {
     private void pickDestination(){
         if(document==null||picking||saving)return;
         Intent picker=SmaliDocumentExport.localPicker(this,TextEditDocument.suggestedName(name));
-        if(picker==null){status.setText("A supported local Files or Downloads picker is not available.");return;}
+        if(picker==null){status.setText(I18n.t("A supported local Files or Downloads picker is not available."));return;}
         // Validate the entire draft before requesting an empty document.
         String draft=edit.getText().toString();TextEditDocument encoding=document;
-        saving=true;edit.setEnabled(false);save.setEnabled(false);status.setText("Checking edited text…");
+        saving=true;edit.setEnabled(false);save.setEnabled(false);status.setText(I18n.t("Checking edited text…"));
         io.execute(()->{
             try{
                 encoding.encode(draft);
@@ -196,7 +196,7 @@ public final class TextEditorActivity extends Activity {
                     saving=false;picking=true;showEditing();
                     try{startActivityForResult(picker,CREATE_COPY);}
                     catch(RuntimeException unavailable){
-                        picking=false;showEditing();status.setText("The local file picker could not open.");
+                        picking=false;showEditing();status.setText(I18n.t("The local file picker could not open."));
                     }
                 });
             }catch(Exception failure){saveFailed(failure);}
@@ -216,7 +216,7 @@ public final class TextEditorActivity extends Activity {
     private void saveCopy(Uri selected){
         TextEditDocument encoding=document;String draft=edit.getText().toString();
         long device=sourceDevice,inode=sourceInode;Context app=getApplicationContext();
-        saving=true;edit.setEnabled(false);save.setEnabled(false);status.setText("Saving copy…");
+        saving=true;edit.setEnabled(false);save.setEnabled(false);status.setText(I18n.t("Saving copy…"));
         io.execute(()->{
             try{
                 byte[] bytes=encoding.encode(draft);
@@ -234,7 +234,7 @@ public final class TextEditorActivity extends Activity {
                 }
                 runOnUiThread(()->{
                     if(closed)return;
-                    savedText=draft;saving=false;showEditing();status.setText("Saved copy: "+destinationName);
+                    savedText=draft;saving=false;showEditing();status.setText(I18n.t("Saved copy: ")+destinationName);
                 });
             }catch(Exception failure){saveFailed(failure);}
         });
@@ -265,7 +265,7 @@ public final class TextEditorActivity extends Activity {
     private void saveFailed(Exception failure){runOnUiThread(()->{
         if(closed)return;
         saving=false;picking=false;showEditing();
-        status.setText(message(failure,"Could not save the copy. The original was not changed."));
+        status.setText(message(failure,I18n.t("Could not save the copy. The original was not changed.")));
     });}
 
     private static String message(Exception failure,String fallback){
@@ -303,8 +303,8 @@ public final class TextEditorActivity extends Activity {
     private void closeEditor(){
         if(saving||picking)return;
         if(!hasUnsavedEdits()){finish();return;}
-        new AlertDialog.Builder(this).setTitle("Discard edits?").setMessage("The original file has not changed.")
-                .setNegativeButton("Keep editing",null).setPositiveButton("Discard",(dialog,which)->finish()).show();
+        new AlertDialog.Builder(this).setTitle(I18n.t("Discard edits?")).setMessage(I18n.t("The original file has not changed."))
+                .setNegativeButton(I18n.t("Keep editing"),null).setPositiveButton(I18n.t("Discard"),(dialog,which)->finish()).show();
     }
 
     private boolean hasUnsavedEdits(){

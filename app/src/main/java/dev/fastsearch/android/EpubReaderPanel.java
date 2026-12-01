@@ -73,10 +73,10 @@ final class EpubReaderPanel extends LinearLayout {
         LinearLayout dock=new LinearLayout(owner);dock.setGravity(Gravity.CENTER_VERTICAL);
         dock.setPadding(dp(6),0,dp(6),dp(4));
         Button back=button("Previous",()->jump.accept(page.index-1));back.setEnabled(page.index>0);
-        back.setContentDescription("Previous chapter");
-        Button contents=button("Contents",this::contents);contents.setContentDescription("Chapter contents");
+        back.setContentDescription(I18n.t("Previous chapter"));
+        Button contents=button("Contents",this::contents);contents.setContentDescription(I18n.t("Chapter contents"));
         Button next=button("Next",()->jump.accept(page.index+1));next.setEnabled(page.index+1<page.chapters.size());
-        next.setContentDescription("Next chapter");
+        next.setContentDescription(I18n.t("Next chapter"));
         dock.addView(back,new LayoutParams(0,dp(50),1));dock.addView(contents,new LayoutParams(0,dp(50),1));
         dock.addView(next,new LayoutParams(0,dp(50),1));addView(dock,new LayoutParams(-1,-2));
         Button style=button("Reading appearance",this::style);addView(style,new LayoutParams(-1,dp(48)));
@@ -113,7 +113,7 @@ final class EpubReaderPanel extends LinearLayout {
                 row.setMinHeight(dp(52));row.setPadding(dp(16),dp(8),dp(16),dp(8));row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
                 String title=page.chapters.get(i).title;
                 row.setText((i==page.index?"✓  ":"")+title);
-                row.setContentDescription("Chapter "+(i+1)+", "+title+(i==page.index?", current chapter":""));
+                row.setContentDescription(I18n.t("Chapter ")+(i+1)+", "+title+(i==page.index?I18n.t(", current chapter"):""));
                 return row;
             }
         });

@@ -375,7 +375,7 @@ public final class ToolInputPicker extends Activity {
         toolbar.addView(button("Locations",this::locations),new LinearLayout.LayoutParams(dp(97),dp(48)));
         panel.addView(toolbar);
         search=new EditText(this);search.setSingleLine();search.setTextColor(theme.ink);search.setHintTextColor(theme.muted);
-        search.setHint("Search files");search.setTextSize(14);
+        search.setHint(I18n.t("Search files"));search.setTextSize(14);
         search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
         search.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(8192)});
         search.setOnEditorActionListener((view,action,event)->{
@@ -417,7 +417,7 @@ public final class ToolInputPicker extends Activity {
         if(offerAndroidFiles){
             androidFiles=button("Android Files",this::requestAndroidFiles);
             androidFiles.setId(R.id.tool_picker_android_files);
-            androidFiles.setContentDescription("Choose from Android Files");
+            androidFiles.setContentDescription(I18n.t("Choose from Android Files"));
             androidFiles.setTextColor(theme.accent);
         }
         root.addActions(confirm,androidFiles,theme.chrome);
@@ -427,9 +427,9 @@ public final class ToolInputPicker extends Activity {
     private void requestAndroidFiles(){
         if(!offerAndroidFiles||picking||closed||isFinishing())return;
         if(selected.isEmpty()){handOff();return;}
-        showOptions(new android.app.AlertDialog.Builder(this).setTitle("Switch to Android Files?")
-                .setMessage("Your current selection will be cleared. Files already added to the draft won’t change.")
-                .setNegativeButton("Keep choosing",null).setPositiveButton("Switch",(d,w)->handOff()));
+        showOptions(new android.app.AlertDialog.Builder(this).setTitle(I18n.t("Switch to Android Files?"))
+                .setMessage(I18n.t("Your current selection will be cleared. Files already added to the draft won’t change."))
+                .setNegativeButton(I18n.t("Keep choosing"),null).setPositiveButton(I18n.t("Switch"),(d,w)->handOff()));
     }
     private void handOff(){
         setResult(REQUEST_ANDROID_FILES);finish();
@@ -446,7 +446,7 @@ public final class ToolInputPicker extends Activity {
         final boolean everywhere=allStorage;
         String root=rootFor(roots,next);
         if(!everywhere&&root==null){showLocations();return;}
-        breadcrumb.setText(everywhere?"All accessible shared storage":describe(roots,next));
+        breadcrumb.setText(everywhere?I18n.t("All accessible shared storage"):describe(roots,next));
         final String queryText=search.getText().toString().trim();
         lastQuery=queryText;
         final ToolPickerResults.Sort order=ordering;
@@ -454,7 +454,7 @@ public final class ToolInputPicker extends Activity {
         final Map<String,String> mounted=roots;
         SearchQuery.Options flags=new SearchQuery.Options();
         flags.matchCase=matchCase;flags.wholeWord=wholeWord;flags.matchPath=matchPath;flags.regex=regex;flags.tolerateTypos=typos;
-        status.setText(everywhere?"Searching shared storage…":"Opening folder…");
+        status.setText(everywhere?I18n.t("Searching shared storage…"):I18n.t("Opening folder…"));
         loading=io.submit(()->{
             ToolPickerResults found=null;
             boolean limitedWalk=false;
@@ -511,13 +511,13 @@ public final class ToolInputPicker extends Activity {
     }
     private static String appendHint(String prior,String detail){return prior.isEmpty()?detail:prior+" "+detail;}
     private void syncControls(){
-        scope.setText(allStorage?"All storage":"This folder");
-        scope.setContentDescription(allStorage?"Search scope: all accessible shared storage":"Search scope: this folder");
-        search.setHint(allStorage?"Search shared storage":"Search this folder");
-        filters.setText(fileType.isEmpty()?"Filters":"."+fileType.toUpperCase(Locale.ROOT));
-        filters.setContentDescription(fileType.isEmpty()?"Search filters":"Search filters: "+fileType.toUpperCase(Locale.ROOT));
-        sort.setText(ordering==ToolPickerResults.Sort.NAME?"Sort":ordering==ToolPickerResults.Sort.MODIFIED?"Newest":"Largest");
-        sort.setContentDescription("Sort: "+ordering.label);
+        scope.setText(allStorage?I18n.t("All storage"):I18n.t("This folder"));
+        scope.setContentDescription(allStorage?I18n.t("Search scope: all accessible shared storage"):I18n.t("Search scope: this folder"));
+        search.setHint(allStorage?I18n.t("Search shared storage"):I18n.t("Search this folder"));
+        filters.setText(fileType.isEmpty()?I18n.t("Filters"):"."+fileType.toUpperCase(Locale.ROOT));
+        filters.setContentDescription(fileType.isEmpty()?I18n.t("Search filters"):I18n.t("Search filters: ")+fileType.toUpperCase(Locale.ROOT));
+        sort.setText(ordering==ToolPickerResults.Sort.NAME?I18n.t("Sort"):ordering==ToolPickerResults.Sort.MODIFIED?I18n.t("Newest"):I18n.t("Largest"));
+        sort.setContentDescription(I18n.t("Sort: ")+ordering.label);
     }
     private void openSort(){
         if(picking||filterSheet!=null)return;
@@ -571,10 +571,10 @@ public final class ToolInputPicker extends Activity {
             labels[i]=choices[i].toUpperCase(Locale.ROOT);
             if(choices[i].equals(fileType))checked=i;
         }
-        showOptions(new android.app.AlertDialog.Builder(this).setTitle("Compatible file type")
+        showOptions(new android.app.AlertDialog.Builder(this).setTitle(I18n.t("Compatible file type"))
                 .setSingleChoiceItems(labels,checked,(dialog,which)->{
                     fileType=which==0?"":choices[which];dialog.dismiss();load(folder,false);
-                }).setNegativeButton("Cancel",null));
+                }).setNegativeButton(I18n.t("Cancel"),null));
     }
     private void showOptions(android.app.AlertDialog.Builder builder){
         if(optionsDialog!=null||closed)return;
@@ -590,9 +590,9 @@ public final class ToolInputPicker extends Activity {
             Selection item=shown.get(i);
             names[i]=item.name+"\n"+describe(roots,new File(item.path).getParent());keep[i]=true;
         }
-        showOptions(new android.app.AlertDialog.Builder(this).setTitle("Review selected files")
+        showOptions(new android.app.AlertDialog.Builder(this).setTitle(I18n.t("Review selected files"))
                 .setMultiChoiceItems(names,keep,(dialog,which,checked)->keep[which]=checked)
-                .setNegativeButton("Cancel",null).setPositiveButton("Apply selection",(dialog,which)->{
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Apply selection"),(dialog,which)->{
                     for(int i=0;i<keep.length;i++)if(!keep[i])selected.remove(shown.get(i).path);
                     updateSelection();
                 }));
@@ -600,7 +600,7 @@ public final class ToolInputPicker extends Activity {
     private void confirmSelection(){
         if(selected.isEmpty()||picking||closed)return;
         ArrayList<Selection> requested=new ArrayList<>(selected.values());
-        picking=true;updateSelection();status.setText("Verifying your selection…");
+        picking=true;updateSelection();status.setText(I18n.t("Verifying your selection…"));
         io.submit(()->{
             ArrayList<Selection> accepted=new ArrayList<>();
             ArrayList<String> revoked=new ArrayList<>();
@@ -615,13 +615,13 @@ public final class ToolInputPicker extends Activity {
                 if(revoked.isEmpty()){setResult(RESULT_OK,result(accepted));finish();return;}
                 for(String file:revoked)selected.remove(file);
                 updateSelection();
-                status.setText(revoked.size()==1?"One selected file changed or is no longer readable. Check your selection."
-                        :revoked.size()+" selected files changed or are no longer readable. Check your selection.");
+                status.setText(revoked.size()==1?I18n.t("One selected file changed or is no longer readable. Check your selection.")
+                        :revoked.size()+I18n.t(" selected files changed or are no longer readable. Check your selection."));
             });
         });
     }
     private void showLocations(){
-        folder=null;navigating=false;breadcrumb.setText("Locations");
+        folder=null;navigating=false;breadcrumb.setText(I18n.t("Locations"));
         for(Map.Entry<String,String> volume:roots.entrySet())visible.add(new Row(volume.getKey(),volume.getValue(),true));
         String primary=primary();
         if(roots.containsKey(primary)){
@@ -630,7 +630,7 @@ public final class ToolInputPicker extends Activity {
             visible.add(new Row(primary+"/"+Environment.DIRECTORY_DCIM,"Camera",true));
             visible.add(new Row(primary+"/"+Environment.DIRECTORY_DOCUMENTS,"Documents",true));
         }
-        adapter.notifyDataSetChanged();status.setText(visible.isEmpty()?"No shared storage is available.":"Choose a location.");
+        adapter.notifyDataSetChanged();status.setText(visible.isEmpty()?I18n.t("No shared storage is available."):I18n.t("Choose a location."));
     }
     private void locations(){allStorage=false;load(null,true);}
     private void up(){
@@ -658,8 +658,8 @@ public final class ToolInputPicker extends Activity {
         if(navigating||picking||closed)return;
         if(row.folder){allStorage=false;load(row.path,true);return;}
         if(selected.remove(row.path)!=null){updateSelection();status.setText("");return;}
-        if(selected.size()>=limit&&limit>1){status.setText("Selection limit reached. Remove a file before choosing another.");return;}
-        picking=true;updateSelection();status.setText("Checking this file…");
+        if(selected.size()>=limit&&limit>1){status.setText(I18n.t("Selection limit reached. Remove a file before choosing another."));return;}
+        picking=true;updateSelection();status.setText(I18n.t("Checking this file…"));
         io.submit(()->{
             Selection accepted=null;
             try{accepted=capture(this,row.path,profile,null);}catch(Exception rejected){/* Show one stable inline error. */}
@@ -667,8 +667,8 @@ public final class ToolInputPicker extends Activity {
             runOnUiThread(()->{
                 if(closed)return;
                 picking=false;
-                if(answer==null)status.setText(offerAndroidFiles?"Can’t read this file. Choose another file or try Android Files."
-                        :"Can’t read this file. Choose another file.");
+                if(answer==null)status.setText(offerAndroidFiles?I18n.t("Can’t read this file. Choose another file or try Android Files.")
+                        :I18n.t("Can’t read this file. Choose another file."));
                 else{if(limit==1)selected.clear();selected.put(answer.path,answer);status.setText("");}
                 updateSelection();
                 if(!search.getText().toString().trim().equals(lastQuery))load(folder,false);
@@ -679,8 +679,8 @@ public final class ToolInputPicker extends Activity {
         confirm.setEnabled(!picking&&!selected.isEmpty());confirm.setAlpha(confirm.isEnabled()?1f:.52f);
         if(androidFiles!=null)androidFiles.setEnabled(!picking);
         scope.setEnabled(!picking);filters.setEnabled(!picking);sort.setEnabled(!picking);
-        confirm.setText(selected.isEmpty()?(limit==1?"Use file":"Use selected files")
-                :selected.size()==1?"Use 1 file":"Use "+selected.size()+" files");
+        confirm.setText(selected.isEmpty()?(limit==1?I18n.t("Use file"):I18n.t("Use selected files"))
+                :selected.size()==1?I18n.t("Use 1 file"):I18n.t("Use ")+selected.size()+I18n.t(" files"));
         adapter.notifyDataSetChanged();
     }
     @Override protected void onDestroy(){
@@ -760,7 +760,7 @@ public final class ToolInputPicker extends Activity {
                 titles.addView(path);view.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
             }
             TextView indicator=text(row.folder?"›":checked?"✓":"",20,theme.accent);view.addView(indicator);
-            view.setContentDescription(row.label+(row.detail==null?"":", "+row.detail)+(row.folder?", folder":checked?", selected":""));
+            view.setContentDescription(row.label+(row.detail==null?"":", "+row.detail)+(row.folder?I18n.t(", folder"):checked?I18n.t(", selected"):""));
             view.setSelected(checked);GroupedSurface.bind(view,theme,GroupedSurface.SINGLE,checked);return view;
         }
     }

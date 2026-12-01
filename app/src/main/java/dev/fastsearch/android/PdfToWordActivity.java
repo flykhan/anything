@@ -97,7 +97,7 @@ public final class PdfToWordActivity extends Activity {
         LinearLayout header=ui.header(root,ui.back(this::closeTool),ui.title("PDF to Word",20));
         android.widget.ImageButton info=new android.widget.ImageButton(this);
         info.setImageResource(R.drawable.ic_more);info.setImageTintList(android.content.res.ColorStateList.valueOf(theme.ink));
-        info.setContentDescription("PDF options");
+        info.setContentDescription(I18n.t("PDF options"));
         android.util.TypedValue ripple=new android.util.TypedValue();
         if(getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless,ripple,true))
             info.setBackgroundResource(ripple.resourceId);
@@ -116,7 +116,7 @@ public final class PdfToWordActivity extends Activity {
         next=button("Next",()->{if(draft!=null&&page+1<draft.pages.size()){page++;showPage(true);}});
         pageLabel=ui.title("",14);pageLabel.setGravity(android.view.Gravity.CENTER);
         ui.weight(nav,previous);ui.weight(nav,pageLabel);ui.weight(nav,next);ui.add(reviewControls,nav,8);
-        heading=new CheckBox(this);heading.setText("Use this page’s first line as a heading");heading.setTextColor(theme.ink);
+        heading=new CheckBox(this);heading.setText(I18n.t("Use this page’s first line as a heading"));heading.setTextColor(theme.ink);
         heading.setMinHeight(dp(48));
         heading.setOnClickListener(v->{if(draft!=null){headings[page]=heading.isChecked();showPage(false);}});
         ui.add(reviewControls,heading,6);ui.add(content,reviewControls,0);
@@ -280,7 +280,7 @@ public final class PdfToWordActivity extends Activity {
         EditText input=new EditText(this);input.setSingleLine(true);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(24)});
-        input.setHint("Page or range");input.setContentDescription("Page or range");
+        input.setHint(I18n.t("Page or range"));input.setContentDescription(I18n.t("Page or range"));
         input.setText(range!=null&&(!ocr||range.count()<=PdfOcrPlan.MAX_PAGES)?range.inputLabel()
                 :!ocr&&sourcePages<=PdfSelectableText.MAX_PAGES&&sourcePages>1?"1-"+sourcePages:"1");
         input.selectAll();fields.addView(input);
@@ -291,12 +291,12 @@ public final class PdfToWordActivity extends Activity {
             for(int i=0;i<labels.length;i++)labels[i]=languages[i].label;
             android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
             adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-            language.setAdapter(adapter);language.setMinimumHeight(dp(48));language.setContentDescription("Recognition language");
+            language.setAdapter(adapter);language.setMinimumHeight(dp(48));language.setContentDescription(I18n.t("Recognition language"));
             fields.addView(text("Recognition language",14,theme.ink));fields.addView(language);
             fields.addView(text("Runs on this device. Review text for mistakes before saving.",13,theme.muted));
         }
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(ocr?"Recognize scanned text":"Choose PDF pages").setView(fields)
-                .setNegativeButton("Cancel",null).setPositiveButton(ocr?"Recognize pages":"Review pages",null).create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(ocr?I18n.t("Recognize scanned text"):I18n.t("Choose PDF pages")).setView(fields)
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(ocr?I18n.t("Recognize pages"):I18n.t("Review pages"),null).create();
         pageDialog=dialog;
         dialog.setOnDismissListener(d->{if(pageDialog==dialog)pageDialog=null;});
         dialog.show();
@@ -465,16 +465,16 @@ public final class PdfToWordActivity extends Activity {
         input.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(PdfSelectableText.MAX_CHARS+1)});
-        input.setContentDescription("Word page text");
+        input.setContentDescription(I18n.t("Word page text"));
         input.setSaveEnabled(false);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
                 |android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         input.setText(PdfTextDocx.pageText(draft,at));input.setSelection(0);fields.addView(input);
         AlertDialog.Builder builder=new AlertDialog.Builder(this)
-                .setTitle("Edit text for PDF page "+(range.first+at)).setView(fields)
-                .setNegativeButton("Cancel",null).setPositiveButton("Apply to draft",null);
-        if(draft.pages.get(at)!=originalDraft.pages.get(at))builder.setNeutralButton("Restore extracted",null);
+                .setTitle(I18n.t("Edit text for PDF page ")+(range.first+at)).setView(fields)
+                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Apply to draft"),null);
+        if(draft.pages.get(at)!=originalDraft.pages.get(at))builder.setNeutralButton(I18n.t("Restore extracted"),null);
         AlertDialog dialog=builder.create();editDialog=dialog;
         dialog.setOnDismissListener(d->{if(editDialog==dialog)editDialog=null;});
         dialog.show();input.requestFocus();
@@ -538,7 +538,7 @@ public final class PdfToWordActivity extends Activity {
     private void confirmDiscard(String title,String message,String positive,Runnable go){
         if(discardDialog!=null)return;
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle(title).setMessage(message)
-                .setNegativeButton("Keep editing",null).setPositiveButton(positive,(d,w)->go.run()).create();
+                .setNegativeButton(I18n.t("Keep editing"),null).setPositiveButton(positive,(d,w)->go.run()).create();
         discardDialog=dialog;dialog.setOnDismissListener(d->{if(discardDialog==dialog)discardDialog=null;});dialog.show();
     }
     @android.annotation.SuppressLint("GestureBackNavigation")
@@ -580,10 +580,10 @@ public final class PdfToWordActivity extends Activity {
     private void showPage(boolean resetScroll){
         if(draft==null){pageLabel.setText("");preview.setText("");refresh();return;}
         List<PdfTextDocx.Paragraph> paragraphs=PdfTextDocx.withFirstLinesAsHeadings(draft,headings).pages.get(page);
-        pageLabel.setText("PDF page "+(range.first+page)+" of "+range.total);
+        pageLabel.setText(I18n.t("PDF page ")+(range.first+page)+I18n.t(" of ")+range.total);
         previewFile.setText(sourceName==null?"":sourceName);
         previewFile.setVisibility(sourceName==null?View.GONE:View.VISIBLE);
-        if(paragraphs.isEmpty())preview.setText(ocrDraft?"No readable text was recognized on this page.":"No selectable text on this page.");
+        if(paragraphs.isEmpty())preview.setText(ocrDraft?I18n.t("No readable text was recognized on this page."):I18n.t("No selectable text on this page."));
         else{
             SpannableStringBuilder text=new SpannableStringBuilder();
             for(PdfTextDocx.Paragraph paragraph:paragraphs){
@@ -612,25 +612,25 @@ public final class PdfToWordActivity extends Activity {
         ocrCancel.setEnabled(recognition!=null&&!recognition.canceled());
         openCopy.setVisibility(verified!=null&&!busy?View.VISIBLE:View.GONE);
         openCopy.setText(draft!=lastSavedDraft||!java.util.Arrays.equals(headings,lastSavedHeadings)
-                ?"Preview last saved Word copy":"Preview saved Word copy");
+                ?I18n.t("Preview last saved Word copy"):I18n.t("Preview saved Word copy"));
         empty.setVisibility(ready?View.GONE:View.VISIBLE);
         previewPanel.setVisibility(ready?View.VISIBLE:View.GONE);
         reviewControls.setVisibility(ready?View.VISIBLE:View.GONE);
         reviewActions.setVisibility(ready?View.VISIBLE:View.GONE);
-        emptyTitle.setText(!supported?"Word conversion is unavailable":sourcePages>0?"Choose pages to review":"Make an editable Word copy");
-        emptyText.setText(!supported?(!PdfOcrRaster.supported()?"PDF viewing still works. "+PdfOcrRaster.UNSUPPORTED
-                    :"This device can view PDFs, but it has neither the PDF text system feature nor offline OCR.")
-                :sourcePages>0?(sourceName==null?"":sourceName+"\n")+(textLayer?(scans?"Choose pages or recognize scanned text.":"Choose pages to review selectable text.")
-                    :"Use Recognize scanned text to choose up to 5 pages.")+" Nothing has been converted or saved."
-                :"Choose a local PDF up to 16 MiB. "+(textLayer?(scans?"Review selectable text or recognize a scan.":"Review selectable text.")
-                    :"Recognize English or Bengali text offline."));
-        select.setText(sourcePages>0?"Choose another PDF":"Choose local PDF");
+        emptyTitle.setText(!supported?I18n.t("Word conversion is unavailable"):sourcePages>0?I18n.t("Choose pages to review"):I18n.t("Make an editable Word copy"));
+        emptyText.setText(!supported?(!PdfOcrRaster.supported()?I18n.t("PDF viewing still works. ")+PdfOcrRaster.UNSUPPORTED
+                    :I18n.t("This device can view PDFs, but it has neither the PDF text system feature nor offline OCR."))
+                :sourcePages>0?(sourceName==null?"":sourceName+"\n")+(textLayer?(scans?I18n.t("Choose pages or recognize scanned text."):I18n.t("Choose pages to review selectable text."))
+                    :I18n.t("Use Recognize scanned text to choose up to 5 pages."))+I18n.t(" Nothing has been converted or saved.")
+                :I18n.t("Choose a local PDF up to 16 MiB. ")+(textLayer?(scans?I18n.t("Review selectable text or recognize a scan."):I18n.t("Review selectable text."))
+                    :I18n.t("Recognize English or Bengali text offline.")));
+        select.setText(sourcePages>0?I18n.t("Choose another PDF"):I18n.t("Choose local PDF"));
         rangeButton.setVisibility(sourcePages>0&&textLayer?View.VISIBLE:View.GONE);
         save.setVisibility(ready?View.VISIBLE:View.GONE);
         study.setEnabled(!busy&&hasText);edit.setEnabled(!busy&&ready);
         select.setEnabled(!busy&&supported);save.setEnabled(!busy&&ready);
-        rangeButton.setEnabled(!busy&&sourcePages>0);rangeButton.setText(range==null?"Page range":
-                (range.count()==1?"Page ":"Pages ")+range.inputLabel());
+        rangeButton.setEnabled(!busy&&sourcePages>0);rangeButton.setText(range==null?I18n.t("Page range"):
+                (range.count()==1?I18n.t("Page "):I18n.t("Pages "))+range.inputLabel());
         previous.setEnabled(!busy&&ready&&page>0);next.setEnabled(!busy&&ready&&page+1<draft.pages.size());
         heading.setEnabled(!busy&&hasText&&!draft.pages.get(page).get(0).heading);
     }

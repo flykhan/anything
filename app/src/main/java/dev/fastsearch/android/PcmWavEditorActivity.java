@@ -70,7 +70,7 @@ public final class PcmWavEditorActivity extends Activity {
             PcmWavDocuments.Source loaded=PcmWavDocuments.primary(app,launch.getData(),
                     launch.getStringExtra("path"),launch.getBooleanExtra("root",false),
                     name,identity,workspace,cancel);
-            return ()->{first=loaded;render();status.setText("Ready. The original is read-only.");};
+            return ()->{first=loaded;render();status.setText(I18n.t("Ready. The original is read-only."));};
         });
     }
 
@@ -122,8 +122,8 @@ public final class PcmWavEditorActivity extends Activity {
     private void render(){
         options.removeAllViews();primary=secondary=choose=null;start=end=null;balance=null;
         if(first==null){updateControls();return;}
-        description.setText(PcmWavEditorPlan.end(first.layout)+" s  •  "+first.layout.rate+" Hz  •  "
-                +first.layout.bits+"-bit "+(first.layout.channels==1?"mono":"stereo")+"  •  PCM WAV");
+        description.setText(PcmWavEditorPlan.end(first.layout)+" s  •  "+first.layout.rate+I18n.t(" Hz  •  ")
+                +first.layout.bits+I18n.t("-bit ")+(first.layout.channels==1?"mono":"stereo")+I18n.t("  •  PCM WAV"));
         if(mode==TRIM){
             start=timeInput("Start (seconds)","0");end=timeInput("End (seconds)",PcmWavEditorPlan.end(first.layout));
             primary=option("Save trimmed copy",v->prepare(0));
@@ -141,7 +141,7 @@ public final class PcmWavEditorActivity extends Activity {
                 options.addView(text("Both tracks start together. The shorter one falls silent. Balance controls how much of each track is heard.",13,theme.muted));
                 TextView weights=text(balanceLabel(),14,theme.ink);options.addView(weights);
                 balance=new android.widget.SeekBar(this);balance.setMax(100);balance.setProgress(firstPercent);
-                balance.setContentDescription("First WAV level in percent");
+                balance.setContentDescription(I18n.t("First WAV level in percent"));
                 balance.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener(){
                     @Override public void onProgressChanged(android.widget.SeekBar bar,int progress,boolean fromUser){
                         firstPercent=progress;weights.setText(balanceLabel());
@@ -188,7 +188,7 @@ public final class PcmWavEditorActivity extends Activity {
     private void confirmConversion(){
         if(busy||first==null)return;
         if(!PcmAacEncoder.supports(first.layout)){
-            status.setText("AAC needs 44.1 or 48 kHz, 8- or 16-bit mono/stereo PCM, from one AAC frame to 10 minutes.");
+            status.setText(I18n.t("AAC needs 44.1 or 48 kHz, 8- or 16-bit mono/stereo PCM, from one AAC frame to 10 minutes."));
             return;
         }
         AppSheet disclosure=new AppSheet(this,"Convert to AAC (M4A)");
@@ -202,7 +202,7 @@ public final class PcmWavEditorActivity extends Activity {
         if(busy||first==null)return;
         PcmWavDocuments.Source source=first;
         Intent destination=SmaliDocumentExport.localPicker(this,name.substring(0,name.length()-4)+".m4a","audio/mp4");
-        if(destination==null){status.setText("The local Files picker is not available.");return;}
+        if(destination==null){status.setText(I18n.t("The local Files picker is not available."));return;}
         runTask("Converting and verifying AAC…",()->{
             staged=PcmAacEncoder.encode(source.file,workspace);
             return ()->picker(destination,SAVE_WAV);
@@ -212,7 +212,7 @@ public final class PcmWavEditorActivity extends Activity {
     private void pickSecond(){
         if(busy)return;
         Intent picker=PcmWavDocuments.inputPicker(this);
-        if(picker==null){status.setText("The local Files picker is not available.");return;}
+        if(picker==null){status.setText(I18n.t("The local Files picker is not available."));return;}
         picker(picker,PICK_WAV);
     }
 
@@ -223,7 +223,7 @@ public final class PcmWavEditorActivity extends Activity {
         PcmWavDocuments.Source a=first,b=second;
         String suffix=selectedMode==MIX?"mixed":selectedMode==MERGE?"merged":selectedMode==TRIM?"trimmed":"part "+(part+1);
         Intent picker=SmaliDocumentExport.localPicker(this,name.substring(0,name.length()-4)+" - "+suffix+".wav");
-        if(picker==null){status.setText("The local Files picker is not available.");return;}
+        if(picker==null){status.setText(I18n.t("The local Files picker is not available."));return;}
         runTask("Preparing and checking the new WAV…",()->{
             if(selectedMode==MIX){
                 if(b==null||!a.layout.compatible(b.layout))throw new IOException("Choose a second WAV with the same audio settings.");
@@ -246,11 +246,11 @@ public final class PcmWavEditorActivity extends Activity {
     }
 
     private void picker(Intent intent,int request){
-        busy=true;updateControls();status.setText(request==PICK_WAV?"Choose an existing local WAV.":"Choose a location for the audio copy.");
+        busy=true;updateControls();status.setText(request==PICK_WAV?I18n.t("Choose an existing local WAV."):I18n.t("Choose a location for the audio copy."));
         try{startActivityForResult(intent,request);}
         catch(RuntimeException unavailable){
             if(request==SAVE_WAV)discardStage();
-            busy=false;updateControls();status.setText("The local Files picker could not open.");
+            busy=false;updateControls();status.setText(I18n.t("The local Files picker could not open."));
         }
     }
 
@@ -261,7 +261,7 @@ public final class PcmWavEditorActivity extends Activity {
         Uri item=data==null?null:data.getData();
         if(result!=RESULT_OK||item==null){
             if(request==SAVE_WAV)discardStage();
-            status.setText("Canceled. Originals were not changed.");return;
+            status.setText(I18n.t("Canceled. Originals were not changed."));return;
         }
         Context app=getApplicationContext();
         if(request==PICK_WAV){
@@ -269,18 +269,18 @@ public final class PcmWavEditorActivity extends Activity {
                 PcmWavDocuments.Source loaded=PcmWavDocuments.added(app,item,workspace,cancel);
                 if(second!=null)second.file.delete();
                 return ()->{second=loaded;render();status.setText(first.layout.compatible(second.layout)
-                        ?(mode==MIX?"Matching WAVs. Set the mix balance.":"Matching WAVs. Ready to merge."):"WAV settings do not match. Choose a different second file.");};
+                        ?(mode==MIX?I18n.t("Matching WAVs. Set the mix balance."):I18n.t("Matching WAVs. Ready to merge.")):I18n.t("WAV settings do not match. Choose a different second file."));};
             });
         }else{
             File output=staged;
             staged=null;
-            if(output==null){status.setText("The copy expired. Try exporting again.");return;}
+            if(output==null){status.setText(I18n.t("The copy expired. Try exporting again."));return;}
             String other=second==null?null:second.name;
             boolean aac=output.getName().endsWith(".m4a");
             runTask("Saving and verifying the audio copy…",()->{
                 try{
                     String saved=PcmWavDocuments.publish(app,item,output,name,other,aac);
-                    return ()->status.setText("Saved and verified: "+saved);
+                    return ()->status.setText(I18n.t("Saved and verified: ")+saved);
                 }catch(Exception failure){
                     throw new IOException(message(failure,"The audio copy could not be saved.")
                             +" Originals were not changed. Check the chosen copy if it was created.",failure);
@@ -300,7 +300,7 @@ public final class PcmWavEditorActivity extends Activity {
         active=worker.submit(()->{
             Runnable result;
             try{result=work.run();}
-            catch(Exception failure){result=()->status.setText(message(failure,"The WAV operation could not finish."));}
+            catch(Exception failure){result=()->status.setText(message(failure,I18n.t("The WAV operation could not finish.")));}
             Runnable deliver=result;
             runOnUiThread(()->{if(closed||isFinishing())return;busy=false;updateControls();deliver.run();});
         });

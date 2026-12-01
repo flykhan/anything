@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_updates_check_play">请在 Google Play 中检查此版本的更新。</string>
+    <string name="app_updates_preview_only">请使用匹配的预览版进行更新。公开 APK 不是此版本的升级包。</string>
+    <string name="app_updates_same_source">请从安装此版本时使用的同一来源更新。</string>
+    <string name="app_updates_checking_github">正在检查 GitHub…</string>
+    <string name="app_updates_github_failed">无法检查 GitHub。请稍后重试或打开发布页面。</string>
+    <string name="app_updates_ready">有可用更新：%1$s\n请在 Android 安装程序中打开该 APK，不要先卸载。</string>
+    <string name="app_updates_no_edition_apk">新版本：%1$s。此版本没有列出 APK。</string>
+    <string name="app_updates_verify_manually">最新版本：%1$s。无法为当前版本校验此更新，请查看 GitHub 发布页。</string>
+    <string name="app_updates_current">GitHub 上没有更新的版本。\n最新版本：%1$s</string>
+</resources>

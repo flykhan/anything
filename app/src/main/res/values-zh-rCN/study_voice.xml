@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="study_voice_front">听写正面</string>
+    <string name="study_voice_back">听写背面</string>
+    <string name="study_voice_done">停止录音</string>
+    <string name="study_voice_cancel">取消听写</string>
+    <string name="study_voice_allow_mic">允许使用麦克风</string>
+    <string name="study_voice_review_field">审核听写文字</string>
+    <string name="study_voice_append">添加到此面</string>
+    <string name="study_voice_discard">丢弃草稿</string>
+    <string name="study_voice_cannot_append">请输入能放进此面的短草稿。</string>
+    <string name="study_voice_appended">已添加到编辑器，点保存即可保留卡片。</string>
+    <string name="study_voice_checking">正在检查已安装的离线语言，麦克风已关闭。</string>
+    <string name="study_voice_permission_note">请允许使用麦克风，然后再次点「听写」。授权不会开始录音。</string>
+    <string name="study_voice_mic_opening">正在打开麦克风…</string>
+    <string name="study_voice_listening">正在本机聆听…</string>
+    <string name="study_voice_finishing">正在结束听写…</string>
+    <string name="study_voice_review">请审核草稿。尚未添加或保存任何内容。</string>
+    <string name="study_voice_missing">本机未安装此语言的离线听写包，你仍可手动输入。</string>
+    <string name="study_voice_unavailable">此设备不支持离线听写，你仍可手动输入。</string>
+    <string name="study_voice_busy">听写前请先停止音频播放。</string>
+    <string name="study_voice_no_words">未识别到文字，请重试或手动输入。</string>
+    <string name="study_voice_bad_draft">没有可用的草稿，请说短一些或手动输入。</string>
+    <string name="study_voice_hint">听写使用已安装的离线语言，添加前请审核草稿。</string>
+    <string name="study_voice_language_title">听写语言</string>
+    <string name="study_voice_language">语言：%1$s</string>
+    <string name="study_voice_english">英语（美国）</string>
+    <string name="study_voice_bengali">孟加拉语（孟加拉国）</string>
+</resources>

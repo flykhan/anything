@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="analysis_switch_to_root">切回 root 以重新打开这些结果</string>
+    <string name="analysis_switch_to_shared">切回共享存储以重新打开这些结果</string>
+    <string name="analysis_needs_file_access">允许访问文件以使用分析功能</string>
+    <string name="analysis_allow_file_access">允许访问文件</string>
+    <string name="analysis_no_matching_files">没有匹配的文件</string>
+</resources>

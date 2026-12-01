@@ -43,7 +43,7 @@ final class DeviceDetails {
                 || (result.domain == DeviceSearch.SMS && BuildConfig.SMS_ENABLED && DeviceSearch.hasSms(activity))) {
             return new DeviceDetails(activity, result, closed).show();
         }
-        Toast.makeText(activity, "Access is not enabled", Toast.LENGTH_SHORT).show();
+        Toast.makeText(activity, I18n.t("Access is not enabled"), Toast.LENGTH_SHORT).show();
         return null;
     }
 
@@ -110,7 +110,7 @@ final class DeviceDetails {
         button.setAllCaps(false);
         button.setText(title);
         button.setTextColor(sheet.theme.ink);
-        button.setContentDescription(title + " messages");
+        button.setContentDescription(title + I18n.t(" messages"));
         button.setOnClickListener(v -> loadThread(direction));
         sheet.actions.addView(button, new LinearLayout.LayoutParams(0, sheet.dp(48), 1));
         button.setEnabled(false);
@@ -167,7 +167,7 @@ final class DeviceDetails {
         if (!DeviceSearch.hasContacts(activity) || result.uri == null) return;
         try { activity.startActivity(new Intent(Intent.ACTION_VIEW, result.uri)); }
         catch (RuntimeException unavailable) {
-            Toast.makeText(activity, "No contacts app available", Toast.LENGTH_SHORT).show();
+            Toast.makeText(activity, I18n.t("No contacts app available"), Toast.LENGTH_SHORT).show();
         }
     }
 

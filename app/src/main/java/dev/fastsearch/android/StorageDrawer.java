@@ -41,7 +41,7 @@ final class StorageDrawer extends Dialog {
         if(Build.VERSION.SDK_INT>=28)title.setAccessibilityHeading(true);
         heading.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
         ImageButton close=new ImageButton(activity);close.setImageResource(R.drawable.ic_close);
-        close.setImageTintList(ColorStateList.valueOf(theme.muted));close.setContentDescription("Close sidebar");
+        close.setImageTintList(ColorStateList.valueOf(theme.muted));close.setContentDescription(I18n.t("Close sidebar"));
         close.setPadding(dp(13),dp(13),dp(13),dp(13));close.setBackground(ripple(Color.TRANSPARENT));
         close.setOnClickListener(view->dismiss());heading.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));
         panel.addView(heading,new LinearLayout.LayoutParams(-1,-2));

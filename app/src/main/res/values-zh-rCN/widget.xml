@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_search_name">Anything 搜索</string>
+    <string name="widget_files_name">Anything 文件</string>
+    <string name="widget_search_label">搜索</string>
+    <string name="widget_files_label">文件</string>
+    <string name="widget_search_description">打开 Anything 并准备好搜索框。</string>
+    <string name="widget_files_description">在 Anything 文件中打开内部存储。</string>
+    <string name="widget_tools_name">Anything 工具</string>
+    <string name="widget_tools_description">打开文件夹、存储、清理工具或学习。可选择显示可用空间或待复习数量。</string>
+    <string name="widget_tools_folder_label">文件夹</string>
+    <string name="widget_tools_storage_label">存储</string>
+    <string name="widget_tools_cleaner_label">清理工具</string>
+    <string name="widget_tools_open_folder">打开文件夹快捷方式</string>
+    <string name="widget_tools_open_storage">打开存储概览</string>
+    <string name="widget_tools_open_cleaner">打开清理审核</string>
+    <string name="widget_tools_study_label">学习</string>
+    <string name="widget_tools_open_study">打开学习</string>
+    <string name="widget_tools_study_due">%1$s 待复习</string>
+    <string name="widget_tools_study_spoken">打开学习。上次检查时有 %1$s 待复习。</string>
+    <string name="widget_tools_settings_label">配置 Anything 工具</string>
+    <string name="widget_tools_storage_free">可用 %1$s</string>
+    <string name="widget_tools_storage_spoken">打开存储概览。约 %1$s 可用，%2$s 已使用。</string>
+    <string name="widget_tools_storage_unavailable">不可用</string>
+    <string name="widget_tools_storage_unavailable_spoken">打开存储概览。空间信息不可用。</string>
+    <string name="widget_tools_config_intro">设置文件夹快捷方式并选择桌面上显示的内容。小部件从不显示文件名或历史记录。</string>
+    <string name="widget_tools_config_shortcut">文件夹：%1$s</string>
+    <string name="widget_tools_config_show_storage">显示存储空间</string>
+    <string name="widget_tools_config_storage_help">显示内部可用空间的估算值，点「存储」查看最新数值。</string>
+    <string name="widget_tools_config_show_study_count">显示学习待复习数量</string>
+    <string name="widget_tools_config_study_help">显示各卡组上次的待复习总数。任何能看到桌面的人都能看到这个数字，卡组名称和卡片文字仍留在「学习」中。</string>
+    <string name="widget_tools_config_choose">选择文件夹</string>
+    <string name="widget_tools_config_save">保存小部件</string>
+    <string name="widget_tools_config_error">无法保存小部件，请重试。</string>
+    <string name="widget_tools_config_internal">内部存储</string>
+    <string name="widget_tools_config_folder_title">选择小部件文件夹</string>
+    <string name="widget_tools_pin_intro">「搜索」打开空白搜索框，「文件」打开内部存储，「工具」打开文件夹、存储、清理工具或学习。可用空间和学习待复习数量为可选项。</string>
+</resources>

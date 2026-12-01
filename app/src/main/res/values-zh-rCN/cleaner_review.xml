@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="cleaner_review_cleanup">审核清理</string>
+    <string name="cleaner_review_move">移到回收站</string>
+    <string name="cleaner_review_close">关闭审核</string>
+    <string name="cleaner_review_cancel">取消</string>
+    <string name="cleaner_review_hidden">%1$s 项已被筛选隐藏。</string>
+    <string name="cleaner_review_limit">一次最多选择 %1$s 项。</string>
+    <string name="cleaner_review_checking">正在对照要保留的文件重新检查所选副本…</string>
+    <string name="cleaner_review_match">仍与要保留的文件一致</string>
+    <string name="cleaner_review_changed">已变更或无法访问</string>
+    <string name="cleaner_review_conflict">选择冲突</string>
+    <string name="cleaner_review_read_skip">因读取上限被跳过</string>
+    <string name="cleaner_review_eligible">可移入 Android 回收站</string>
+    <string name="cleaner_review_ineligible">不会移入 Android 回收站</string>
+    <string name="cleaner_review_selected_path">所选副本：%1$s</string>
+    <string name="cleaner_review_keeper_path">保留：%1$s</string>
+    <string name="cleaner_review_summary">%1$s 项仍一致 · %2$s 项需审核。未改动任何文件。</string>
+    <string name="cleaner_review_read_limit">已达到 128 MiB 读取上限。</string>
+    <string name="cleaner_review_old_android">仅审核。Android 回收站需要 Android 11 或更高版本。</string>
+    <string name="cleaner_review_no_eligible">没有可移入 Android 回收站的项。只有 Android 已建立索引的照片、视频和音频才能移动。未改动任何文件。</string>
+    <string name="cleaner_review_failed">无法校验这些副本，未改动任何文件。</string>
+    <string name="cleaner_review_checking_before_android">正在重新检查文件。在请求发送到 Android 之前取消。</string>
+    <string name="cleaner_review_android_canceled">Android 回收站已取消，此次请求没有移动任何文件。</string>
+    <string name="cleaner_review_trash_requested">请求已发送给 Android，如出现提示请在那边确认。</string>
+    <string name="cleaner_review_none_verified">无法确认任何移入 Android 回收站的操作。</string>
+    <string name="cleaner_review_verified">已在 Android 回收站确认：%1$s。</string>
+    <string name="cleaner_review_trashed_bytes">%1$s 已移入回收站，这并未释放空间。</string>
+    <string name="cleaner_review_unknown">无法确认：%1$s。</string>
+    <string name="cleaner_review_keeper_changed">标记为「保留」的文件在 Android 打开期间发生变更，请审核剩余文件。</string>
+    <string name="cleaner_review_unchanged">未改动任何文件。</string>
+    <string name="cleaner_review_system_error">无法打开 Android 回收站，未改动任何文件。</string>
+    <string name="cleaner_review_busy">清理功能繁忙，未改动任何文件。</string>
+</resources>

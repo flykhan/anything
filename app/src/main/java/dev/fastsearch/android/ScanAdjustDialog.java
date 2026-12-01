@@ -57,8 +57,8 @@ final class ScanAdjustDialog {
         photoColumn=column();outputColumn=column();
         photoColumn.addView(label("Photo crop"),new LinearLayout.LayoutParams(-1,-2));
         outputColumn.addView(label("Output preview"),new LinearLayout.LayoutParams(-1,-2));
-        source=new Preview(true);source.setContentDescription(I18n.t("Photo with the current crop outline"));
-        output=new Preview(false);output.setContentDescription(I18n.t("Cleaned and rotated output preview"));
+        source=new Preview(true);source.setContentDescription(I18n.t(I18n.t("Photo with the current crop outline")));
+        output=new Preview(false);output.setContentDescription(I18n.t(I18n.t("Cleaned and rotated output preview")));
         photoColumn.addView(source,new LinearLayout.LayoutParams(-1,dp(174)));
         outputColumn.addView(output,new LinearLayout.LayoutParams(-1,dp(174)));
         previewRow.addView(photoColumn,new LinearLayout.LayoutParams(0,-2,1));
@@ -101,7 +101,7 @@ final class ScanAdjustDialog {
         },"Vertical position","%"));
 
         TextView cleaner=label("Cleanup style");body.addView(cleaner);
-        modes=new Spinner(activity);modes.setContentDescription(I18n.t("Cleanup style"));
+        modes=new Spinner(activity);modes.setContentDescription(I18n.t(I18n.t("Cleanup style")));
         ScanPageTuning.Mode[] styles=ScanPageTuning.Mode.values();
         String[] labels=new String[styles.length];for(int i=0;i<labels.length;i++)labels[i]=styles[i].label;
         ArrayAdapter<String> adapter=new ArrayAdapter<>(activity,android.R.layout.simple_spinner_item,labels);
@@ -123,13 +123,13 @@ final class ScanAdjustDialog {
             @Override public void onNothingSelected(AdapterView<?> parent){}
         });
 
-        dialog=new AlertDialog.Builder(activity).setTitle(I18n.t("Adjust page ")+number).setView(scroll)
-                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Apply"),null).create();
+        dialog=new AlertDialog.Builder(activity).setTitle(I18n.t(I18n.t("Adjust page "))+number).setView(scroll)
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Apply")),null).create();
         dialog.setOnDismissListener(which->{closed=true;output.removeCallbacks(sample);output.bitmap=null;dismissed.run();});
         suggest.setOnClickListener(v->{
             if(suggesting)return;
             suggesting=true;suggest.setEnabled(false);
-            feedback.setText(I18n.t("Looking for four clear page edges…"));
+            feedback.setText(I18n.t(I18n.t("Looking for four clear page edges…")));
             int requestedAt=cropRevision;
             boolean preferCorners=perspective;
             worker.execute(()->{
@@ -144,12 +144,12 @@ final class ScanAdjustDialog {
                     if(suggestedCorners!=null){
                         cropRevision++;perspective=true;corners=suggestedCorners;selectedCorner=0;
                         syncCropMode();schedule();
-                        feedback.setText(I18n.t("Suggested corners. Review the preview and adjust before applying."));
+                        feedback.setText(I18n.t(I18n.t("Suggested corners. Review the preview and adjust before applying.")));
                     }else if(suggestion==null){
-                        feedback.setText(I18n.t("No clear page edges found. Keep this crop or adjust it manually."));
+                        feedback.setText(I18n.t(I18n.t("No clear page edges found. Keep this crop or adjust it manually.")));
                     }else{
                         setInsets(suggestion);
-                        feedback.setText(I18n.t("Suggested crop. Check the corners and adjust before applying."));
+                        feedback.setText(I18n.t(I18n.t("Suggested crop. Check the corners and adjust before applying.")));
                     }
                 });
             });
@@ -159,7 +159,7 @@ final class ScanAdjustDialog {
             updating=true;mode=ScanPageTuning.Mode.ORIGINAL;modes.setSelection(mode.ordinal());
             contrast.setProgress(0);threshold.setProgress(ScanPageTuning.DEFAULT_THRESHOLD-1);
             updating=false;setInsets(new int[4]);syncCropMode();updateEnabled();
-            feedback.setText(I18n.t("Full photo and Original cleanup restored."));
+            feedback.setText(I18n.t(I18n.t("Full photo and Original cleanup restored.")));
         });
         straighten.setOnClickListener(v->{
             cropRevision++;perspective=!perspective;
@@ -172,7 +172,7 @@ final class ScanAdjustDialog {
         syncCropMode();if(perspective)describeCornerMode();updateEnabled();redraw();
     }
     private void syncCropMode(){
-        straighten.setText(perspective?I18n.t("Use rectangular crop"):I18n.t("Straighten corners"));
+        straighten.setText(perspective?I18n.t(I18n.t("Use rectangular crop")):I18n.t(I18n.t("Straighten corners")));
         rectControls.setVisibility(perspective?View.GONE:View.VISIBLE);
         cornerControls.setVisibility(perspective?View.VISIBLE:View.GONE);
         suggest.setEnabled(!suggesting);
@@ -181,16 +181,16 @@ final class ScanAdjustDialog {
         outputColumn.setLayoutParams(perspective?new LinearLayout.LayoutParams(-1,-2):new LinearLayout.LayoutParams(0,-2,1));
         photoColumn.setPadding(0,0,perspective?0:dp(4),0);outputColumn.setPadding(perspective?0:dp(4),0,0,0);
         source.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(perspective?232:174)));
-        source.setContentDescription(perspective?I18n.t("Photo with four draggable page corners"):I18n.t("Photo with the current crop outline"));
+        source.setContentDescription(perspective?I18n.t(I18n.t("Photo with four draggable page corners")):I18n.t(I18n.t("Photo with the current crop outline")));
         if(perspective)selectCorner(selectedCorner);
     }
     private void describeCornerMode(){
-        feedback.setText(perspective?I18n.t("Move the four corner handles onto the page. Use the corner button and sliders for fine adjustment.")
-                :I18n.t("Move the four edges or try a crop suggestion. Check the crop before applying."));
+        feedback.setText(perspective?I18n.t(I18n.t("Move the four corner handles onto the page. Use the corner button and sliders for fine adjustment."))
+                :I18n.t(I18n.t("Move the four edges or try a crop suggestion. Check the crop before applying.")));
     }
     private void selectCorner(int corner){
         selectedCorner=corner;
-        nextCorner.setText(I18n.t("Corner: ")+CORNER_NAMES[corner]);nextCorner.setContentDescription(I18n.t("Selected corner: ")+CORNER_NAMES[corner]+I18n.t(". Tap for next corner."));
+        nextCorner.setText(I18n.t(I18n.t("Corner: "))+CORNER_NAMES[corner]);nextCorner.setContentDescription(I18n.t(I18n.t("Selected corner: "))+CORNER_NAMES[corner]+I18n.t(I18n.t(". Tap for next corner.")));
         if(corners!=null){
             updating=true;refreshSlider(cornerX,"Horizontal position",corners.x(corner));
             refreshSlider(cornerY,"Vertical position",corners.y(corner));updating=false;
@@ -203,7 +203,7 @@ final class ScanAdjustDialog {
     private void moveCorner(int corner,int x,int y,boolean announce){
         ScanPerspective.Quad changed=corners.move(corner,x,y);
         if(changed==null){
-            if(announce)feedback.setText(I18n.t("Keep the four corners apart and in order."));
+            if(announce)feedback.setText(I18n.t(I18n.t("Keep the four corners apart and in order.")));
             selectCorner(corner);return;
         }
         corners=changed;cropRevision++;selectCorner(corner);schedule();
@@ -212,7 +212,7 @@ final class ScanAdjustDialog {
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             try{commit.accept(recipe());dialog.dismiss();}
-            catch(IllegalArgumentException badShape){feedback.setText(I18n.t("Can’t use those corners. Move them apart or choose Rectangular crop."));}
+            catch(IllegalArgumentException badShape){feedback.setText(I18n.t(I18n.t("Can’t use those corners. Move them apart or choose Rectangular crop.")));}
         });
     }
     void dismiss(){dialog.dismiss();}
@@ -238,7 +238,7 @@ final class ScanAdjustDialog {
         if(closed)return;
         try{output.bitmap=ScanPdf.applyTuning(page.thumbnail,recipe());}
         catch(IllegalArgumentException badShape){
-            output.bitmap=null;feedback.setText(I18n.t("Can’t preview those corners. Move them apart or choose Rectangular crop."));
+            output.bitmap=null;feedback.setText(I18n.t(I18n.t("Can’t preview those corners. Move them apart or choose Rectangular crop.")));
         }
         source.invalidate();output.invalidate();
     }

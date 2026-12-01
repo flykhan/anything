@@ -140,7 +140,7 @@ public final class StudyActivity extends Activity {
         }
         AppSheet sheet=new AppSheet(this,"Review TSV import");
         ui.add(sheet.content,ui.text("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview.",14,theme.muted),0);
-        CheckBox header=new CheckBox(this);header.setText(I18n.t("First row is a front/back header"));header.setTextColor(theme.ink);
+        CheckBox header=new CheckBox(this);header.setText(I18n.t(I18n.t("First row is a front/back header")));header.setTextColor(theme.ink);
         header.setMinHeight(dp(48));ui.add(sheet.content,header,6);
         sheet.action("Review cards",true,false,()->prepareIncomingImport(file,ImportSource.DELIMITED,header.isChecked()));
         sheet.show();
@@ -153,7 +153,7 @@ public final class StudyActivity extends Activity {
     private void showDecks(){
         stopReading();
         lastAnswer=null;
-        selected=null;cardQuery="";reviewing=false;name.setText(I18n.t("Study"));operations.removeAllViews();body.removeAllViews();
+        selected=null;cardQuery="";reviewing=false;name.setText(I18n.t(I18n.t("Study")));operations.removeAllViews();body.removeAllViews();
         setStatus("");renderIncoming();
         LinearLayout deckActions=ui.row();
         ui.weight(deckActions,primary("New deck",this::newDeck));
@@ -216,7 +216,7 @@ public final class StudyActivity extends Activity {
                     StudyStore.Card card=cards.get(i);
                     Button row=button(card.text.front,()->edit(card));row.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
                     row.setMaxLines(3);row.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    row.setContentDescription(I18n.t("Edit card: ")+card.text.front);
+                    row.setContentDescription(I18n.t(I18n.t("Edit card: "))+card.text.front);
                     ui.add(body,row,6);
                 }
                 if(start>0||cards.size()>StudyStore.LIST_LIMIT){
@@ -238,13 +238,13 @@ public final class StudyActivity extends Activity {
         EditText query=input("Words to find",cardQuery,StudyCardFilter.MAX_QUERY,false);
         query.setMinHeight(dp(48));query.setImeOptions(query.getImeOptions()|EditorInfo.IME_ACTION_SEARCH);
         ui.add(body,query,4);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(I18n.t("Find cards")).setView(body)
-                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Find"),null).create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Find cards"))).setView(body)
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Find")),null).create();
         findDialog=dialog;dialog.setOnDismissListener(ignored->{if(findDialog==dialog)findDialog=null;});
         dialog.show();query.requestFocus();query.setSelection(query.getText().length());
         Runnable search=()->{
             String value=query.getText().toString().trim();
-            if(value.isEmpty()&&cardQuery.isEmpty()){query.setError(I18n.t("Enter words to find."));return;}
+            if(value.isEmpty()&&cardQuery.isEmpty()){query.setError(I18n.t(I18n.t("Enter words to find.")));return;}
             dialog.dismiss();cardQuery=value;openDeck(selected,0);
         };
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->search.run());
@@ -263,11 +263,11 @@ public final class StudyActivity extends Activity {
     private void newDeck(){
         if(busy)return;
         EditText title=input("Deck name","",72,false);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(I18n.t("New deck")).setView(title)
-                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Create"),null).create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("New deck"))).setView(title)
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Create")),null).create();
         dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String value=title.getText().toString().trim();
-            if(value.isEmpty()){title.setError(I18n.t("Enter a deck name."));return;}
+            if(value.isEmpty()){title.setError(I18n.t(I18n.t("Enter a deck name.")));return;}
             v.setEnabled(false);
             run("Creating the deck…",()->{
                 long id=db.createDeck(value);
@@ -286,8 +286,8 @@ public final class StudyActivity extends Activity {
         if(excerpt!=null){front.setSaveEnabled(false);backText.setSaveEnabled(false);}
         section.addView(front);section.addView(backText);
         ScrollView editScroll=new ScrollView(this);editScroll.addView(section);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(existing==null?I18n.t("Add card"):I18n.t("Edit card")).setView(editScroll)
-                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Save"),null).create();
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(existing==null?I18n.t(I18n.t("Add card")):I18n.t(I18n.t("Edit card"))).setView(editScroll)
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Save")),null).create();
         dialog.setOnShowListener(ignored->{
             if(dictateEditor!=null)dictateEditor.close();
             StudyVoiceEditor voice=StudyVoiceEditor.attachIfEnabled(this,dialog,section,front,backText,theme,
@@ -323,7 +323,7 @@ public final class StudyActivity extends Activity {
         if(selected==null||selected.id!=deck.id){offset=0;cardQuery="";lastAnswer=null;}
         selected=deck;
         reviewing=true;revealed=false;dueCard=null;operations.removeAllViews();body.removeAllViews();renderIncoming();
-        name.setText(I18n.t("Review · ")+deck.name);
+        name.setText(I18n.t(I18n.t("Review · "))+deck.name);
         run("Finding due cards…",()->{
             long now=System.currentTimeMillis();
             StudyReviewPosition marker=preferred!=null?preferred:restore?reviewPosition.read():null;
@@ -393,21 +393,21 @@ public final class StudyActivity extends Activity {
             if(readAloud.active()){readAloud.stop();return;}
             StudyStore.Card expected=dueCard;
             boolean front=!revealed;
-            new AlertDialog.Builder(this).setTitle(I18n.t("Read aloud using an installed voice"))
-                    .setItems(new String[]{I18n.t("English"),I18n.t("Bengali (বাংলা)")},(dialog,index)->{
+            new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Read aloud using an installed voice")))
+                    .setItems(new String[]{I18n.t(I18n.t("English")),I18n.t(I18n.t("Bengali (বাংলা)"))},(dialog,index)->{
                         java.util.Locale language=java.util.Locale.forLanguageTag(index==0?"en-US":"bn-BD");
                         int request=voiceEpoch;
                         body.postDelayed(()->{
                             if(request==voiceEpoch&&!busy&&!closed&&hasWindowFocus()&&reviewing&&dueCard==expected&&front!=revealed&&!isFinishing())
                                 readAloud.play(visibleFace,language);
                         },150);
-                    }).setNegativeButton(I18n.t("Cancel"),null).show();
+                    }).setNegativeButton(I18n.t(I18n.t("Cancel")),null).show();
         });
         ui.add(body,readFace,8);
     }
     private void speechStatus(StudyReadAloud.Status what){
         if(readFace!=null)readFace.setText(what==StudyReadAloud.Status.STARTING||what==StudyReadAloud.Status.SPEAKING
-                ?I18n.t("Stop reading"):readLabel);
+                ?I18n.t(I18n.t("Stop reading")):readLabel);
         switch(what){
             case STARTING:setStatus("Opening an offline voice…");break;
             case SPEAKING:setStatus("Reading this side.");break;
@@ -461,9 +461,9 @@ public final class StudyActivity extends Activity {
     private void chooseDelimitedImport(){
         AppSheet sheet=new AppSheet(this,"Import CSV / TSV");
         ui.add(sheet.content,ui.text("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview.",14,theme.muted),0);
-        CheckBox header=new CheckBox(this);header.setText(I18n.t("First row is a front/back header"));header.setTextColor(theme.ink);
+        CheckBox header=new CheckBox(this);header.setText(I18n.t(I18n.t("First row is a front/back header")));header.setTextColor(theme.ink);
         header.setMinHeight(dp(48));ui.add(sheet.content,header,6);
-        CheckBox androidFiles=new CheckBox(this);androidFiles.setText(I18n.t("Use Android Files instead"));androidFiles.setTextColor(theme.ink);
+        CheckBox androidFiles=new CheckBox(this);androidFiles.setText(I18n.t(I18n.t("Use Android Files instead")));androidFiles.setTextColor(theme.ink);
         androidFiles.setMinHeight(dp(48));ui.add(sheet.content,androidFiles,4);
         sheet.action("Choose TSV",false,false,()->openImport('\t',header.isChecked(),ImportSource.DELIMITED,!androidFiles.isChecked()));
         sheet.action("Choose CSV",true,false,()->openImport(',',header.isChecked(),ImportSource.DELIMITED,!androidFiles.isChecked()));
@@ -477,24 +477,24 @@ public final class StudyActivity extends Activity {
         sheet.show();
     }
     private void explainAnkiImport(){
-        new AlertDialog.Builder(this).setTitle(I18n.t("Import Anki text"))
-                .setMessage(I18n.t("In Anki, open File → Export. Pick your deck and Cards in Plain Text, then turn off Include HTML and media references. Choose the exported file here.\n\n")
-                        +I18n.t("Only the two text sides transfer. Media, templates and review history stay in Anki."))
-                .setNegativeButton(I18n.t("Cancel"),null)
-                .setNeutralButton(I18n.t("Android Files"),(d,w)->openImport('\t',false,ImportSource.ANKI_TEXT,false))
-                .setPositiveButton(I18n.t("Choose text file"),(d,w)->openImport('\t',false,ImportSource.ANKI_TEXT,true)).show();
+        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Import Anki text")))
+                .setMessage(I18n.t(I18n.t("In Anki, open File → Export. Pick your deck and Cards in Plain Text, then turn off Include HTML and media references. Choose the exported file here.\n\n"))
+                        +I18n.t(I18n.t("Only the two text sides transfer. Media, templates and review history stay in Anki.")))
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null)
+                .setNeutralButton(I18n.t(I18n.t("Android Files")),(d,w)->openImport('\t',false,ImportSource.ANKI_TEXT,false))
+                .setPositiveButton(I18n.t(I18n.t("Choose text file")),(d,w)->openImport('\t',false,ImportSource.ANKI_TEXT,true)).show();
     }
     private String packageChoice(){return StudyModernAnkiClient.available(this)?"Anki Basic deck (.apkg)":"Compatible Anki deck (.apkg)";}
     private void explainAnkiPackage(){
         boolean modern=StudyModernAnkiClient.available(this);
-        new AlertDialog.Builder(this).setTitle(modern?I18n.t("Import an Anki Basic deck"):I18n.t("Import a compatible Anki deck"))
-                .setMessage((modern?I18n.t("In Anki, export one deck as an Anki Deck Package with Include media off. Modern and compatible plain Basic decks are supported.")
-                        :I18n.t("In Anki, export one deck as an Anki Deck Package. Turn on Support older Anki versions and turn off Include media."))
-                        +I18n.t(" Use plain Basic cards with a Front and Back.\n\n")
-                        +I18n.t("Study copies the two text sides and starts fresh review schedules for new cards. It does not bring over Anki templates, media, tags, settings or review history."))
-                .setNegativeButton(I18n.t("Cancel"),null)
-                .setNeutralButton(I18n.t("Android Files"),(d,w)->openImport('\t',false,ImportSource.ANKI_PACKAGE,false))
-                .setPositiveButton(I18n.t("Choose .apkg"),(d,w)->openImport('\t',false,ImportSource.ANKI_PACKAGE,true)).show();
+        new AlertDialog.Builder(this).setTitle(modern?I18n.t(I18n.t("Import an Anki Basic deck")):I18n.t(I18n.t("Import a compatible Anki deck")))
+                .setMessage((modern?I18n.t(I18n.t("In Anki, export one deck as an Anki Deck Package with Include media off. Modern and compatible plain Basic decks are supported."))
+                        :I18n.t(I18n.t("In Anki, export one deck as an Anki Deck Package. Turn on Support older Anki versions and turn off Include media.")))
+                        +I18n.t(I18n.t(" Use plain Basic cards with a Front and Back.\n\n"))
+                        +I18n.t(I18n.t("Study copies the two text sides and starts fresh review schedules for new cards. It does not bring over Anki templates, media, tags, settings or review history.")))
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null)
+                .setNeutralButton(I18n.t(I18n.t("Android Files")),(d,w)->openImport('\t',false,ImportSource.ANKI_PACKAGE,false))
+                .setPositiveButton(I18n.t(I18n.t("Choose .apkg")),(d,w)->openImport('\t',false,ImportSource.ANKI_PACKAGE,true)).show();
     }
     private void openImport(char separator,boolean header,ImportSource source,boolean internal){
         if(busy||selected==null)return;
@@ -520,9 +520,9 @@ public final class StudyActivity extends Activity {
     private void export(){
         if(busy||selected==null)return;
         final long deck=selected.id;
-        new AlertDialog.Builder(this).setTitle(I18n.t("Save card text copy?"))
-                .setMessage(I18n.t("Saves front and back as a new TSV. Review dates, history and settings stay in Study and are not included. Import the copy with the front/back header option. Open untrusted card text in a text editor, not a spreadsheet."))
-                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Choose location"),(d,w)->run(I18n.t("Preparing a TSV copy…"),()->{
+        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Save card text copy?")))
+                .setMessage(I18n.t(I18n.t("Saves front and back as a new TSV. Review dates, history and settings stay in Study and are not included. Import the copy with the front/back header option. Open untrusted card text in a text editor, not a spreadsheet.")))
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Choose location")),(d,w)->run(I18n.t(I18n.t("Preparing a TSV copy…")),()->{
                     byte[] text=StudyText.exportTsv(db.export(deck));
                     return ()->{pendingExport=text;startPicker(EXPORT);};
                 })).show();
@@ -530,10 +530,10 @@ public final class StudyActivity extends Activity {
     private void backup(){
         if(busy||selected==null)return;
         final long deck=selected.id;
-        new AlertDialog.Builder(this).setTitle(I18n.t("Back up this deck?"))
-                .setMessage(I18n.t("The new .studybak file keeps your cards, due dates and review history. It is not encrypted. Store the file somewhere private."))
-                .setNegativeButton(I18n.t("Cancel"),null)
-                .setPositiveButton(I18n.t("Choose location"),(dialog,which)->run(I18n.t("Building and checking a backup…"),()->{
+        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Back up this deck?")))
+                .setMessage(I18n.t(I18n.t("The new .studybak file keeps your cards, due dates and review history. It is not encrypted. Store the file somewhere private.")))
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null)
+                .setPositiveButton(I18n.t(I18n.t("Choose location")),(dialog,which)->run(I18n.t(I18n.t("Building and checking a backup…")),()->{
                     byte[] bytes=StudyBackup.encode(db.backup(deck));
                     StudyBackup.decode(bytes); // Verify framing and schedule/history before offering the destination.
                     return ()->{pendingExport=bytes;startPicker(BACKUP);};
@@ -545,12 +545,12 @@ public final class StudyActivity extends Activity {
         preview.addView(text(deck.name,18,theme.ink));
         preview.addView(text(deck.cards.size()+" cards · "+deck.reviewCount()+" review events",15,theme.muted));
         preview.addView(text("Restore as a new deck copy with the original due dates. Existing decks and the backup file will not change.",14,theme.ink));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(I18n.t("Restore as new deck?")).setView(preview)
-                .setNegativeButton(I18n.t("Cancel"),(ignored,which)->setStatus(I18n.t("Canceled. Nothing restored.")))
-                .setPositiveButton(I18n.t("Restore copy"),(ignored,which)->run(I18n.t("Restoring a new deck in one transaction…"),()->{
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Restore as new deck?"))).setView(preview)
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),(ignored,which)->setStatus(I18n.t(I18n.t("Canceled. Nothing restored."))))
+                .setPositiveButton(I18n.t(I18n.t("Restore copy")),(ignored,which)->run(I18n.t(I18n.t("Restoring a new deck in one transaction…")),()->{
                     StudyStore.Deck restored=db.restoreCopy(deck,System.currentTimeMillis());
                     if(restored.due>0)WidgetToolsProvider.refreshStudy(getApplicationContext());
-                    return ()->{if(incomingFile==input)clearIncoming();openDeck(restored,0);pendingNotice=I18n.t("Restored ")+restored.count+I18n.t(" cards and ")+deck.reviewCount()+I18n.t(" review events into a new deck.");};
+                    return ()->{if(incomingFile==input)clearIncoming();openDeck(restored,0);pendingNotice=I18n.t(I18n.t("Restored "))+restored.count+I18n.t(I18n.t(" cards and "))+deck.reviewCount()+I18n.t(I18n.t(" review events into a new deck."));};
                 })).create();
         dialog.setOnCancelListener(ignored->setStatus("Canceled. Nothing restored."));
         dialog.show();
@@ -663,17 +663,17 @@ public final class StudyActivity extends Activity {
         }
         if(cards.size()>5)review.addView(text("Showing the first 5 records.",13,theme.muted));
         ScrollView wrap=new ScrollView(this);wrap.addView(review);
-        AlertDialog.Builder preview=new AlertDialog.Builder(this).setTitle(I18n.t("Review import · ")+deck.name).setView(wrap);
+        AlertDialog.Builder preview=new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Review import · "))+deck.name).setView(wrap);
         if(!plan.fits()){
-            preview.setPositiveButton(I18n.t("Close"),(d,w)->setStatus(I18n.t("No cards imported. Choose a deck with more room.")));
+            preview.setPositiveButton(I18n.t(I18n.t("Close")),(d,w)->setStatus(I18n.t(I18n.t("No cards imported. Choose a deck with more room."))));
         }else{
-            preview.setNegativeButton(I18n.t("Cancel"),(d,w)->setStatus(I18n.t("Canceled. No cards imported.")))
-                .setPositiveButton(plan.newCards==0?I18n.t("Done"):I18n.t("Import ")+plan.newCards,(d,w)->{
-                    if(plan.newCards==0){setStatus(I18n.t("No new cards. Existing cards stayed unchanged."));return;}
-                    run(I18n.t("Importing cards in one transaction…"),()->{
+            preview.setNegativeButton(I18n.t(I18n.t("Cancel")),(d,w)->setStatus(I18n.t(I18n.t("Canceled. No cards imported."))))
+                .setPositiveButton(plan.newCards==0?I18n.t(I18n.t("Done")):I18n.t(I18n.t("Import "))+plan.newCards,(d,w)->{
+                    if(plan.newCards==0){setStatus(I18n.t(I18n.t("No new cards. Existing cards stayed unchanged.")));return;}
+                    run(I18n.t(I18n.t("Importing cards in one transaction…")),()->{
                         StudyStore.Preview saved=db.importCards(deck.id,cards,System.currentTimeMillis());
                         if(saved.newCards>0)WidgetToolsProvider.refreshStudy(getApplicationContext());
-                        return ()->{if(incomingFile==input)clearIncoming();openDeck(deck,0);pendingNotice=saved.newCards+I18n.t(" added · ")+saved.duplicates+I18n.t(" duplicates skipped.");};
+                        return ()->{if(incomingFile==input)clearIncoming();openDeck(deck,0);pendingNotice=saved.newCards+I18n.t(I18n.t(" added · "))+saved.duplicates+I18n.t(I18n.t(" duplicates skipped."));};
                     });
                 });
         }

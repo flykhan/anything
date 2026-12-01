@@ -203,7 +203,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         previewScroll.setDescendantFocusability(overflow?FOCUS_BLOCK_DESCENDANTS:FOCUS_AFTER_DESCENDANTS);
         overflowScroll.setVisibility(overflow?VISIBLE:GONE);
         back.setVisibility(overflow?VISIBLE:GONE);
-        title.setText(overflow?I18n.t("File actions"):entry.name);
+        title.setText(overflow?I18n.t(I18n.t("File actions")):entry.name);
         String label=overflow?"Back to quick preview":"Show all file actions";
         more.setContentDescription(label);more.setTooltipText(label);
         if(overflow){back.requestFocus();title.announceForAccessibility("File actions");}
@@ -226,7 +226,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
                 showPlay();
                 return;
             default:
-                status.setText(I18n.t("Opening quick preview…"));
+                status.setText(I18n.t(I18n.t("Opening quick preview…")));
         }
         try {
             task=worker.submit(()->{
@@ -247,7 +247,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
             pixels=(FileViewerActivity.InlineImage)result;
             area.removeView(status);
             image=new ZoomPreviewView(getContext());
-            image.setContentDescription(format==FileViewerActivity.QuickKind.PDF?I18n.t("First page"):I18n.t("Image preview"));
+            image.setContentDescription(format==FileViewerActivity.QuickKind.PDF?I18n.t(I18n.t("First page")):I18n.t(I18n.t("Image preview")));
             area.addView(image,new FrameLayout.LayoutParams(-1,-1));
             image.setImage(pixels.bitmap,pixels.orientation);
         } else if(result instanceof CsvPreview.Result||result instanceof OfficePreview.Worksheet){
@@ -277,7 +277,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
             String text=(String)result;
             status.setGravity(Gravity.TOP|Gravity.START);
             FileViewerActivity.simpleTextLayout(status);
-            status.setText(text.isEmpty()?I18n.t("This file is empty."):text);
+            status.setText(text.isEmpty()?I18n.t(I18n.t("This file is empty.")):text);
         } else {
             fallback("Couldn’t show this file here.");
         }
@@ -303,7 +303,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         }
         preparing=true;
         play.setVisibility(View.INVISIBLE);
-        status.setText(I18n.t("Preparing playback…"));
+        status.setText(I18n.t(I18n.t("Preparing playback…")));
         main.postDelayed(prepareTimeout,15000);
         if(format==FileViewerActivity.QuickKind.VIDEO) {
             texture=new TextureView(getContext());
@@ -387,7 +387,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         }
         if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             abandonFocus();
-            status.setText(I18n.t("Audio focus unavailable. Tap Play to try again."));
+            status.setText(I18n.t(I18n.t("Audio focus unavailable. Tap Play to try again.")));
             status.setVisibility(VISIBLE);
             playState(false);
             return;
@@ -463,7 +463,7 @@ final class QuickPreviewCard extends LinearLayout implements AutoCloseable {
         ClipboardManager clipboard=app.getSystemService(ClipboardManager.class);
         if(clipboard!=null){
             clipboard.setPrimaryClip(clip);
-            if(Build.VERSION.SDK_INT<33)android.widget.Toast.makeText(getContext(),label+I18n.t(" copied"),
+            if(Build.VERSION.SDK_INT<33)android.widget.Toast.makeText(getContext(),label+I18n.t(I18n.t(" copied")),
                     android.widget.Toast.LENGTH_SHORT).show();
         }
     }

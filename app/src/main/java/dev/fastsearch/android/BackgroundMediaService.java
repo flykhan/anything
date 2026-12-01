@@ -310,7 +310,7 @@ public final class BackgroundMediaService extends Service {
         }
         if (!obtainFocus()) {
             pausePlayback();
-            Toast.makeText(this, I18n.t("Audio focus is unavailable. Tap Play to try again."), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, I18n.t(I18n.t("Audio focus is unavailable. Tap Play to try again.")), Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -425,7 +425,7 @@ public final class BackgroundMediaService extends Service {
     private Notification notification(boolean withSession) {
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_audio).setContentTitle(DESCRIPTION)
-                .setContentText(!withSession ? I18n.t("Preparing audio") : video ? I18n.t("Audio from a video") : I18n.t("Local audio"))
+                .setContentText(!withSession ? I18n.t(I18n.t("Preparing audio")) : video ? I18n.t(I18n.t("Audio from a video")) : I18n.t(I18n.t("Local audio")))
                 .setCategory(Notification.CATEGORY_TRANSPORT).setOnlyAlertOnce(true)
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setOngoing(playing);
         if (withSession && session != null) {

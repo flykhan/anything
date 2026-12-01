@@ -201,7 +201,7 @@ public final class BrowserActivity extends Activity {
         address.setSingleLine();address.setTextSize(15);
         address.setTypeface(getResources().getFont(R.font.inter));
         address.setTextColor(theme.ink);address.setHintTextColor(theme.muted);
-        address.setHint(I18n.t("Search Google or enter a URL"));
+        address.setHint(I18n.t(I18n.t("Search Google or enter a URL")));
         address.setSelectAllOnFocus(true);
         address.setSaveEnabled(false);
         address.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
@@ -908,7 +908,7 @@ public final class BrowserActivity extends Activity {
             Button row=sheetRow(sheet,title,R.drawable.ic_windows,GroupedSurface.position(i,sessions.size()),
                     tab==active,()->{sheet.dismiss();selectTab(tab);});
             row.setSelected(tab==active);
-            if(tab==active)row.setContentDescription(title+I18n.t(", current tab"));
+            if(tab==active)row.setContentDescription(title+I18n.t(I18n.t(", current tab")));
         }
         BrowserClosedTabs.Entry previous=closedTabs.latest();
         if(previous!=null){
@@ -1055,7 +1055,7 @@ public final class BrowserActivity extends Activity {
         findText=new EditText(this);
         findText.setTextSize(14);findText.setSingleLine();findText.setTextColor(theme.ink);
         findText.setTypeface(getResources().getFont(R.font.inter));findText.setHintTextColor(theme.muted);
-        findText.setHint(I18n.t("Find on page"));findText.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        findText.setHint(I18n.t(I18n.t("Find on page")));findText.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         findText.setImeOptions(EditorInfo.IME_ACTION_SEARCH|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         findText.setSaveEnabled(false);findText.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         if(Build.VERSION.SDK_INT>=30)findText.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
@@ -1118,7 +1118,7 @@ public final class BrowserActivity extends Activity {
         page.view.setFindListener((index,total,done)->{
             if(done&&findPage==page&&token==findGeneration&&page.stillCurrent()){
                 matchStatus.setText(total>0?(index+1)+"/"+total:"0");
-                matchStatus.setContentDescription(total>0?I18n.t("Match ")+(index+1)+I18n.t(" of ")+total:I18n.t("No matches"));
+                matchStatus.setContentDescription(total>0?I18n.t(I18n.t("Match "))+(index+1)+I18n.t(I18n.t(" of "))+total:I18n.t(I18n.t("No matches")));
                 findPrevious.setEnabled(total>1);findNext.setEnabled(total>1);
             }
         });
@@ -1187,7 +1187,7 @@ public final class BrowserActivity extends Activity {
             if(share){
                 Intent text=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,page.url);
                 try{startActivity(Intent.createChooser(text,"Share page link"));}
-                catch(RuntimeException unavailable){Toast.makeText(this,I18n.t("No app can share this link."),Toast.LENGTH_SHORT).show();}
+                catch(RuntimeException unavailable){Toast.makeText(this,I18n.t(I18n.t("No app can share this link.")),Toast.LENGTH_SHORT).show();}
             }else{
                 ClipboardManager clipboard=getSystemService(ClipboardManager.class);
                 if(clipboard==null)return;
@@ -1197,8 +1197,8 @@ public final class BrowserActivity extends Activity {
                 clip.getDescription().setExtras(metadata);
                 try{
                     clipboard.setPrimaryClip(clip);
-                    if(Build.VERSION.SDK_INT<33)Toast.makeText(this,I18n.t("Link copied"),Toast.LENGTH_SHORT).show();
-                }catch(RuntimeException unavailable){Toast.makeText(this,I18n.t("Couldn't copy this link."),Toast.LENGTH_SHORT).show();}
+                    if(Build.VERSION.SDK_INT<33)Toast.makeText(this,I18n.t(I18n.t("Link copied")),Toast.LENGTH_SHORT).show();
+                }catch(RuntimeException unavailable){Toast.makeText(this,I18n.t(I18n.t("Couldn't copy this link.")),Toast.LENGTH_SHORT).show();}
             }
         });
         showApproval(dialog);
@@ -1246,7 +1246,7 @@ public final class BrowserActivity extends Activity {
         Intent chooser=BrowserExternalLink.chooser(address);
         if(chooser==null)return;
         try{startActivity(chooser);}
-        catch(RuntimeException unavailable){Toast.makeText(this,I18n.t("No app could open this HTTPS link."),Toast.LENGTH_SHORT).show();}
+        catch(RuntimeException unavailable){Toast.makeText(this,I18n.t(I18n.t("No app could open this HTTPS link.")),Toast.LENGTH_SHORT).show();}
     }
 
     private boolean chromeSheetShowing(){
@@ -1286,7 +1286,7 @@ public final class BrowserActivity extends Activity {
             GroupedSurface.bind(item,theme,GroupedSurface.position(i,pages.size()),false);
             Button open=button(title,v->{sheet.dismiss();navigate(uri);});
             open.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);open.setPaddingRelative(dp(12),0,dp(4),0);
-            open.setContentDescription(I18n.t("Open bookmark: ")+title);
+            open.setContentDescription(I18n.t(I18n.t("Open bookmark: "))+title);
             item.addView(open,new LinearLayout.LayoutParams(0,dp(48),1));
             item.addView(iconButton("Remove bookmark: "+title,R.drawable.ic_delete,false,v->{
                 storeBookmarks(BrowserBookmarks.remove(bookmarks(),uri));
@@ -1301,7 +1301,7 @@ public final class BrowserActivity extends Activity {
             if(selected==null)return;
             List<URI> after=BrowserBookmarks.add(bookmarks(),selected);
             storeBookmarks(after);
-            if(after.contains(selected))android.widget.Toast.makeText(this,I18n.t("Bookmark saved"),android.widget.Toast.LENGTH_SHORT).show();
+            if(after.contains(selected))android.widget.Toast.makeText(this,I18n.t(I18n.t("Bookmark saved")),android.widget.Toast.LENGTH_SHORT).show();
         }).setEnabled(selected!=null);
         bookmarkPicker=sheet;
         sheet.setOnDismissListener(d->{if(bookmarkPicker==sheet)bookmarkPicker=null;});
@@ -1384,7 +1384,7 @@ public final class BrowserActivity extends Activity {
         beside.notice="Link ready. Press Go on the keyboard to open it.";
         sessions.add(sessions.indexOf(source.tab)+1,beside);
         if(background){
-            Toast.makeText(this,I18n.t("Link added to tabs. It loads when you open it."),Toast.LENGTH_SHORT).show();
+            Toast.makeText(this,I18n.t(I18n.t("Link added to tabs. It loads when you open it.")),Toast.LENGTH_SHORT).show();
         }else selectTab(beside);
     }
 
@@ -1681,7 +1681,7 @@ public final class BrowserActivity extends Activity {
             });
         }catch(RuntimeException unavailable){
             if(context.stillCurrent())android.widget.Toast.makeText(this,
-                    I18n.t("Couldn’t inspect this page for direct video files."),android.widget.Toast.LENGTH_SHORT).show();
+                    I18n.t(I18n.t("Couldn’t inspect this page for direct video files.")),android.widget.Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -1819,7 +1819,7 @@ public final class BrowserActivity extends Activity {
         sheet.action("Cancel",false,false,null);
         sheet.action("Review",true,false,null).setOnClickListener(v->{
             String raw=link.getText().toString().trim();
-            if(BrowserRules.https(raw)==null){link.setError(I18n.t("Use a direct HTTPS link."));return;}
+            if(BrowserRules.https(raw)==null){link.setError(I18n.t(I18n.t("Use a direct HTTPS link.")));return;}
             approval=null;sheet.dismiss();offer(raw,null,null,-1);
         });
         showApproval(sheet);
@@ -1870,7 +1870,7 @@ public final class BrowserActivity extends Activity {
             });
             sheet.action("Direct download",true,false,()->{
                 if(requiredPage==null||requiredPage.stillCurrent())startDirect(uri,name);
-                else android.widget.Toast.makeText(this,I18n.t("Page changed. Reopen Video downloads."),
+                else android.widget.Toast.makeText(this,I18n.t(I18n.t("Page changed. Reopen Video downloads.")),
                         android.widget.Toast.LENGTH_SHORT).show();
             });
         }else sheet.action("Android download",true,false,()->enqueue(uri,name));
@@ -1966,7 +1966,7 @@ public final class BrowserActivity extends Activity {
         sheet.action("Cancel",false,false,null);
         sheet.action(getString(R.string.browser_download_use_link),true,false,null).setOnClickListener(v->{
             URI replacement=BrowserDownloadProtocol.direct(address.getText().toString().trim());
-            if(replacement==null){address.setError(I18n.t("Use a direct HTTPS link."));return;}
+            if(replacement==null){address.setError(I18n.t(I18n.t("Use a direct HTTPS link.")));return;}
             sheet.dismiss();
             useRefreshedDirect(job,replacement,null);
         });

@@ -94,7 +94,7 @@ public final class DeviceInfoActivity extends Activity {
         sampled=ui.text("Reading available system data…",12,theme.muted,false);overview.addView(sampled);
         battery.addView(overview,new LinearLayout.LayoutParams(-1,-2));
         live=new Switch(this);
-        live.setText(I18n.t("Live battery samples (every 2 s)"));live.setTextColor(theme.ink);live.setTextSize(14);
+        live.setText(I18n.t(I18n.t("Live battery samples (every 2 s)")));live.setTextColor(theme.ink);live.setTextSize(14);
         live.setTypeface(getResources().getFont(R.font.inter_medium));live.setPaddingRelative(dp(6),dp(5),dp(6),dp(5));
         live.setSwitchPadding(dp(12));live.setSwitchMinWidth(dp(42));live.setMinHeight(dp(48));live.setSaveEnabled(false);
         int[][] checked={{android.R.attr.state_checked},{}};
@@ -127,12 +127,12 @@ public final class DeviceInfoActivity extends Activity {
         LinearLayout device=section(body,"Device and Android");
         row(device,"Manufacturer").setText(known(Build.MANUFACTURER));
         row(device,"Model").setText(known(Build.MODEL));
-        row(device,"Android").setText(known(Build.VERSION.RELEASE)+I18n.t(" · API ")+Build.VERSION.SDK_INT);
+        row(device,"Android").setText(known(Build.VERSION.RELEASE)+I18n.t(I18n.t(" · API "))+Build.VERSION.SDK_INT);
         row(device,"Security patch").setText(known(Build.VERSION.SECURITY_PATCH));
         if(Build.VERSION.SDK_INT>=31){
             String company=known(Build.SOC_MANUFACTURER),chip=known(Build.SOC_MODEL);
             row(device,"Processor").setText(DeviceSnapshot.UNKNOWN.equals(company)?chip:company+" · "+chip);
-        }else row(device,"Processor").setText(I18n.t("Model unavailable before Android 12"));
+        }else row(device,"Processor").setText(I18n.t(I18n.t("Model unavailable before Android 12")));
         row(device,"CPU threads available to app").setText(String.valueOf(Runtime.getRuntime().availableProcessors()));
         String[] abis=Build.SUPPORTED_ABIS;
         row(device,"Supported ABIs").setText(abis==null||abis.length==0?DeviceSnapshot.UNKNOWN:String.join(", ",abis));
@@ -179,7 +179,7 @@ public final class DeviceInfoActivity extends Activity {
             Intent action=batteryUsageIntent(getPackageManager());
             if(action!=null){startActivity(action);return;}
         }catch(RuntimeException unavailable){/* An OEM may not expose the action to this app. */}
-        android.widget.Toast.makeText(this,I18n.t("Open Battery in Android Settings to see app usage."),android.widget.Toast.LENGTH_LONG).show();
+        android.widget.Toast.makeText(this,I18n.t(I18n.t("Open Battery in Android Settings to see app usage.")),android.widget.Toast.LENGTH_LONG).show();
     }
 
     private boolean canLive(){
@@ -211,7 +211,7 @@ public final class DeviceInfoActivity extends Activity {
         });
     }
     private void show(DeviceSnapshot sample,boolean full,int session){
-        sampled.setText(I18n.t("Sampled ")+java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(new Date(sample.time)));
+        sampled.setText(I18n.t(I18n.t("Sampled "))+java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(new Date(sample.time)));
         level.setText(sample.level==null?DeviceSnapshot.UNKNOWN:sample.level+"%");
         chargeState.setText(sample.chargeStatus());source.setText(sample.inputSource());
         current.setText(amps(sample.current));average.setText(amps(sample.average));
@@ -223,7 +223,7 @@ public final class DeviceInfoActivity extends Activity {
         }
         if(!full)return;
         memory.setText(capacity(sample.availableRam,sample.totalRam));
-        memoryStatus.setText(!sample.ramHealthKnown?DeviceSnapshot.UNKNOWN:sample.lowMemory?I18n.t("Low memory reported"):I18n.t("Normal"));
+        memoryStatus.setText(!sample.ramHealthKnown?DeviceSnapshot.UNKNOWN:sample.lowMemory?I18n.t(I18n.t("Low memory reported")):I18n.t(I18n.t("Normal")));
         storage.setText(capacity(sample.availableStorage,sample.totalStorage));
         thermal.setText(sample.thermalStatus());
     }
@@ -245,10 +245,10 @@ public final class DeviceInfoActivity extends Activity {
             else{
                 float rate=active.getRefreshRate();
                 String size=String.format(Locale.getDefault(),"%d × %d px",active.getPhysicalWidth(),active.getPhysicalHeight());
-                mode.setText(size+(Float.isFinite(rate)&&rate>0?String.format(Locale.getDefault(),I18n.t(" · %.1f Hz"),rate):I18n.t(" · refresh rate unknown")));
+                mode.setText(size+(Float.isFinite(rate)&&rate>0?String.format(Locale.getDefault(),I18n.t(I18n.t(" · %.1f Hz")),rate):I18n.t(I18n.t(" · refresh rate unknown"))));
             }
             int density=getResources().getDisplayMetrics().densityDpi;
-            dpi.setText(density>0?density+I18n.t(" dpi"):DeviceSnapshot.UNKNOWN);
+            dpi.setText(density>0?density+I18n.t(I18n.t(" dpi")):DeviceSnapshot.UNKNOWN);
         }catch(RuntimeException unavailable){mode.setText(DeviceSnapshot.UNKNOWN);dpi.setText(DeviceSnapshot.UNKNOWN);}
     }
     private static String amps(Double reading){

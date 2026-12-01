@@ -60,7 +60,7 @@ final class SmaliCodePane extends LinearLayout {
         find.setTextSize(16);
         find.setTextColor(theme.ink);
         find.setHintTextColor(theme.muted);
-        find.setHint(I18n.t("Find in Smali"));
+        find.setHint(I18n.t(I18n.t("Find in Smali")));
         find.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         find.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         find.setFilters(new InputFilter[] { new InputFilter.LengthFilter(SmaliFind.MAX_QUERY) });
@@ -255,14 +255,14 @@ final class SmaliCodePane extends LinearLayout {
         boolean has = hits.length > 0;
         next.setEnabled(has); previous.setEnabled(has);
         if (!has) {
-            count.setText(query.isEmpty() ? I18n.t("Type text to find a match") : I18n.t("No matches"));
+            count.setText(query.isEmpty() ? I18n.t(I18n.t("Type text to find a match")) : I18n.t(I18n.t("No matches")));
             return;
         }
         if (wanted != null) current = Math.max(0,Math.min(wanted,hits.length-1));
         else if (direction != 0) current = SmaliFind.navigate(current,direction,hits.length);
         int start = hits[current];
         text.setSpan(highlight,start,start+length,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        count.setText(I18n.t("Match ") + (current+1) + I18n.t(" of ") + hits.length);
+        count.setText(I18n.t(I18n.t("Match ")) + (current+1) + I18n.t(I18n.t(" of ")) + hits.length);
         body.post(() -> {
             if (!isAttachedToWindow() || !isFinding() || text.getSpanStart(highlight) != start) return;
             Layout layout = body.getLayout();

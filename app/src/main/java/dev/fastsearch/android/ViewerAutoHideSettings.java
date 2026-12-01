@@ -25,7 +25,7 @@ final class ViewerAutoHideSettings {
                     dialog.dismiss();
                     if(changed!=null)changed.run();
                 })
-                .setNegativeButton(I18n.t("Cancel"),null).show();
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).show();
     }
 
     private static SharedPreferences prefs(Activity activity){return activity.getSharedPreferences("ui",0);}

@@ -74,8 +74,8 @@ final class FileActionCard extends LinearLayout {
         close=new ImageButton(context);
         close.setImageResource(R.drawable.ic_close);
         close.setImageTintList(ColorStateList.valueOf(theme.muted));
-        close.setContentDescription(I18n.t("Close file actions"));
-        close.setTooltipText(I18n.t("Close file actions"));
+        close.setContentDescription(I18n.t(I18n.t("Close file actions")));
+        close.setTooltipText(I18n.t(I18n.t("Close file actions")));
         close.setPadding(dp(15),dp(15),dp(15),dp(15));
         android.graphics.drawable.StateListDrawable feedback=new android.graphics.drawable.StateListDrawable();
         feedback.addState(new int[]{android.R.attr.state_pressed},rounded(theme.selected,12));
@@ -128,9 +128,9 @@ final class FileActionCard extends LinearLayout {
                 : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
         if (bound != entry) {
             name.setText(entry.name);
-            path.setText(entry.parent.isEmpty() ? I18n.t("File location unavailable") : entry.path());
-            name.setContentDescription(I18n.t("Copy filename: ")+entry.name);
-            path.setContentDescription(entry.parent.isEmpty()?I18n.t("File location unavailable"):I18n.t("Copy full path: ")+entry.path());
+            path.setText(entry.parent.isEmpty() ? I18n.t(I18n.t("File location unavailable")) : entry.path());
+            name.setContentDescription(I18n.t(I18n.t("Copy filename: "))+entry.name);
+            path.setContentDescription(entry.parent.isEmpty()?I18n.t(I18n.t("File location unavailable")):I18n.t(I18n.t("Copy full path: "))+entry.path());
             metadata.setText(details(entry,null));
             bound = entry;
         }
@@ -193,7 +193,7 @@ final class FileActionCard extends LinearLayout {
             if(clipboard==null)return;
             clipboard.setPrimaryClip(clip);
             if(Build.VERSION.SDK_INT<33)android.widget.Toast.makeText(getContext(),
-                    wholePath?I18n.t("Path copied"):I18n.t("Filename copied"),android.widget.Toast.LENGTH_SHORT).show();
+                    wholePath?I18n.t(I18n.t("Path copied")):I18n.t(I18n.t("Filename copied")),android.widget.Toast.LENGTH_SHORT).show();
         });
     }
 

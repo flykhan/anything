@@ -48,11 +48,11 @@ final class ScanSmartCropReview {
             row.setPaddingRelative(dp(activity,8),dp(activity,5),dp(activity,5),dp(activity,5));
             View outline=new Outline(activity,suggestion.page.thumbnail,suggestion.page.quarterTurns,
                     suggestion.crop.outline,sheet.theme.accent);
-            outline.setContentDescription(I18n.t("Proposed crop outline on page ")+suggestion.number);
+            outline.setContentDescription(I18n.t(I18n.t("Proposed crop outline on page "))+suggestion.number);
             row.addView(outline,new LinearLayout.LayoutParams(dp(activity,82),dp(activity,78)));
             CheckBox pick=new CheckBox(activity);
-            pick.setText(I18n.t("Page ")+suggestion.number);pick.setTextColor(sheet.theme.ink);
-            pick.setContentDescription(I18n.t("Apply crop to page ")+suggestion.number);
+            pick.setText(I18n.t(I18n.t("Page "))+suggestion.number);pick.setTextColor(sheet.theme.ink);
+            pick.setContentDescription(I18n.t(I18n.t("Apply crop to page "))+suggestion.number);
             pick.setButtonTintList(ColorStateList.valueOf(sheet.theme.accent));
             pick.setChecked(true);pick.setMinHeight(dp(activity,48));boxes.add(pick);
             row.addView(pick,new LinearLayout.LayoutParams(0,-2,1));
@@ -60,7 +60,7 @@ final class ScanSmartCropReview {
             sheet.content.addView(row,rowSize);
         }
         CheckBox cleanup=new CheckBox(activity);
-        cleanup.setText(I18n.t("Also use light color cleanup on pages still set to Original"));
+        cleanup.setText(I18n.t(I18n.t("Also use light color cleanup on pages still set to Original")));
         cleanup.setTextColor(sheet.theme.ink);cleanup.setButtonTintList(ColorStateList.valueOf(sheet.theme.accent));
         cleanup.setMinHeight(dp(activity,48));sheet.content.addView(cleanup);
         sheet.action("Cancel",false,false,null);
@@ -72,7 +72,7 @@ final class ScanSmartCropReview {
         for(CheckBox pick:boxes)pick.setOnCheckedChangeListener((button,selected)->{
             int count=0;for(CheckBox checked:boxes)if(checked.isChecked())count++;
             use.setEnabled(count>0);use.setAlpha(count>0?1f:.5f);
-            use.setText(count==0?I18n.t("Apply crops"):I18n.t("Apply ")+count+(count==1?I18n.t(" crop"):I18n.t(" crops")));
+            use.setText(count==0?I18n.t(I18n.t("Apply crops")):I18n.t(I18n.t("Apply "))+count+(count==1?I18n.t(I18n.t(" crop")):I18n.t(I18n.t(" crops"))));
         });
         sheet.setOnDismissListener(dialog->dismissed.run());
         return sheet;

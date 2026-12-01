@@ -109,8 +109,8 @@ final class CsvPreviewGrid extends HorizontalScrollView {
                         col<=row.size()?row.get(col-1):"";
                 label.setText(value);
                 // Never use Linkify: formulas and URI-looking values are plain, inert cells.
-                label.setContentDescription(col==0&&!heading?I18n.t("Row ")+number:
-                        col>0&&heading?I18n.t("Column ")+value:null);
+                label.setContentDescription(col==0&&!heading?I18n.t(I18n.t("Row "))+number:
+                        col>0&&heading?I18n.t(I18n.t("Column "))+value:null);
             }
         }
     }

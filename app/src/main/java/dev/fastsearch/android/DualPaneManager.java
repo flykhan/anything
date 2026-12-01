@@ -145,7 +145,7 @@ final class DualPaneManager {
         activeLabel.setSingleLine(); activeLabel.setEllipsize(TextUtils.TruncateAt.END);
         toolbar.addView(activeLabel, new LinearLayout.LayoutParams(0, dp(48), 1));
         sync = new Button(activity);
-        sync.setAllCaps(false); sync.setText(I18n.t("Sync")); sync.setTextColor(theme.ink);
+        sync.setAllCaps(false); sync.setText(I18n.t(I18n.t("Sync"))); sync.setTextColor(theme.ink);
         sync.setMinWidth(0); sync.setMinimumWidth(0); sync.setPadding(0, 0, 0, 0);
         sync.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line), null,
                 AppSheet.shape(Color.WHITE, dp(8))));
@@ -291,7 +291,7 @@ final class DualPaneManager {
         destination.setVisibility(choices && choosing ? View.VISIBLE : View.GONE);
         delete.setVisibility(choices ? View.VISIBLE : View.GONE);
         delete.setEnabled(choices && from.ready);
-        stop.setText(ownDeletion ? I18n.t("Stop deletion") : I18n.t("Stop transfer"));
+        stop.setText(ownDeletion ? I18n.t(I18n.t("Stop deletion")) : I18n.t(I18n.t("Stop transfer")));
         stop.setVisibility(ownTransfer && op.running ? View.VISIBLE : View.GONE);
         transferActions.setVisibility(choices || ownTransfer && op.running ? View.VISIBLE : View.GONE);
 
@@ -316,9 +316,9 @@ final class DualPaneManager {
         if (!TextUtils.equals(state.getText(), message)) state.setText(message);
         state.setVisibility(message.isEmpty() ? View.GONE : View.VISIBLE);
         if (from != null) {
-            copy.setContentDescription(I18n.t("Copy from ") + from.label + I18n.t(" to ") + to.label);
-            move.setContentDescription(I18n.t("Move from ") + from.label + I18n.t(" to ") + to.label);
-            delete.setContentDescription(I18n.t("Delete selected items in ") + from.label.toLowerCase(java.util.Locale.ROOT) + I18n.t(" pane"));
+            copy.setContentDescription(I18n.t(I18n.t("Copy from ")) + from.label + I18n.t(I18n.t(" to ")) + to.label);
+            move.setContentDescription(I18n.t(I18n.t("Move from ")) + from.label + I18n.t(I18n.t(" to ")) + to.label);
+            delete.setContentDescription(I18n.t(I18n.t("Delete selected items in ")) + from.label.toLowerCase(java.util.Locale.ROOT) + I18n.t(I18n.t(" pane")));
         }
         activeLabel.setText(active.label);
         Pane other = active == left ? right : left;
@@ -731,7 +731,7 @@ final class DualPaneManager {
             emptyBody.setPadding(dp(12), dp(8), dp(12), dp(8));
             empty = sheet.text("", 14, theme.muted); empty.setGravity(Gravity.CENTER);
             emptyBody.addView(empty, new LinearLayout.LayoutParams(-1, -2));
-            retry = new Button(activity); retry.setText(I18n.t("Retry")); retry.setAllCaps(false);
+            retry = new Button(activity); retry.setText(I18n.t(I18n.t("Retry"))); retry.setAllCaps(false);
             retry.setMinHeight(dp(48)); retry.setMinWidth(dp(72)); retry.setTextColor(theme.ink); retry.setOnClickListener(v -> refresh());
             emptyBody.addView(retry, new LinearLayout.LayoutParams(-2, -2));
             panel.addView(emptyBody, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -820,7 +820,7 @@ final class DualPaneManager {
             cancellation = signal; path = next; ready = false; loading = true;
             rememberState();
             if (!keepSelected) selected.clear();
-            entries = Collections.emptyList(); empty.setText(I18n.t("Opening folder…"));
+            entries = Collections.emptyList(); empty.setText(I18n.t(I18n.t("Opening folder…")));
             retry.setVisibility(View.GONE); adapter.notifyDataSetChanged(); render();
             try {
                 request = worker.submit(() -> {
@@ -843,12 +843,12 @@ final class DualPaneManager {
                             for (FileEntry entry : entries) if (selected.containsKey(entry.path())) remaining.put(entry.path(), entry);
                             selected.clear(); selected.putAll(remaining);
                         }
-                        empty.setText(ready ? I18n.t("No items in this folder") : problem);
+                        empty.setText(ready ? I18n.t(I18n.t("No items in this folder")) : problem);
                         retry.setVisibility(ready ? View.GONE : View.VISIBLE); adapter.notifyDataSetChanged(); render();
                     });
                 });
             } catch (RejectedExecutionException ending) {
-                loading = false; empty.setText(I18n.t("File access is busy.")); retry.setVisibility(View.VISIBLE); render();
+                loading = false; empty.setText(I18n.t(I18n.t("File access is busy."))); retry.setVisibility(View.VISIBLE); render();
             }
         }
 
@@ -945,7 +945,7 @@ final class DualPaneManager {
                 item.setOnClickListener(view -> { focus(); if (entry.directory) go(entry.path()); else openFile(Pane.this, entry); });
                 item.setOnLongClickListener(view -> { showFileMenu(Pane.this,view,entry); return true; });
                 checked.setChecked(picked);
-                checked.setContentDescription((picked?I18n.t("Deselect "):I18n.t("Select ")) + entry.name);
+                checked.setContentDescription((picked?I18n.t(I18n.t("Deselect ")):I18n.t(I18n.t("Select "))) + entry.name);
                 checked.setOnClickListener(view -> { toggle(entry); checked.setChecked(selected.containsKey(entry.path())); });
                 checked.setOnLongClickListener(view -> { showFileMenu(Pane.this,view,entry); return true; });
                 return row;

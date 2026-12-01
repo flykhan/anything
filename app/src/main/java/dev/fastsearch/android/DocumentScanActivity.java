@@ -197,7 +197,7 @@ public final class DocumentScanActivity extends Activity {
                     }else if(restoreIssue!=null)lastKeptDraftId=null;
                     render();
                     if(selected!=null){
-                        pages.add(selected);dirty=true;render();status.setText(I18n.t("Image ready for offline text recognition."));
+                        pages.add(selected);dirty=true;render();status.setText(I18n.t(I18n.t("Image ready for offline text recognition.")));
                         chooseOcrLanguage(selected,1);
                     }else if(total>0){
                         if(!initialPages.pages.isEmpty()){
@@ -213,21 +213,21 @@ public final class DocumentScanActivity extends Activity {
                         Intent result=returningLocalImport;returningLocalImport=null;finishLocalImport(RESULT_OK,result);
                     }else if(photo!=null){
                         if(cameraReturn.confirmed())acceptReturnedPhoto();
-                        else status.setText(I18n.t("Waiting for the camera to return."));
+                        else status.setText(I18n.t(I18n.t("Waiting for the camera to return.")));
                     }else if(restoreIssue!=null){
                         status.setText(restoreIssue);
                     }else if(abandonedPickerRetake){
-                        status.setText(I18n.t("Replacement not applied after the scanner reopened. The saved draft was not changed."));
+                        status.setText(I18n.t(I18n.t("Replacement not applied after the scanner reopened. The saved draft was not changed.")));
                     }else if(!resumed.isEmpty()){
                         status.setText(state!=null&&state.getInt("priorPages")>0
-                                ?I18n.t("Reopened the last saved copy. Edits made after saving were not kept.")
-                                :I18n.t("Draft opened. Changes here won't alter the saved copy."));
+                                ?I18n.t(I18n.t("Reopened the last saved copy. Edits made after saving were not kept."))
+                                :I18n.t(I18n.t("Draft opened. Changes here won't alter the saved copy.")));
                     }else status.setText(state!=null&&state.getInt("priorPages")>0
-                            ?I18n.t("Android reopened the scanner. Unsaved pages were not kept.")
-                            :I18n.t("Take a photo, choose images, or reopen a saved draft."));
+                            ?I18n.t(I18n.t("Android reopened the scanner. Unsaved pages were not kept."))
+                            :I18n.t(I18n.t("Take a photo, choose images, or reopen a saved draft.")));
                 };
             }catch(Exception unavailable){
-                return ()->{releasePhoto(photo);status.setText(I18n.t("The private scan draft could not open. Close the scanner and try again."));};
+                return ()->{releasePhoto(photo);status.setText(I18n.t(I18n.t("The private scan draft could not open. Close the scanner and try again.")));};
             }
         });
     }
@@ -315,7 +315,7 @@ public final class DocumentScanActivity extends Activity {
     private void render(){
         String count=pages.size()+" of "+ScanDocuments.MAX_PAGES+" pages";
         pageCount.setText(count);
-        stageName.setText(pages.isEmpty()?I18n.t("1 · Add pages"):I18n.t("2 · Review pages"));
+        stageName.setText(pages.isEmpty()?I18n.t(I18n.t("1 · Add pages")):I18n.t(I18n.t("2 · Review pages")));
         empty.setVisibility(pages.isEmpty()?View.VISIBLE:View.GONE);
         list.setVisibility(pages.isEmpty()?View.INVISIBLE:View.VISIBLE);
         pageRows.notifyDataSetChanged();updateControls();
@@ -363,8 +363,8 @@ public final class DocumentScanActivity extends Activity {
             String hint=finding==null?"":finding.crop==null?" · unclear edges":" · crop suggested";
             title.setText(pageSummary(page,index)+hint);
             preview.setImageBitmap(page.displayThumbnail());preview.setRotation(page.quarterTurns*90);
-            preview.setContentDescription(I18n.t("Preview and edit page ")+(index+1));
-            more.setContentDescription(I18n.t("Actions for page ")+(index+1));
+            preview.setContentDescription(I18n.t(I18n.t("Preview and edit page "))+(index+1));
+            more.setContentDescription(I18n.t(I18n.t("Actions for page "))+(index+1));
             enabled(!busy&&!protectingSmartDraft);
         }
         void enabled(boolean enabled){preview.setEnabled(enabled);edit.setEnabled(enabled);more.setEnabled(enabled);}
@@ -397,11 +397,11 @@ public final class DocumentScanActivity extends Activity {
             else if(label.equals("Batch edit pages"))openBatchEditor();
             else if(label.equals("Undo last batch edit"))applyBatch(batchUndo(),true);
             else if(label.equals("Find smart crops"))findSmartCrops(true);
-            else new AlertDialog.Builder(this).setTitle(I18n.t("Scan and export limits"))
-                    .setMessage(I18n.t("A scan can contain up to ")+ScanDocuments.MAX_PAGES+
-                            I18n.t(" pages, 20 MiB per image, and 160 MiB of source images. The exported PDF must fit in 64 MiB. ")+
-                            I18n.t("If it doesn't fit, save smaller groups of pages. Original photos are never changed."))
-                    .setPositiveButton(I18n.t("OK"),null).show();
+            else new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Scan and export limits")))
+                    .setMessage(I18n.t(I18n.t("A scan can contain up to "))+ScanDocuments.MAX_PAGES+
+                            I18n.t(I18n.t(" pages, 20 MiB per image, and 160 MiB of source images. The exported PDF must fit in 64 MiB. "))+
+                            I18n.t(I18n.t("If it doesn't fit, save smaller groups of pages. Original photos are never changed.")))
+                    .setPositiveButton(I18n.t(I18n.t("OK")),null).show();
         });
         scanOptions=optionsSheet;optionsSheet.setOnDismissListener(dialog->{if(scanOptions==optionsSheet)scanOptions=null;});
         optionsSheet.show();
@@ -414,7 +414,7 @@ public final class DocumentScanActivity extends Activity {
         });
     }
     private void showSavedDrafts(List<ScanDraftPacket.Summary> library){
-        if(library.isEmpty()){status.setText(I18n.t("No saved scan drafts yet. Use Keep a draft copy to save one."));return;}
+        if(library.isEmpty()){status.setText(I18n.t(I18n.t("No saved scan drafts yet. Use Keep a draft copy to save one.")));return;}
         AppSheet sheet=new AppSheet(this,"Saved scan drafts",true);
         savedDrafts=sheet;
         sheet.content.addView(sheet.text("These drafts stay on this device. Opening one makes a working copy.",13,theme.muted));
@@ -430,9 +430,9 @@ public final class DocumentScanActivity extends Activity {
             if(!item.damaged){
                 Button open=button("Open",view->{
                     if(dirty&&!pages.isEmpty()){
-                        new AlertDialog.Builder(this).setTitle(I18n.t("Keep this scan before switching?"))
-                                .setMessage(I18n.t("There are unsaved changes in the scanner. Keep a draft first, or return to the current scan."))
-                                .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Keep a draft"),(dialog,which)->{
+                        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Keep this scan before switching?")))
+                                .setMessage(I18n.t(I18n.t("There are unsaved changes in the scanner. Keep a draft first, or return to the current scan.")))
+                                .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Keep a draft")),(dialog,which)->{
                                     sheet.dismiss();nameDraft(false);
                                 }).show();
                         return;
@@ -443,25 +443,25 @@ public final class DocumentScanActivity extends Activity {
                     startActivity(intent);
                     finish();
                 });
-                open.setContentDescription(I18n.t("Open ")+item.name);
+                open.setContentDescription(I18n.t(I18n.t("Open "))+item.name);
                 GroupedSurface.bind(open,theme,GroupedSurface.SINGLE,false);
                 actions.addView(open,new LinearLayout.LayoutParams(0,dp(48),1));
             }
             Button delete=button("Delete draft",view->{
-                new AlertDialog.Builder(this).setTitle(I18n.t("Delete this saved draft?"))
-                        .setMessage(I18n.t("Only this private draft copy will be removed. Original photos and exported PDFs will stay."))
-                        .setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Delete draft"),(dialog,which)->{
+                new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Delete this saved draft?")))
+                        .setMessage(I18n.t(I18n.t("Only this private draft copy will be removed. Original photos and exported PDFs will stay.")))
+                        .setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Delete draft")),(dialog,which)->{
                             sheet.dismiss();
-                            runTask(I18n.t("Deleting the saved draft…"),()->{
+                            runTask(I18n.t(I18n.t("Deleting the saved draft…")),()->{
                                 ScanDrafts.delete(getApplicationContext(),item.id);
                                 return ()->{
                                     if(item.id.equals(lastKeptDraftId))lastKeptDraftId=null;
-                                    status.setText(I18n.t("Saved draft deleted. Originals and exported PDFs are unchanged.")I18n.t("Saved draft deleted. Originals and exported PDFs are unchanged."));
+                                    status.setText(I18n.t(I18n.t("Saved draft deleted. Originals and exported PDFs are unchanged."))I18n.t(I18n.t("Saved draft deleted. Originals and exported PDFs are unchanged.")));
                                 };
                             });
                         }).show();
             });
-            delete.setContentDescription(I18n.t("Delete saved draft ")+item.name);
+            delete.setContentDescription(I18n.t(I18n.t("Delete saved draft "))+item.name);
             actions.addView(delete,new LinearLayout.LayoutParams(0,dp(48),1));
             sheet.content.addView(actions);
         }
@@ -475,10 +475,10 @@ public final class DocumentScanActivity extends Activity {
         draftNameSheet=sheet;
         EditText title=new EditText(this);
         title.setSingleLine(true);title.setTextColor(theme.ink);title.setHintTextColor(theme.muted);
-        title.setHint(I18n.t("Draft name"));title.setContentDescription(I18n.t("Draft name"));
+        title.setHint(I18n.t(I18n.t("Draft name")));title.setContentDescription(I18n.t(I18n.t("Draft name")));
         title.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(48)});
         title.setMinHeight(dp(48));
-        title.setText(I18n.t("Scan ")+new java.text.SimpleDateFormat(I18n.t("MMM d, HH:mm"),java.util.Locale.getDefault())
+        title.setText(I18n.t(I18n.t("Scan "))+new java.text.SimpleDateFormat(I18n.t(I18n.t("MMM d, HH:mm")),java.util.Locale.getDefault())
                 .format(new java.util.Date()));
         title.selectAll();
         sheet.content.addView(title);
@@ -488,7 +488,7 @@ public final class DocumentScanActivity extends Activity {
         Button keep=sheet.action(close?"Keep and close":"Keep draft",true,false,null);
         keep.setOnClickListener(view->{
             String name=title.getText().toString().trim();
-            if(name.isEmpty()){title.setError(I18n.t("Enter a draft name."));title.requestFocus();return;}
+            if(name.isEmpty()){title.setError(I18n.t(I18n.t("Enter a draft name.")));title.requestFocus();return;}
             sheet.dismiss();
             List<ScanPdf.Page> snapshot=new ArrayList<>(pages);
             runTask("Verifying the saved draft copy…",()->{
@@ -496,7 +496,7 @@ public final class DocumentScanActivity extends Activity {
                 return ()->{
                     lastKeptDraftId=saved.id;dirty=false;
                     if(close)finish();
-                    else status.setText(I18n.t("Draft kept on this device. Open it from Saved scan drafts."));
+                    else status.setText(I18n.t(I18n.t("Draft kept on this device. Open it from Saved scan drafts.")));
                 };
             });
         });
@@ -511,13 +511,13 @@ public final class DocumentScanActivity extends Activity {
         pageActions=sheet;sheet.setOnDismissListener(dialog->{if(pageActions==sheet)pageActions=null;});
         ImageView photo=new ImageView(this);photo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         photo.setImageBitmap(page.displayThumbnail());photo.setRotation(page.quarterTurns*90);
-        photo.setContentDescription(I18n.t("Preview of page ")+number);
+        photo.setContentDescription(I18n.t(I18n.t("Preview of page "))+number);
         sheet.content.addView(photo,new LinearLayout.LayoutParams(-1,dp(144)));
         TextView details=sheet.text(pageSummary(page,index),14,theme.muted);
         details.setPadding(0,dp(6),0,dp(6));sheet.content.addView(details);
         pagePair(sheet,"Crop & cleanup",()->adjustPage(page,number),"Rotate clockwise",()->{
             page.quarterTurns=(page.quarterTurns+1)%4;discardBatchRecord(page);
-            dirty=true;render();status.setText(I18n.t("Page ")+number+I18n.t(" rotated."));
+            dirty=true;render();status.setText(I18n.t(I18n.t("Page "))+number+I18n.t(I18n.t(" rotated.")));
         });
         pagePair(sheet,"Extract text",()->{
             String why=OfflineOcr.unavailable();
@@ -547,13 +547,13 @@ public final class DocumentScanActivity extends Activity {
     private void move(int from,int to){
         if(busy||from<0||to<0||from>=pages.size()||to>=pages.size())return;
         Collections.swap(pages,from,to);dirty=true;render();list.smoothScrollToPosition(to);
-        status.setText(I18n.t("Moved page ")+(from+1)+I18n.t(" to position ")+(to+1)+".");
+        status.setText(I18n.t(I18n.t("Moved page "))+(from+1)+I18n.t(I18n.t(" to position "))+(to+1)+".");
     }
     private void removePage(ScanPdf.Page page,int number){
-        new AlertDialog.Builder(this).setTitle(I18n.t("Remove page ")+number+"?")
-                .setMessage(I18n.t("This only removes the page from this scan. The original image stays unchanged."))
-                .setNegativeButton(I18n.t("Keep page"),null).setPositiveButton(I18n.t("Remove page"),(dialog,which)->{
-                    int index=pages.indexOf(page);if(index>=0&&!busy){remove(index);status.setText(I18n.t("Page removed from the draft.")I18n.t("Page removed from the draft."));}
+        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Remove page "))+number+"?")
+                .setMessage(I18n.t(I18n.t("This only removes the page from this scan. The original image stays unchanged.")))
+                .setNegativeButton(I18n.t(I18n.t("Keep page")),null).setPositiveButton(I18n.t(I18n.t("Remove page")),(dialog,which)->{
+                    int index=pages.indexOf(page);if(index>=0&&!busy){remove(index);status.setText(I18n.t(I18n.t("Page removed from the draft."))I18n.t(I18n.t("Page removed from the draft.")));}
                 }).show();
     }
     private void openBatchEditor(){
@@ -578,7 +578,7 @@ public final class DocumentScanActivity extends Activity {
     private void applyBatch(List<ScanBatchEditSheet.Edit> edits,boolean undo){
         if(edits.isEmpty()||busy||protectingSmartDraft||closed)return;
         for(ScanBatchEditSheet.Edit change:edits)if(!pages.contains(change.page)||!change.expected()){
-            status.setText(I18n.t("A page changed. The batch was not applied."));return;
+            status.setText(I18n.t(I18n.t("A page changed. The batch was not applied.")));return;
         }
         if(smartToken!=null)cancelSmart();
         runningBatch=true;
@@ -671,8 +671,8 @@ public final class DocumentScanActivity extends Activity {
         undoSmart.setEnabled(smartToken==null&&!busy&&!closed);
         int choices=smartCount(),unclear=0;
         for(ScanPdf.Page page:pages){SmartFinding found=currentFinding(page);if(found!=null&&found.crop==null)unclear++;}
-        smartCrop.setText(smartToken!=null?(runningBatch?I18n.t("Cancel batch edit"):I18n.t("Cancel smart crop")):choices==0?I18n.t("Find smart crops"):
-                I18n.t("Review ")+choices+(choices==1?I18n.t(" crop"):I18n.t(" crops")));
+        smartCrop.setText(smartToken!=null?(runningBatch?I18n.t(I18n.t("Cancel batch edit")):I18n.t(I18n.t("Cancel smart crop"))):choices==0?I18n.t(I18n.t("Find smart crops")):
+                I18n.t(I18n.t("Review "))+choices+(choices==1?I18n.t(I18n.t(" crop")):I18n.t(I18n.t(" crops"))));
         smartCrop.setEnabled(smartToken!=null||hasPages&&!busy&&!closed);
         String note=smartProgress;
         if(smartToken==null&&note==null&&choices+unclear>0)
@@ -837,7 +837,7 @@ public final class DocumentScanActivity extends Activity {
         adjustment=new ScanAdjustDialog(this,theme,page,number,worker,recipe->{
             if(!pages.contains(page))return;
             page.adjust(recipe);discardBatchRecord(page);manualRecipe.add(page);smartFindings.remove(page);dirty=true;render();
-            status.setText(I18n.t("Page ")+number+I18n.t(" adjustments applied to PDF and text extraction."));
+            status.setText(I18n.t(I18n.t("Page "))+number+I18n.t(I18n.t(" adjustments applied to PDF and text extraction.")));
         },()->adjustment=null);
         adjustment.show();
     }
@@ -880,13 +880,13 @@ public final class DocumentScanActivity extends Activity {
         if(busy||photo!=null||protectingSmartDraft||workspace==null||!cameraReturn.ready()
                 ||(replacement==null?pages.size()>=ScanDocuments.MAX_PAGES:!replacement.valid(pages)))return;
         Intent camera=ScanDocuments.camera(this);
-        if(camera==null){status.setText(I18n.t("No trusted system camera is available. Choose an image instead."));return;}
+        if(camera==null){status.setText(I18n.t(I18n.t("No trusted system camera is available. Choose an image instead.")));return;}
         try{
             photo=ScanCaptureProvider.create(this);cameraReplacement=replacement;
             camera.putExtra(MediaStore.EXTRA_OUTPUT,photo).addFlags(GRANTS);
             camera.setClipData(ClipData.newRawUri("Scan camera slot",photo));
             if(!open(camera,CAPTURE))releasePhoto(photo);
-        }catch(IOException failure){status.setText(I18n.t("Could not create a private camera slot."));}
+        }catch(IOException failure){status.setText(I18n.t(I18n.t("Could not create a private camera slot.")));}
     }
     private void releasePhoto(Uri uri){
         if(uri==null||!uri.equals(photo))return;
@@ -906,7 +906,7 @@ public final class DocumentScanActivity extends Activity {
         if(outcome!=RESULT_OK){
             if(cameraReturn.ready())busy=false;
             releasePhoto(photo);
-            status.setText(I18n.t("Canceled. Originals were not changed."));
+            status.setText(I18n.t(I18n.t("Canceled. Originals were not changed.")));
             return;
         }
         cameraReturn.returned();
@@ -921,12 +921,12 @@ public final class DocumentScanActivity extends Activity {
         if(abandonedCameraRetake||(replacement!=null&&!replacement.valid(pages))){
             boolean reopened=abandonedCameraRetake;
             busy=false;releasePhoto(slot);
-            status.setText(reopened?I18n.t("Retake not applied after the scanner reopened. The saved draft was not changed."):
-                    I18n.t("The page changed. No retake was applied."));
+            status.setText(reopened?I18n.t(I18n.t("Retake not applied after the scanner reopened. The saved draft was not changed.")):
+                    I18n.t(I18n.t("The page changed. No retake was applied.")));
             return;
         }
         if(replacement==null&&pages.size()>=ScanDocuments.MAX_PAGES){
-            busy=false;releasePhoto(slot);status.setText(I18n.t("The scan already has ")+ScanDocuments.MAX_PAGES+I18n.t(" pages."));return;
+            busy=false;releasePhoto(slot);status.setText(I18n.t(I18n.t("The scan already has "))+ScanDocuments.MAX_PAGES+I18n.t(I18n.t(" pages.")));return;
         }
         // Before a reviewed swap, the image is always a separate private snapshot.
         final long remaining=replacement==null?ScanDocuments.MAX_DRAFT_SOURCE-sourceBytes():replacementRoom(replacement);
@@ -937,12 +937,12 @@ public final class DocumentScanActivity extends Activity {
                     if(!slot.equals(photo)){dropReplacement(prepared);return;}
                     releasePhoto(slot);
                     if(replacement!=null){reviewReplacement(replacement,prepared);return;}
-                    pages.add(prepared);dirty=true;render();status.setText(I18n.t("Photo added."));
+                    pages.add(prepared);dirty=true;render();status.setText(I18n.t(I18n.t("Photo added.")));
                     findSmartCrops(false);
                 };
             }catch(Exception invalid){
-                return ()->{releasePhoto(slot);status.setText(message(invalid,I18n.t("Camera output unavailable."))
-                        +(replacement==null?"":I18n.t(" The current page is unchanged.")));};
+                return ()->{releasePhoto(slot);status.setText(message(invalid,I18n.t(I18n.t("Camera output unavailable.")))
+                        +(replacement==null?"":I18n.t(I18n.t(" The current page is unchanged."))));};
             }
         });
     }
@@ -963,24 +963,24 @@ public final class DocumentScanActivity extends Activity {
         // If Android recreated the Activity it cannot prove this result targets the same old page.
         if(target==null){
             if(abandonedPickerRetake&&!busy)status.setText(
-                    I18n.t("Replacement not applied after the scanner reopened. The saved draft was not changed."));
+                    I18n.t(I18n.t("Replacement not applied after the scanner reopened. The saved draft was not changed.")));
             return;
         }
         busy=false;updateControls();
         if(!target.valid(pages)){
-            target.cancel();status.setText(I18n.t("The page changed. No replacement was applied."));return;
+            target.cancel();status.setText(I18n.t(I18n.t("The page changed. No replacement was applied.")));return;
         }
         if(request==REPLACE_LOCAL&&ToolInputPicker.requestedAndroidFiles(outcome,result)){
             Intent picker=ScanDocuments.picker(this,false);
             if(picker==null){target.cancel();status.setText(
-                    I18n.t("No trusted local Files picker is available. The current page is unchanged."));return;}
+                    I18n.t(I18n.t("No trusted local Files picker is available. The current page is unchanged.")));return;}
             picker.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,false);
             pickerReplacement=target;
             if(!open(picker,REPLACE_PROVIDER)){pickerReplacement=null;target.cancel();}
             return;
         }
         if(outcome!=RESULT_OK){
-            target.cancel();status.setText(I18n.t("No replacement applied. The current page is unchanged."));return;
+            target.cancel();status.setText(I18n.t(I18n.t("No replacement applied. The current page is unchanged.")));return;
         }
         final long remaining=replacementRoom(target);
         final Uri uri;
@@ -996,10 +996,10 @@ public final class DocumentScanActivity extends Activity {
                 uri=selections.size()==1?selections.get(0):null;local=null;
             }
         }catch(IOException invalid){
-            target.cancel();status.setText(I18n.t("That image is unavailable. The current page is unchanged."));return;
+            target.cancel();status.setText(I18n.t(I18n.t("That image is unavailable. The current page is unchanged.")));return;
         }
         if(local==null&&uri==null){
-            target.cancel();status.setText(I18n.t("No image selected. The current page is unchanged."));return;
+            target.cancel();status.setText(I18n.t(I18n.t("No image selected. The current page is unchanged.")));return;
         }
         runTask("Checking the replacement image…",()->{
             try{
@@ -1007,14 +1007,14 @@ public final class DocumentScanActivity extends Activity {
                         ScanDocuments.importImage(this,uri,workspace,remaining);
                 return ()->{if(local!=null)lastImageFolder=new File(local.path).getParent();reviewReplacement(target,prepared);};
             }catch(Exception invalid){
-                return ()->{target.cancel();status.setText(message(invalid,I18n.t("Could not open this image."))
-                        +I18n.t(" The current page is unchanged."));};
+                return ()->{target.cancel();status.setText(message(invalid,I18n.t(I18n.t("Could not open this image.")))
+                        +I18n.t(I18n.t(" The current page is unchanged.")));};
             }
         });
     }
     private void reviewReplacement(ScanPageReplacement<ScanPdf.Page> target,ScanPdf.Page candidate){
         if(!target.valid(pages)||replacementReview!=null){
-            target.cancel();dropReplacement(candidate);status.setText(I18n.t("Replacement not applied. The current draft is unchanged."));return;
+            target.cancel();dropReplacement(candidate);status.setText(I18n.t(I18n.t("Replacement not applied. The current draft is unchanged.")));return;
         }
         AppSheet sheet=new AppSheet(this,"Review replacement for page "+target.number());
         replacementReview=sheet;
@@ -1027,7 +1027,7 @@ public final class DocumentScanActivity extends Activity {
         boolean hasEdits=hasCleanup||hasMark;
         android.widget.CheckBox keep=new android.widget.CheckBox(this);
         keep.setTextColor(theme.ink);keep.setMinHeight(dp(48));
-        keep.setText(hasCleanup&&hasMark?I18n.t("Keep cleanup and visual mark"):hasCleanup?I18n.t("Keep cleanup settings"):I18n.t("Keep visual mark"));
+        keep.setText(hasCleanup&&hasMark?I18n.t(I18n.t("Keep cleanup and visual mark")):hasCleanup?I18n.t(I18n.t("Keep cleanup settings")):I18n.t(I18n.t("Keep visual mark")));
         if(hasEdits){
             sheet.content.addView(keep);
             sheet.content.addView(sheet.text("The preview shows the new image before these optional edits.",12,theme.muted));
@@ -1038,7 +1038,7 @@ public final class DocumentScanActivity extends Activity {
             if(replacementReview==sheet)replacementReview=null;
             if(!accepted[0]){
                 target.cancel();dropReplacement(candidate);
-                if(!closed)status.setText(I18n.t("Current page kept. No replacement was applied."));
+                if(!closed)status.setText(I18n.t(I18n.t("Current page kept. No replacement was applied.")));
             }
         });
         sheet.action("Keep current",false,false,null);
@@ -1057,7 +1057,7 @@ public final class DocumentScanActivity extends Activity {
         column.addView(sheet.text(title,13,theme.muted));
         ImageView thumb=new ImageView(this);thumb.setScaleType(ImageView.ScaleType.FIT_CENTER);
         thumb.setImageBitmap(page.displayThumbnail());thumb.setRotation(page.quarterTurns*90);
-        thumb.setContentDescription(title+I18n.t(" page preview"));
+        thumb.setContentDescription(title+I18n.t(I18n.t(" page preview")));
         column.addView(thumb,new LinearLayout.LayoutParams(-1,dp(115)));
     }
     private void applyReplacement(ScanPageReplacement<ScanPdf.Page> target,ScanPdf.Page candidate,boolean preserve){
@@ -1068,17 +1068,17 @@ public final class DocumentScanActivity extends Activity {
                 ScanDocuments.checkInterrupted();
             }catch(Exception|OutOfMemoryError failure){
                 return ()->{target.cancel();dropReplacement(candidate);
-                    status.setText(I18n.t("Couldn't prepare the replacement. The current page is unchanged."));};
+                    status.setText(I18n.t(I18n.t("Couldn't prepare the replacement. The current page is unchanged.")));};
             }
             return ()->{
                 if(!target.commit(pages,candidate)){
-                    target.cancel();dropReplacement(candidate);status.setText(I18n.t("The page changed. No replacement was applied."));return;
+                    target.cancel();dropReplacement(candidate);status.setText(I18n.t(I18n.t("The page changed. No replacement was applied.")));return;
                 }
                 forgetPageEdits(target.original);
                 if(preserve&&!candidate.tuning.unchanged())manualRecipe.add(candidate);
                 dirty=true;render();list.smoothScrollToPosition(target.number()-1);
                 worker.execute(target.original.source::delete);
-                status.setText(I18n.t("Page ")+target.number()+I18n.t(" replaced. Saved drafts and original files were not changed."));
+                status.setText(I18n.t(I18n.t("Page "))+target.number()+I18n.t(I18n.t(" replaced. Saved drafts and original files were not changed.")));
             };
         });
     }
@@ -1093,12 +1093,12 @@ public final class DocumentScanActivity extends Activity {
     private void pickProviderImages(){
         if(busy||pages.size()>=ScanDocuments.MAX_PAGES)return;
         Intent picker=ScanDocuments.picker(this,false);
-        if(picker==null){status.setText(I18n.t("No trusted local Files picker is available."));return;}open(picker,IMPORT);
+        if(picker==null){status.setText(I18n.t(I18n.t("No trusted local Files picker is available.")));return;}open(picker,IMPORT);
     }
     private boolean open(Intent intent,int signal){
         busy=true;updateControls();
         try{startActivityForResult(intent,signal);return true;}
-        catch(RuntimeException missing){busy=false;updateControls();status.setText(I18n.t("Android could not open the system activity."));return false;}
+        catch(RuntimeException missing){busy=false;updateControls();status.setText(I18n.t(I18n.t("Android could not open the system activity.")));return false;}
     }
     private void editMark(ScanPdf.Page page,int number){
         if(busy||markEditor!=null)return;
@@ -1110,8 +1110,8 @@ public final class DocumentScanActivity extends Activity {
                 pages.get(i).setMark(mark);count++;
             }
             dirty=true;render();
-            status.setText(mark==null?I18n.t("Visual mark removed."):count==1?I18n.t("Visual mark added to one page.")
-                    :I18n.t("Visual mark added to ")+count+I18n.t(" pages."));
+            status.setText(mark==null?I18n.t(I18n.t("Visual mark removed.")):count==1?I18n.t(I18n.t("Visual mark added to one page."))
+                    :I18n.t(I18n.t("Visual mark added to "))+count+I18n.t(I18n.t(" pages.")));
             return true;
         },this::importMark,this::saveLiftPng,()->markEditor=null);
         markEditor.show();
@@ -1167,16 +1167,16 @@ public final class DocumentScanActivity extends Activity {
         OfflineOcr.Language[] languages=OfflineOcr.Language.values();
         String[] options=new String[languages.length];
         for(int i=0;i<languages.length;i++)options[i]=languages[i].label;
-        new AlertDialog.Builder(this).setTitle(I18n.t("Text language for page ")+number)
+        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Text language for page "))+number)
                 .setItems(options,(dialog,which)->{
                     OfflineOcr.Language language=languages[which];
                     if(retry!=null&&retry.transcript.changed(retry.editor.getText())){
-                        new AlertDialog.Builder(this).setTitle(I18n.t("Read this page again?")I18n.t("Read this page again?"))
-                                .setMessage(I18n.t("If recognition succeeds, it will replace your edits. If it fails or you cancel, your edits stay.")I18n.t("If recognition succeeds, it will replace your edits. If it fails or you cancel, your edits stay."))
-                                .setNegativeButton(I18n.t("Keep editing")I18n.t("Keep editing"),null)
-                                .setPositiveButton(I18n.t("Read again")I18n.t("Read again"),(confirm,button)->extractPage(page,number,language,retry)).show();
+                        new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Read this page again?"))I18n.t(I18n.t("Read this page again?")))
+                                .setMessage(I18n.t(I18n.t("If recognition succeeds, it will replace your edits. If it fails or you cancel, your edits stay."))I18n.t(I18n.t("If recognition succeeds, it will replace your edits. If it fails or you cancel, your edits stay.")))
+                                .setNegativeButton(I18n.t(I18n.t("Keep editing"))I18n.t(I18n.t("Keep editing")),null)
+                                .setPositiveButton(I18n.t(I18n.t("Read again"))I18n.t(I18n.t("Read again")),(confirm,button)->extractPage(page,number,language,retry)).show();
                     }else extractPage(page,number,language,retry);
-                }).setNegativeButton(I18n.t("Cancel"),null).show();
+                }).setNegativeButton(I18n.t(I18n.t("Cancel")),null).show();
     }
 
     private void extractPage(ScanPdf.Page page,int number,OfflineOcr.Language language,OcrReview retry){
@@ -1238,7 +1238,7 @@ public final class DocumentScanActivity extends Activity {
                     return;
                 }
                 if(issue!=null){if(source!=null)source.recycle();ocrStatus(issue);return;}
-                status.setText(I18n.t("Page ")+number+I18n.t(" text ready to review."));
+                status.setText(I18n.t(I18n.t("Page "))+number+I18n.t(I18n.t(" text ready to review.")));
                 textResult=new OcrReview(page,number,result,source);
                 textResult.panel.show();
             });
@@ -1280,10 +1280,10 @@ public final class DocumentScanActivity extends Activity {
             toggle=button("Show page",v->showSource(!showingSource));
             reset=button("Reset text",v->{
                 if(busy||!transcript.changed(editor().getText()))return;
-                new AlertDialog.Builder(DocumentScanActivity.this).setTitle(I18n.t("Reset text?"))
-                        .setMessage(I18n.t("This restores the last recognized text. It does not run recognition again."))
-                        .setNegativeButton(I18n.t("Keep edits"),null).setPositiveButton(I18n.t("Reset text"),(confirm,choice)->{
-                            showSource(false);restoreRecognized();ocrStatus(I18n.t("Recognized text restored."));
+                new AlertDialog.Builder(DocumentScanActivity.this).setTitle(I18n.t(I18n.t("Reset text?")))
+                        .setMessage(I18n.t(I18n.t("This restores the last recognized text. It does not run recognition again.")))
+                        .setNegativeButton(I18n.t(I18n.t("Keep edits")),null).setPositiveButton(I18n.t(I18n.t("Reset text")),(confirm,choice)->{
+                            showSource(false);restoreRecognized();ocrStatus(I18n.t(I18n.t("Recognized text restored.")));
                         }).show();
             });
             retry=button("Read again",v->{
@@ -1299,7 +1299,7 @@ public final class DocumentScanActivity extends Activity {
             editor=new EditText(DocumentScanActivity.this);
             editor.setSaveEnabled(false);
             editor.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
-            editor.setContentDescription(I18n.t("Recognized text, editable"));
+            editor.setContentDescription(I18n.t(I18n.t("Recognized text, editable")));
             editor.setTextColor(theme.ink);editor.setTextSize(16);
             editor.setGravity(Gravity.TOP|Gravity.START);
             editor.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
@@ -1312,7 +1312,7 @@ public final class DocumentScanActivity extends Activity {
             panel.content.addView(editor,new LinearLayout.LayoutParams(-1,0,1));
             sourceView=new ImageView(DocumentScanActivity.this);
             sourceView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            sourceView.setContentDescription(I18n.t("Page ")+number+I18n.t(" as read, with crop, cleanup and rotation applied"));
+            sourceView.setContentDescription(I18n.t(I18n.t("Page "))+number+I18n.t(I18n.t(" as read, with crop, cleanup and rotation applied")));
             sourceView.setVisibility(View.GONE);
             panel.content.addView(sourceView,new LinearLayout.LayoutParams(-1,0,1));
 
@@ -1337,7 +1337,7 @@ public final class DocumentScanActivity extends Activity {
                 }
             });
             bindSource(preview);
-            if(preview==null)feedback.setText(I18n.t("Page preview unavailable. You can still review and save the text."));
+            if(preview==null)feedback.setText(I18n.t(I18n.t("Page preview unavailable. You can still review and save the text.")));
             panel.content.requestFocus();
             updateActions();
         }
@@ -1369,7 +1369,7 @@ public final class DocumentScanActivity extends Activity {
             }
             editor.setVisibility(showingSource?View.GONE:View.VISIBLE);
             sourceView.setVisibility(showingSource?View.VISIBLE:View.GONE);
-            toggle.setText(showingSource?I18n.t("Show text"):I18n.t("Show page"));
+            toggle.setText(showingSource?I18n.t(I18n.t("Show text")):I18n.t(I18n.t("Show page")));
             if(!showingSource){
                 int length=editor.length();
                 if(selectionStart>=0&&selectionEnd>=0)editor.setSelection(Math.min(length,selectionStart),Math.min(length,selectionEnd));
@@ -1378,7 +1378,7 @@ public final class DocumentScanActivity extends Activity {
         }
 
         void updateActions(){
-            retry.setText(recognition!=null?I18n.t("Cancel reading"):I18n.t("Read again"));
+            retry.setText(recognition!=null?I18n.t(I18n.t("Cancel reading")):I18n.t(I18n.t("Read again")));
             retry.setEnabled(recognition!=null?!recognition.canceled():!busy);
             reset.setEnabled(!busy);copy.setEnabled(!busy);save.setEnabled(!busy);study.setEnabled(!busy);
             editor.setEnabled(!busy);
@@ -1388,9 +1388,9 @@ public final class DocumentScanActivity extends Activity {
             if(recognition!=null){cancelOcr();return;}
             if(busy)return;
             if(!transcript.changed(editor.getText())){panel.dismiss();return;}
-            new AlertDialog.Builder(DocumentScanActivity.this).setTitle(I18n.t("Close the text review?"))
-                    .setMessage(I18n.t("Edits still in this review will be discarded. Saved copies and the scan stay as they are."))
-                    .setNegativeButton(I18n.t("Keep editing"),null).setPositiveButton(I18n.t("Close review"),(dialog,choice)->panel.dismiss()).show();
+            new AlertDialog.Builder(DocumentScanActivity.this).setTitle(I18n.t(I18n.t("Close the text review?")))
+                    .setMessage(I18n.t(I18n.t("Edits still in this review will be discarded. Saved copies and the scan stay as they are.")))
+                    .setNegativeButton(I18n.t(I18n.t("Keep editing")),null).setPositiveButton(I18n.t(I18n.t("Close review")),(dialog,choice)->panel.dismiss()).show();
         }
     }
 
@@ -1463,7 +1463,7 @@ public final class DocumentScanActivity extends Activity {
         android.graphics.Bitmap image=pendingLiftPng;pendingLiftPng=null;
         busy=false;updateControls();
         if(editor==null||image==null||editor!=markEditor){
-            if(outcome==RESULT_OK)status.setText(I18n.t("The mark draft expired. No pixels were written. Files may have created an empty copy."));
+            if(outcome==RESULT_OK)status.setText(I18n.t(I18n.t("The mark draft expired. No pixels were written. Files may have created an empty copy.")));
             return;
         }
         Uri destination=result==null?null:result.getData();
@@ -1489,15 +1489,15 @@ public final class DocumentScanActivity extends Activity {
         AppSheet sheet=new AppSheet(this,"Save PDF copy");
         EditText range=new EditText(this);
         range.setSingleLine(true);range.setTextColor(theme.ink);range.setHintTextColor(theme.muted);
-        range.setHint(I18n.t("All ")+pages.size()+I18n.t(" pages"));
-        range.setContentDescription(I18n.t("Page range, or leave blank for all pages"));
+        range.setHint(I18n.t(I18n.t("All "))+pages.size()+I18n.t(I18n.t(" pages")));
+        range.setContentDescription(I18n.t(I18n.t("Page range, or leave blank for all pages")));
         range.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(24)});
         range.setMinHeight(dp(48));sheet.content.addView(range);
         sheet.content.addView(sheet.text("Leave blank for all pages, or enter a number or range.",13,theme.muted));
         android.widget.Spinner paper=exportChoice(sheet,"Paper size",ScanExportPlan.Paper.values(),0);
         android.widget.Spinner quality=exportChoice(sheet,"Image detail",ScanExportPlan.Quality.values(),1);
         android.widget.CheckBox wide=new android.widget.CheckBox(this);
-        wide.setMinHeight(dp(48));wide.setText(I18n.t("Landscape"));wide.setTextColor(theme.ink);
+        wide.setMinHeight(dp(48));wide.setText(I18n.t(I18n.t("Landscape")));wide.setTextColor(theme.ink);
         sheet.content.addView(wide);
         String ocrUnavailable=OfflineOcr.unavailable();
         android.widget.Spinner format=ocrUnavailable==null?exportChoice(sheet,"PDF format",
@@ -1535,7 +1535,7 @@ public final class DocumentScanActivity extends Activity {
     private void stagePdf(ScanExportPlan plan,OfflineOcr.Language language){
         if(busy||pages.isEmpty()||workspace==null)return;
         Intent picker=ScanDocuments.picker(this,true);
-        if(picker==null){status.setText(I18n.t("No trusted local Files picker is available."));return;}
+        if(picker==null){status.setText(I18n.t(I18n.t("No trusted local Files picker is available.")));return;}
         List<ScanPdf.Page> snapshot=new ArrayList<>(pages);
         final boolean allPages=plan.all(snapshot.size());
         if(language==null){
@@ -1547,7 +1547,7 @@ public final class DocumentScanActivity extends Activity {
         }
         OcrCancellation operation=new OcrCancellation();
         recognition=operation;busy=true;updateControls();
-        status.setText(I18n.t("Reading ")+plan.count()+(plan.count()==1?I18n.t(" page"):I18n.t(" pages"))+I18n.t(" offline for a searchable PDF…"));
+        status.setText(I18n.t(I18n.t("Reading "))+plan.count()+(plan.count()==1?I18n.t(I18n.t(" page")):I18n.t(I18n.t(" pages")))+I18n.t(I18n.t(" offline for a searchable PDF…")));
         active=worker.submit(()->{
             ScanPdf.Staged staged=null;
             String problem=null;
@@ -1570,8 +1570,8 @@ public final class DocumentScanActivity extends Activity {
                 recognition=null;busy=false;updateControls();
                 if(operation.canceled()||error!=null||result==null){
                     if(result!=null)worker.execute(result.file::delete);
-                    status.setText(operation.canceled()?I18n.t("Searchable PDF canceled. The draft is unchanged."):
-                            error!=null?error:I18n.t("Could not add searchable text. The draft is unchanged."));
+                    status.setText(operation.canceled()?I18n.t(I18n.t("Searchable PDF canceled. The draft is unchanged.")):
+                            error!=null?error:I18n.t(I18n.t("Could not add searchable text. The draft is unchanged.")));
                     return;
                 }
                 String note="Searchable text: "+result.pagesWithText+" of "+plan.count()+" pages."
@@ -1582,7 +1582,7 @@ public final class DocumentScanActivity extends Activity {
     }
     private void offerStagedPdf(File staged,boolean allPages,String note,Intent picker){
         pdf=staged;fullPdfDraft=allPages;pendingPdfTextNote=note;
-        if(note!=null)status.setText(note+I18n.t(" Choose a location for the PDF copy."));
+        if(note!=null)status.setText(note+I18n.t(I18n.t(" Choose a location for the PDF copy.")));
         if(!open(picker,CREATE))discardPdf();
     }
     private void openSavedCopy(){
@@ -1593,7 +1593,7 @@ public final class DocumentScanActivity extends Activity {
             startActivity(FileViewerActivity.scannerCopyIntent(this,current));return;
         }
         openSaved.setVisibility(View.GONE);
-        status.setText(I18n.t("This saved copy is no longer available here. Open it from Files."));
+        status.setText(I18n.t(I18n.t("This saved copy is no longer available here. Open it from Files.")));
     }
     private void discardPdf(){File stale=pdf;pdf=null;fullPdfDraft=false;pendingPdfTextNote=null;if(stale!=null)worker.execute(stale::delete);}
 
@@ -1615,13 +1615,13 @@ public final class DocumentScanActivity extends Activity {
         busy=false;updateControls();
         if(outcome!=RESULT_OK){
             if(request==CREATE)discardPdf();
-            status.setText(I18n.t("Canceled. Originals were not changed."));return;
+            status.setText(I18n.t(I18n.t("Canceled. Originals were not changed.")));return;
         }
-        if(!cameraReturn.ready()||workspace==null){status.setText(I18n.t("The draft expired. Try again."));return;}
+        if(!cameraReturn.ready()||workspace==null){status.setText(I18n.t(I18n.t("The draft expired. Try again.")));return;}
         if(request==IMPORT){
             int slots=ScanDocuments.MAX_PAGES-pages.size();
             List<Uri> selected=photos(result,slots);
-            if(selected.isEmpty()){status.setText(I18n.t("No images selected or the page limit was reached."));return;}
+            if(selected.isEmpty()){status.setText(I18n.t(I18n.t("No images selected or the page limit was reached.")));return;}
             final long occupied=sourceBytes();
             runTask("Checking the selected images…",()->acceptBatch(
                     readBatch(selected,occupied,(image,room)->ScanDocuments.importImage(this,image,workspace,room)),selected.size()));
@@ -1630,7 +1630,7 @@ public final class DocumentScanActivity extends Activity {
             File staged=pdf;pdf=null;final boolean allPages=fullPdfDraft;fullPdfDraft=false;
             String textNote=pendingPdfTextNote;pendingPdfTextNote=null;
             if(destination==null||staged==null){
-                if(staged!=null)worker.execute(staged::delete);status.setText(I18n.t("The PDF draft expired. Save again."));return;
+                if(staged!=null)worker.execute(staged::delete);status.setText(I18n.t(I18n.t("The PDF draft expired. Save again.")));return;
             }
             runTask("Saving and verifying the PDF copy…",()->{
                 try{
@@ -1639,7 +1639,7 @@ public final class DocumentScanActivity extends Activity {
                         if(allPages)dirty=false;
                         savedCopy=copy;
                         openSaved.setEnabled(copy.readable);openSaved.setVisibility(copy.readable?View.VISIBLE:View.GONE);
-                        status.setText(I18n.t("Saved and verified: ")+copy.name+(textNote==null?"":" "+textNote));
+                        status.setText(I18n.t(I18n.t("Saved and verified: "))+copy.name+(textNote==null?"":" "+textNote));
                     };
                 }catch(Exception failure){
                     throw new IOException(message(failure,"The PDF could not be saved.")
@@ -1652,11 +1652,11 @@ public final class DocumentScanActivity extends Activity {
         if(outcome==RESULT_OK&&!cameraReturn.ready()&&busy){returningLocalImport=result;return;}
         if(!cameraReturn.ready()&&busy)return;
         busy=false;updateControls();
-        if(outcome!=RESULT_OK){status.setText(I18n.t("No images added. The draft is unchanged."));return;}
-        if(workspace==null){status.setText(I18n.t("The draft expired. Choose the images again."));return;}
+        if(outcome!=RESULT_OK){status.setText(I18n.t(I18n.t("No images added. The draft is unchanged.")));return;}
+        if(workspace==null){status.setText(I18n.t(I18n.t("The draft expired. Choose the images again.")));return;}
         final List<ToolInputPicker.Selection> selected;
         try{selected=ToolInputPicker.readResult(result,IMAGES,ScanDocuments.MAX_PAGES-pages.size());}
-        catch(IOException invalid){status.setText(I18n.t("The selected images are unavailable. Choose them again."));return;}
+        catch(IOException invalid){status.setText(I18n.t(I18n.t("The selected images are unavailable. Choose them again.")));return;}
         if(selected.isEmpty())return;
         lastImageFolder=new File(selected.get(0).path).getParent();
         final long occupied=sourceBytes();
@@ -1727,7 +1727,7 @@ public final class DocumentScanActivity extends Activity {
         active=worker.submit(()->{
             Runnable answer;
             try{answer=task.work();}
-            catch(Exception failure){answer=()->status.setText(message(failure,I18n.t("The scan operation could not finish.")));}
+            catch(Exception failure){answer=()->status.setText(message(failure,I18n.t(I18n.t("The scan operation could not finish."))));}
             Runnable delivery=answer;
             runOnUiThread(()->{if(closed||isFinishing())return;busy=false;updateControls();delivery.run();});
         });
@@ -1748,11 +1748,11 @@ public final class DocumentScanActivity extends Activity {
     }
     private void requestClose(){
         if(!dirty&&!busy&&photo==null){finish();return;}
-        AlertDialog.Builder exit=new AlertDialog.Builder(this).setTitle(I18n.t("Close this scan?"))
-                .setMessage(I18n.t("Keep an editable draft to continue later, or discard the unsaved work. Original photos are untouched."))
-                .setNegativeButton(I18n.t("Keep editing"),null).setPositiveButton(I18n.t("Discard"),(dialog,which)->finish());
+        AlertDialog.Builder exit=new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("Close this scan?")))
+                .setMessage(I18n.t(I18n.t("Keep an editable draft to continue later, or discard the unsaved work. Original photos are untouched.")))
+                .setNegativeButton(I18n.t(I18n.t("Keep editing")),null).setPositiveButton(I18n.t(I18n.t("Discard")),(dialog,which)->finish());
         if(!busy&&!protectingSmartDraft&&photo==null&&!pages.isEmpty()&&workspace!=null)
-            exit.setNeutralButton(I18n.t("Keep draft"),(dialog,which)->nameDraft(true));
+            exit.setNeutralButton(I18n.t(I18n.t("Keep draft")),(dialog,which)->nameDraft(true));
         exit.show();
     }
     @Override protected void onDestroy(){

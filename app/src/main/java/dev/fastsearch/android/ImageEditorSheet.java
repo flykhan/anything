@@ -67,7 +67,7 @@ final class ImageEditorSheet {
         sheet.headerAction(compare);
         FrameLayout preview=new FrameLayout(activity);
         image=new ZoomPreviewView(activity);
-        image.setContentDescription(I18n.t("Edited image preview. Pinch to zoom or double tap."));
+        image.setContentDescription(I18n.t(I18n.t("Edited image preview. Pinch to zoom or double tap.")));
         cropView=new ImageCropView(activity);
         cropView.setVisibility(View.GONE);
         cropView.listener(value->{draftCrop=value;updateSize();});
@@ -103,7 +103,7 @@ final class ImageEditorSheet {
         start(()->ImageEditCopy.inspect(app,source),(result,error)->{
             loading=false;
             if(error!=null){status.setText(error);updateButtons();return;}
-            info=result;status.setText(I18n.t("Your original won’t change."));
+            info=result;status.setText(I18n.t(I18n.t("Your original won’t change.")));
             rebuild();schedulePreview();
         });
     }
@@ -181,8 +181,8 @@ final class ImageEditorSheet {
         LinearLayout r=row();body.addView(r);
         put(r,"Crop",this::toggleCrop);put(r,"Rotate 90°",()->{setEdit(state.edit.rotate());rebuild();});
         r=row();body.addView(r);
-        put(r,"Flip ↔",()->{setEdit(state.edit.mirror(true));rebuild();}).setContentDescription(I18n.t("Flip horizontally"));
-        put(r,"Flip ↕",()->{setEdit(state.edit.mirror(false));rebuild();}).setContentDescription(I18n.t("Flip vertically"));
+        put(r,"Flip ↔",()->{setEdit(state.edit.mirror(true));rebuild();}).setContentDescription(I18n.t(I18n.t("Flip horizontally")));
+        put(r,"Flip ↕",()->{setEdit(state.edit.mirror(false));rebuild();}).setContentDescription(I18n.t(I18n.t("Flip vertically")));
         slider(body,"Straighten",-25,25,state.edit.straighten,"°",v->toneChange(state.edit.straighten(v)));
         body.addView(caption("Straightening trims the outer corners to keep the frame filled."));
     }
@@ -190,7 +190,7 @@ final class ImageEditorSheet {
         LinearLayout presets=row();body.addView(presets);
         put(presets,"Natural",()->preset(0,0,0,0));
         put(presets,"Vivid",()->preset(0,22,30,0));
-        put(presets,"B&W",()->preset(0,13,-100,0)).setContentDescription(I18n.t("Black and white preset"));
+        put(presets,"B&W",()->preset(0,13,-100,0)).setContentDescription(I18n.t(I18n.t("Black and white preset")));
         ImageEditPlan.Edit e=state.edit;
         slider(body,"Brightness",-100,100,e.brightness,"",v->toneChange(state.edit.tone(v,state.edit.contrast,state.edit.saturation,state.edit.warmth)));
         slider(body,"Contrast",-100,100,e.contrast,"",v->toneChange(state.edit.tone(state.edit.brightness,v,state.edit.saturation,state.edit.warmth)));
@@ -210,7 +210,7 @@ final class ImageEditorSheet {
         }
         LinearLayout resizing=row();body.addView(resizing);
         Button maximum=put(resizing,"Best fit",()->{setEdit(state.edit.export(0,state.edit.quality));rebuild();});
-        maximum.setContentDescription(I18n.t("Best fit, largest safe output without upscaling"));
+        maximum.setContentDescription(I18n.t(I18n.t("Best fit, largest safe output without upscaling")));
         put(resizing,state.edit.edge==0?"Set size":state.edit.edge+" px max",this::chooseSize);
         if(state.format!=ImageEditCopy.Format.PNG)
             slider(body,"Quality",55,100,state.edit.quality,"%",v->toneChange(state.edit.export(state.edit.edge,v)));
@@ -224,18 +224,18 @@ final class ImageEditorSheet {
         int maximum=info.maxEdge(state.edit);
         EditText size=new EditText(activity);size.setSingleLine();size.setInputType(InputType.TYPE_CLASS_NUMBER);
         size.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
-        size.setHint("1–"+maximum+I18n.t(" pixels"));
+        size.setHint("1–"+maximum+I18n.t(I18n.t(" pixels")));
         size.setText(Integer.toString(Math.max(info.dimensions(state.edit,false)[0],info.dimensions(state.edit,false)[1])));
-        size.selectAll();size.setContentDescription(I18n.t("Longest edge in pixels"));
+        size.selectAll();size.setContentDescription(I18n.t(I18n.t("Longest edge in pixels")));
         LinearLayout panel=column();int p=sheet.dp(22);panel.setPadding(p,0,p,0);panel.addView(size);
-        AlertDialog d=new AlertDialog.Builder(activity).setTitle(I18n.t("Resize copy"))
-                .setMessage(I18n.t("Set the longest edge. The aspect ratio stays the same."))
-                .setView(panel).setNegativeButton(I18n.t("Cancel"),null).setPositiveButton(I18n.t("Apply"),null).create();
+        AlertDialog d=new AlertDialog.Builder(activity).setTitle(I18n.t(I18n.t("Resize copy")))
+                .setMessage(I18n.t(I18n.t("Set the longest edge. The aspect ratio stays the same.")))
+                .setView(panel).setNegativeButton(I18n.t(I18n.t("Cancel")),null).setPositiveButton(I18n.t(I18n.t("Apply")),null).create();
         d.setOnShowListener(ignored->d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             int value;
             try{value=Integer.parseInt(size.getText().toString());}
             catch(NumberFormatException invalid){value=0;}
-            if(value<1||value>maximum){size.setError(I18n.t("Enter 1–")+maximum+I18n.t(" pixels."));return;}
+            if(value<1||value>maximum){size.setError(I18n.t(I18n.t("Enter 1–"))+maximum+I18n.t(I18n.t(" pixels.")));return;}
             setEdit(state.edit.export(value,state.edit.quality));rebuild();d.dismiss();
         }));
         d.show();
@@ -260,8 +260,8 @@ final class ImageEditorSheet {
     private void aspect(double ratio){
         int[] size=info.oriented(state.edit.turn);
         ImageEditPlan.Crop chosen=ImageEditPlan.centered(size[0],size[1],ratio);
-        if(chosen!=null){setDraft(chosen);status.setText(I18n.t("Adjust the frame, then apply the crop."));}
-        else status.setText(I18n.t("This aspect ratio is too narrow for this image. Adjust the edges instead."));
+        if(chosen!=null){setDraft(chosen);status.setText(I18n.t(I18n.t("Adjust the frame, then apply the crop.")));}
+        else status.setText(I18n.t(I18n.t("This aspect ratio is too narrow for this image. Adjust the edges instead.")));
     }
 
     private void adjustEdges(){
@@ -293,9 +293,9 @@ final class ImageEditorSheet {
                 @Override public void onStopTrackingTouch(SeekBar seek){}
             });
         }
-        new AlertDialog.Builder(activity).setTitle(I18n.t("Adjust crop edges")).setView(scroll)
-                .setNegativeButton(I18n.t("Cancel"),null)
-                .setPositiveButton(I18n.t("Apply edges"),(dialog,which)->setDraft(
+        new AlertDialog.Builder(activity).setTitle(I18n.t(I18n.t("Adjust crop edges"))).setView(scroll)
+                .setNegativeButton(I18n.t(I18n.t("Cancel")),null)
+                .setPositiveButton(I18n.t(I18n.t("Apply edges")),(dialog,which)->setDraft(
                         new ImageEditPlan.Crop(values[0],values[1],1000-values[2],1000-values[3]))).show();
     }
 
@@ -329,10 +329,10 @@ final class ImageEditorSheet {
         ImageEditPlan.Edit command=draftCrop==null?state.edit:state.edit.crop(draftCrop);
         if(comparing){
             int[] natural=info.oriented(0);
-            sizes.setText(I18n.t("Original · ")+natural[0]+" × "+natural[1]+I18n.t(" px"));return;
+            sizes.setText(I18n.t(I18n.t("Original · "))+natural[0]+" × "+natural[1]+I18n.t(I18n.t(" px")));return;
         }
         int[] out=info.dimensions(command,false);
-        sizes.setText((draftCrop==null?I18n.t("Copy"):I18n.t("Crop"))+" · "+out[0]+" × "+out[1]+I18n.t(" px"));
+        sizes.setText((draftCrop==null?I18n.t(I18n.t("Copy")):I18n.t(I18n.t("Crop")))+" · "+out[0]+" × "+out[1]+I18n.t(I18n.t(" px")));
     }
     private void updateButtons(){
         boolean ready=usable();
@@ -343,8 +343,8 @@ final class ImageEditorSheet {
             controls.getChildAt(2).setEnabled(ready&&!state.same(new State(ORIGINAL,ImageEditCopy.Format.PNG))&&!sliderTracking);
         }
         compare.setEnabled(ready&&draftCrop==null);
-        compare.setText(comparing?I18n.t("Edited"):I18n.t("Original"));
-        compare.setContentDescription(comparing?I18n.t("Show edited picture"):I18n.t("Show original picture"));
+        compare.setText(comparing?I18n.t(I18n.t("Edited")):I18n.t(I18n.t("Original")));
+        compare.setContentDescription(comparing?I18n.t(I18n.t("Show edited picture")):I18n.t(I18n.t("Show original picture")));
         save.setVisibility(draftCrop==null?View.VISIBLE:View.GONE);
         save.setEnabled(ready&&draftCrop==null&&!comparing&&!sliderTracking&&readyVersion==version);
     }
@@ -384,14 +384,14 @@ final class ImageEditorSheet {
                         if(crop&&draftCrop!=null)cropView.show(bitmap,draftCrop);
                         else{image.setImage(bitmap,1);if(zoom==null)image.fit();else image.restore(zoom[0],zoom[1],zoom[2]);}
                         readyVersion=expected;
-                        status.setText(crop?I18n.t("Drag to frame the crop."):original?I18n.t("Original is unchanged."):I18n.t("Edits are applied only to the saved copy."));
+                        status.setText(crop?I18n.t(I18n.t("Drag to frame the crop.")):original?I18n.t(I18n.t("Original is unchanged.")):I18n.t(I18n.t("Edits are applied only to the saved copy.")));
                     }
                     updateButtons();
                     if(!closed&&previewPending)renderPreview();
                 });
             });
         }catch(java.util.concurrent.RejectedExecutionException busy){
-            rendering=false;status.setText(I18n.t("Preview is unavailable. Close the editor and try again."));updateButtons();
+            rendering=false;status.setText(I18n.t(I18n.t("Preview is unavailable. Close the editor and try again.")));updateButtons();
         }
     }
     private void clearBitmap(){
@@ -402,25 +402,25 @@ final class ImageEditorSheet {
     }
     private void save(){
         if(!save.isEnabled()||!usable())return;
-        State requested=state;saving=true;updateButtons();status.setText(I18n.t("Saving a new copy…"));
+        State requested=state;saving=true;updateButtons();status.setText(I18n.t(I18n.t("Saving a new copy…")));
         start(()->ImageEditCopy.save(app,source,requested.edit,requested.format),(name,error)->{
             saving=false;
             if(error!=null)status.setText(error);
             else{
                 saved=requested;
-                status.setText(name.isEmpty()?I18n.t("Copy saved in Downloads."):I18n.t("Saved in Downloads: ")+name);
+                status.setText(name.isEmpty()?I18n.t(I18n.t("Copy saved in Downloads.")):I18n.t(I18n.t("Saved in Downloads: "))+name);
             }
             updateButtons();
         });
     }
     private void requestClose(){
         if(closed)return;
-        if(saving){status.setText(I18n.t("Please wait for the copy to finish saving."));return;}
+        if(saving){status.setText(I18n.t(I18n.t("Please wait for the copy to finish saving.")));return;}
         if(draftCrop!=null){finishCrop(false);return;}
         if(state.same(saved)){sheet.dismiss();return;}
-        new AlertDialog.Builder(activity).setTitle(I18n.t("Discard unsaved edits?"))
-                .setMessage(I18n.t("Previously saved copies and the original will stay unchanged."))
-                .setNegativeButton(I18n.t("Keep editing"),null).setPositiveButton(I18n.t("Discard"),(dialog,which)->sheet.dismiss()).show();
+        new AlertDialog.Builder(activity).setTitle(I18n.t(I18n.t("Discard unsaved edits?")))
+                .setMessage(I18n.t(I18n.t("Previously saved copies and the original will stay unchanged.")))
+                .setNegativeButton(I18n.t(I18n.t("Keep editing")),null).setPositiveButton(I18n.t(I18n.t("Discard")),(dialog,which)->sheet.dismiss()).show();
     }
 
     private interface Task<T>{T run()throws Exception;}

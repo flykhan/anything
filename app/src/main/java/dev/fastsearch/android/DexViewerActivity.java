@@ -104,7 +104,7 @@ public final class DexViewerActivity extends Activity {
         bar.setBackgroundColor(theme.chrome);
         Button back = new Button(this);
         back.setText("‹"); back.setTextSize(28); back.setAllCaps(false); back.setTextColor(theme.accent);
-        back.setContentDescription(I18n.t("Back")); back.setBackground(null); back.setMinWidth(dp(52)); back.setMinHeight(dp(52));
+        back.setContentDescription(I18n.t(I18n.t("Back"))); back.setBackground(null); back.setMinWidth(dp(52)); back.setMinHeight(dp(52));
         back.setOnClickListener(v -> handleBack());
         bar.addView(back, new LinearLayout.LayoutParams(dp(56), dp(56)));
         heading = label("DEX classes", 20, theme.ink);
@@ -114,7 +114,7 @@ public final class DexViewerActivity extends Activity {
         bar.addView(heading,new LinearLayout.LayoutParams(0, -2, 1));
         findCode = new Button(this);
         findCode.setAllCaps(false); findCode.setTextColor(theme.accent); findCode.setBackground(null);
-        findCode.setText(I18n.t("Find")); findCode.setContentDescription(I18n.t("Find in Smali"));
+        findCode.setText(I18n.t(I18n.t("Find"))); findCode.setContentDescription(I18n.t(I18n.t("Find in Smali")));
         findCode.setMinWidth(dp(54)); findCode.setMinHeight(dp(48));
         findCode.setVisibility(View.GONE);
         findCode.setOnClickListener(v -> {
@@ -132,7 +132,7 @@ public final class DexViewerActivity extends Activity {
         bar.addView(referenceButton,new LinearLayout.LayoutParams(-2,dp(56)));
         screen.addView(bar, new LinearLayout.LayoutParams(-1, -2));
         search = new EditText(this);
-        search.setSingleLine(); search.setHint(I18n.t("Find a class")); search.setTextSize(16);
+        search.setSingleLine(); search.setHint(I18n.t(I18n.t("Find a class"))); search.setTextSize(16);
         search.setTextColor(theme.ink); search.setHintTextColor(theme.muted);
         search.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         search.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
@@ -228,7 +228,7 @@ public final class DexViewerActivity extends Activity {
         saveBytes=null; saveDigest=null;
         dexPicker.setVisibility(dexEntries.size()>1?View.VISIBLE:View.GONE);
         updateDexPicker();
-        heading.setText(I18n.t("DEX classes"));
+        heading.setText(I18n.t(I18n.t("DEX classes")));
         search.setVisibility(View.VISIBLE);
         search.setEnabled(true);
         content.removeAllViews();
@@ -255,8 +255,8 @@ public final class DexViewerActivity extends Activity {
     private void showFiltered(List<DexInspector.Item> rows) {
         if (showingCode) return;
         adapter.items = rows; adapter.notifyDataSetChanged();
-        status.setText(rows.isEmpty() ? (classes.isEmpty() ? I18n.t("No classes are defined.") : I18n.t("No matching classes."))
-                : java.text.NumberFormat.getIntegerInstance().format(rows.size()) + (rows.size() == 1 ? I18n.t(" class") : I18n.t(" classes")) + I18n.t(" · Read-only Smali"));
+        status.setText(rows.isEmpty() ? (classes.isEmpty() ? I18n.t(I18n.t("No classes are defined.")) : I18n.t(I18n.t("No matching classes.")))
+                : java.text.NumberFormat.getIntegerInstance().format(rows.size()) + (rows.size() == 1 ? I18n.t(I18n.t(" class")) : I18n.t(I18n.t(" classes"))) + I18n.t(I18n.t(" · Read-only Smali")));
     }
 
     private String selectedKey;
@@ -275,7 +275,7 @@ public final class DexViewerActivity extends Activity {
         currentClass=item;
         showingCode = true;
         selectedKey = item.key();
-        heading.setText(I18n.t("Smali"));
+        heading.setText(I18n.t(I18n.t("Smali")));
         dexPicker.setVisibility(View.GONE);
         saveCode.setVisibility(View.GONE);
         search.setVisibility(View.GONE);
@@ -349,7 +349,7 @@ public final class DexViewerActivity extends Activity {
                     referenceDialog=null;
                     window.dismiss();
                     accept.accept(which);
-                }).setNegativeButton(I18n.t("Close"),null).create();
+                }).setNegativeButton(I18n.t(I18n.t("Close")),null).create();
         referenceDialog=dialog;
         dialog.setOnDismissListener(window->{if(referenceDialog==dialog)referenceDialog=null;});
         dialog.show();
@@ -386,8 +386,8 @@ public final class DexViewerActivity extends Activity {
     }
 
     private void updateDexPicker() {
-        dexPicker.setText(selectedDex==null?I18n.t("DEX files"):selectedDex);
-        dexPicker.setContentDescription(selectedDex==null?I18n.t("Filter by DEX file: All DEX files"):I18n.t("Filter by DEX file: ")+selectedDex);
+        dexPicker.setText(selectedDex==null?I18n.t(I18n.t("DEX files")):selectedDex);
+        dexPicker.setContentDescription(selectedDex==null?I18n.t(I18n.t("Filter by DEX file: All DEX files")):I18n.t(I18n.t("Filter by DEX file: "))+selectedDex);
     }
 
     private void showDexPicker() {
@@ -395,12 +395,12 @@ public final class DexViewerActivity extends Activity {
         String[] labels=new String[dexEntries.size()+1];
         labels[0]="All DEX files";
         for(int i=0;i<dexEntries.size();i++)labels[i+1]=dexEntries.get(i);
-        dexDialog=new AlertDialog.Builder(this).setTitle(I18n.t("DEX entries"))
+        dexDialog=new AlertDialog.Builder(this).setTitle(I18n.t(I18n.t("DEX entries")))
                 .setSingleChoiceItems(labels,selectedDex==null?0:dexEntries.indexOf(selectedDex)+1,(dialog,which)->{
                     selectedDex=which==0?null:labels[which];
                     dialog.dismiss();
                     updateDexPicker(); main.removeCallbacks(refreshResults); filterClasses();
-                }).setNegativeButton(I18n.t("Cancel"),null).create();
+                }).setNegativeButton(I18n.t(I18n.t("Cancel")),null).create();
         dexDialog.setOnDismissListener(dialog -> dexDialog=null);
         dexDialog.show();
     }
@@ -461,8 +461,8 @@ public final class DexViewerActivity extends Activity {
 
     private void updateFindButton() {
         boolean opened = codePane != null && codePane.isFinding();
-        findCode.setText(opened ? I18n.t("Close find") : I18n.t("Find"));
-        findCode.setContentDescription(opened ? I18n.t("Close find") : I18n.t("Find in Smali"));
+        findCode.setText(opened ? I18n.t(I18n.t("Close find")) : I18n.t(I18n.t("Find")));
+        findCode.setContentDescription(opened ? I18n.t(I18n.t("Close find")) : I18n.t(I18n.t("Find in Smali")));
     }
 
     private CharSequence colorize(String code) {
@@ -521,7 +521,7 @@ public final class DexViewerActivity extends Activity {
 
     private void showError(String message) {
         if(exportKey!=null)rejectExport("Smali could not be reopened. Nothing was written.");
-        status.setText(showingCode ? I18n.t("Smali is unavailable") : I18n.t("DEX inspection unavailable"));
+        status.setText(showingCode ? I18n.t(I18n.t("Smali is unavailable")) : I18n.t(I18n.t("DEX inspection unavailable")));
         content.removeAllViews();
         TextView explain = label(message, 15, theme.muted);
         explain.setPadding(dp(16),dp(16),dp(16),dp(16));

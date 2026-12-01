@@ -185,11 +185,11 @@ final class FolderPathDialog {
         location.setSingleLine(); location.setEllipsize(TextUtils.TruncateAt.START);
         location.setPadding(dp(5), 0, dp(5), 0);
         if (compact) location.setTextColor(theme.muted);
-        location.setContentDescription(I18n.t("Current folder: ") + (current == null ? "unset" : current));
+        location.setContentDescription(I18n.t(I18n.t("Current folder: ")) + (current == null ? "unset" : current));
         if (!compact) toolbar.addView(location, new LinearLayout.LayoutParams(0, dp(48), 1));
         if (allowTyped) {
             mode = compact ? compactButton("Enter path", false) : new Button(context);
-            if (!compact) { mode.setText(I18n.t("Type path")); mode.setAllCaps(false); }
+            if (!compact) { mode.setText(I18n.t(I18n.t("Type path"))); mode.setAllCaps(false); }
             mode.setOnClickListener(v -> displayMode(!typed));
         } else mode = null;
         if (compact) {
@@ -209,7 +209,7 @@ final class FolderPathDialog {
         content.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
         path = new EditText(context);
-        path.setHint(I18n.t("Absolute directory path"));
+        path.setHint(I18n.t(I18n.t("Absolute directory path")));
         path.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         path.setSingleLine(true);
         path.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -220,7 +220,7 @@ final class FolderPathDialog {
             up = parentButton;
         } else {
             Button parentButton = new Button(context);
-            parentButton.setText(I18n.t("Parent folder"));
+            parentButton.setText(I18n.t(I18n.t("Parent folder")));
             parentButton.setAllCaps(false);
             parentButton.setOnClickListener(v -> browseParent.run());
             up = parentButton;
@@ -231,13 +231,13 @@ final class FolderPathDialog {
             path.setTypeface(context.getResources().getFont(R.font.inter));
             path.setTextColor(theme.ink);
             path.setHintTextColor(theme.muted);
-            path.setContentDescription(I18n.t("Folder path"));
+            path.setContentDescription(I18n.t(I18n.t("Folder path")));
             path.setSelectAllOnFocus(false);
             path.setPadding(dp(12), 0, dp(12), 0);
             path.setBackground(outline(theme.surface, theme.line));
             path.setOnFocusChangeListener((v, focused) ->
                     path.setBackground(outline(theme.surface, focused ? theme.accent : theme.line)));
-            path.setHint(I18n.t("/storage/…"));
+            path.setHint(I18n.t(I18n.t("/storage/…")));
             typedRow = new LinearLayout(context);
             typedRow.setGravity(Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams input = new LinearLayout.LayoutParams(0, dp(48), 1);
@@ -290,7 +290,7 @@ final class FolderPathDialog {
             window.setDimAmount(.35f);
         } else {
             dialog = new AlertDialog.Builder(context).setTitle(title).setView(content)
-                    .setPositiveButton(I18n.t("Use current folder"), null).setNegativeButton(I18n.t("Cancel"), null).create();
+                    .setPositiveButton(I18n.t(I18n.t("Use current folder")), null).setNegativeButton(I18n.t(I18n.t("Cancel")), null).create();
         }
         dialog.setOnDismissListener(ignored -> {
             clearCompactBack();
@@ -342,7 +342,7 @@ final class FolderPathDialog {
 
     void offerStorageOverview(Runnable action) {
         overview = new Button(context);
-        overview.setText(I18n.t("Storage overview"));
+        overview.setText(I18n.t(I18n.t("Storage overview")));
         overview.setAllCaps(false);
         overview.setOnClickListener(view -> { dismiss();action.run(); });
         content.addView(overview,1,new LinearLayout.LayoutParams(-1,dp(48)));
@@ -468,16 +468,16 @@ final class FolderPathDialog {
         if (committing) return;
         typed = useTyped; choosingLocation = false; openError = "";
         cancelRequest();
-        if (mode != null) mode.setText(typed ? I18n.t("Folder tree") : compact ? I18n.t("Enter path") : I18n.t("Type path"));
+        if (mode != null) mode.setText(typed ? I18n.t(I18n.t("Folder tree")) : compact ? I18n.t(I18n.t("Enter path")) : I18n.t(I18n.t("Type path")));
         if (compact) {
-            locationsButton.setText(I18n.t("Locations"));
+            locationsButton.setText(I18n.t(I18n.t("Locations")));
             typedRow.setVisibility(typed ? View.VISIBLE : View.GONE);
             list.setVisibility(View.VISIBLE);
             locationScroll.setVisibility(View.GONE);
             positive().setEnabled(typed || current != null && allowed.test(current));
         } else {
             path.setVisibility(typed ? View.VISIBLE : View.GONE);
-            positive().setText(typed ? I18n.t("Go") : I18n.t("Use current folder"));
+            positive().setText(typed ? I18n.t(I18n.t("Go")) : I18n.t(I18n.t("Use current folder")));
         }
         up.setVisibility(typed ? View.VISIBLE : View.GONE);
         if (typed) {
@@ -507,8 +507,8 @@ final class FolderPathDialog {
         typedRow.setVisibility(View.GONE);
         up.setVisibility(View.GONE);
         setStatus("");
-        if (mode != null) mode.setText(I18n.t("Enter path"));
-        locationsButton.setText(I18n.t("Folder tree"));
+        if (mode != null) mode.setText(I18n.t(I18n.t("Enter path")));
+        locationsButton.setText(I18n.t(I18n.t("Folder tree")));
         list.setVisibility(View.GONE);
         locationScroll.setVisibility(View.VISIBLE);
         positive().setEnabled(current != null && allowed.test(current));
@@ -816,7 +816,7 @@ final class FolderPathDialog {
     private void go() {
         String folder = normalize(path.getText().toString());
         if (folder == null || !allowed.test(folder)) {
-            path.setError(I18n.t("Enter an accessible absolute directory path"));
+            path.setError(I18n.t(I18n.t("Enter an accessible absolute directory path")));
             return;
         }
         request(folder, "", true);
@@ -858,7 +858,7 @@ final class FolderPathDialog {
                         committing = false; openError = "Could not open this folder. Choose another location.";
                         positive().setEnabled(true);
                         path.setEnabled(true);
-                        if (typed) path.setError(I18n.t("Could not open this folder"));
+                        if (typed) path.setError(I18n.t(I18n.t("Could not open this folder")));
                         setStatus(openError);
                         if (!typed && !choosingLocation) restartTreeReads();
                     } else showDirectories(Collections.emptyList(), "Could not read this folder");
@@ -1004,7 +1004,7 @@ final class FolderPathDialog {
             if (typed) {
                 FileEntry entry = suggestions.get(position);
                 style(target,label, false, entry.name);
-                target.setContentDescription(I18n.t("Browse ") + entry.name+size);
+                target.setContentDescription(I18n.t(I18n.t("Browse ")) + entry.name+size);
                 target.setOnClickListener(v -> { if (!committing) browseTyped(entry.path()); });
             } else if (node == null) {
                 style(target,label, false, item.status);
@@ -1014,11 +1014,11 @@ final class FolderPathDialog {
             } else {
                 boolean currentFolder = node.path.equals(current);
                 style(target,label, currentFolder, node.name);
-                target.setContentDescription((currentFolder ? I18n.t("Current folder: ") : I18n.t("Choose folder: ")) + node.name+size);
+                target.setContentDescription((currentFolder ? I18n.t(I18n.t("Current folder: ")) : I18n.t(I18n.t("Choose folder: "))) + node.name+size);
                 target.setOnClickListener(v -> request(node.path, "", true));
                 caret.setRotation(node.expanded ? 90f : 0f);
                 caret.setOnClickListener(v -> toggle(node));
-                caret.setContentDescription((node.expanded ? I18n.t("Collapse ") : I18n.t("Expand ")) + node.name);
+                caret.setContentDescription((node.expanded ? I18n.t(I18n.t("Collapse ")) : I18n.t(I18n.t("Expand "))) + node.name);
             }
             if(detail!=null&&(typed||node!=null))label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             return row;

@@ -1,12 +1,16 @@
 name: zh-CN build
 
+# 构建 Anything 中文版：签名密钥从仓库 secrets 还原（KEYSTORE_BASE64 / KEYSTORE_PASSWORD /
+# KEY_ALIAS / KEY_PASSWORD），不再在 runner 上现场生成，这样每次构建签名一致，
+# 新包可以直接覆盖安装旧的。构建完校验指纹，然后发到 GitHub Releases。
+
 on:
   workflow_dispatch:
   push:
     branches: [zh-cn]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: zh-${{ github.ref }}
@@ -29,40 +33,73 @@ jobs:
       - name: Install Android platform, build tools and NDK
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - uses: gradle/actions/setup-gradle@v4
+
       - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -e
-          if [ ! -f release.keystore ]; then
-            keytool -genkeypair -keystore release.keystore -alias anything \
-              -keyalg RSA -keysize 2048 -validity 10950 \
-              -storepass anythingzh -keypass anythingzh \
-              -dname "CN=Anything zh-CN, O=flykhan, C=CN"
-            echo "NEW_KEYSTORE=1" >> "$GITHUB_ENV"
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ]; then
+            echo "::error::缺少 secrets：需要 KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD"
+            exit 1
           fi
+          echo "$KEYSTORE_BASE64" | base64 -d > release.keystore
           printf '%s\n' \
             'storeFile=../release.keystore' \
-            'storePassword=anythingzh' \
-            'keyAlias=anything' \
-            'keyPassword=anythingzh' > release-signing.properties
+            "storePassword=$KEYSTORE_PASSWORD" \
+            "keyAlias=$KEY_ALIAS" \
+            "keyPassword=$KEY_PASSWORD" > release-signing.properties
+
       - name: Assemble GitHub-edition release APK
         run: ./gradlew :app:assembleGithubRelease --console=plain
+
+      - name: Verify the signature
+        run: |
+          APK=$(ls app/build/outputs/apk/github/release/*.apk | head -1)
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          ACTUAL=$("$APKSIGNER" verify --print-certs "$APK" \
+            | sed -n 's/.*certificate SHA-256 digest: //p' | sort -u | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')
+          EXPECTED='E5:79:93:60:51:A5:A6:DF:A7:7B:68:D0:EA:C4:E1:89:87:47:B6:48:67:01:6E:5C:0C:90:6D:61:5B:7F:8C:D3'
+          echo "签名: $ACTUAL"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::APK 用的不是固定的签名密钥（期望 $EXPECTED）"
+            exit 1
+          fi
+
       - name: Record APK hashes
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/github/release/*.apk dist/
           (cd dist && sha256sum *.apk | tee SHA256SUMS.txt)
+
       - uses: actions/upload-artifact@v4
         with:
           name: anything-zh-apk
           path: dist/
           if-no-files-found: error
           retention-days: 30
-      - name: Keep the signing key for the next build
-        if: env.NEW_KEYSTORE == '1'
-        uses: actions/upload-artifact@v4
-        with:
-          name: signing-keystore
-          path: |
-            release.keystore
-            release-signing.properties
-          retention-days: 30
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          cat > notes.md <<EOF
+          Anything 中文化版 ${version}（git ${GITHUB_SHA:0:7}）。
+
+          - 界面文案已中文化
+          - 使用固定签名密钥（SHA-256 E5:79:93:60:51:A5:A6:DF:A7:7B:68:D0:EA:C4:E1:89:87:47:B6:48:67:01:6E:5C:0C:90:6D:61:5B:7F:8C:D3），可以直接覆盖安装旧版
+          - 先卸载用旧随机签名装的版本，再装这一版；之后都能直接升级
+
+          下载的 APK 可用 SHA256SUMS.txt 校验。
+          EOF
+          sed -i 's/^ *//' notes.md
+          tag="v${version}-zh.${GITHUB_RUN_NUMBER}"
+          gh release create "$tag" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Anything ${version}（中文化）" \
+            --notes-file notes.md \
+            --latest

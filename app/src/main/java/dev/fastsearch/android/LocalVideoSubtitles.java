@@ -166,8 +166,8 @@ final class LocalVideoSubtitles implements AutoCloseable {
                     row(sheet,label,true,()->loadMatch(match));
                 }
         }
-        sheet.action("Close",false,false,null);
-        Button file=sheet.action("Add local file",true,false,this::pick);
+        sheet.action(I18n.t("Close"),false,false,null);
+        Button file=sheet.action(I18n.t("Add local file"),true,false,this::pick);
         file.setEnabled(pending==null&&tracks.size()<MAX_TRACKS);
         if(tracks.size()>=MAX_TRACKS)sheet.content.addView(sheet.text("Four tracks are attached. Remove them to add another.",12,sheet.theme.muted));
         sheet.show();

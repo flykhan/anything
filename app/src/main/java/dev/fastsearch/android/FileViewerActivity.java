@@ -486,7 +486,7 @@ public final class FileViewerActivity extends Activity {
         details=text(metadata(),11,MUTED);details.setSingleLine(true);details.setEllipsize(TextUtils.TruncateAt.END);
         identity.addView(details); bar.addView(identity,new LinearLayout.LayoutParams(0,-2,1));
         location=actionIcon(R.drawable.ic_folder,"Show full path",R.id.preview_path);
-        location.setTooltipText("File location");location.setOnClickListener(view->showPath());
+        location.setTooltipText(I18n.t("File location"));location.setOnClickListener(view->showPath());
         bar.addView(location);
         focusAction=actionIcon(R.drawable.ic_preview_focus,"Enter focus mode",R.id.preview_focus);
         focusAction.setOnClickListener(view->setFocusMode(!focusMode));bar.addView(focusAction);
@@ -746,8 +746,8 @@ public final class FileViewerActivity extends Activity {
         if(activeSheet!=null)activeSheet.dismiss();
         AppSheet sheet=new AppSheet(this,move?"Move to other pane?":"Copy to other pane?");activeSheet=sheet;
         sheet.content.addView(sheet.text(entry.name+"\n\nDestination\n"+target+"\n\nExisting files won’t be replaced.",14,INK));
-        sheet.action("Cancel",false,false,null);
-        sheet.action(move?"Move here":"Copy here",true,false,()->performPeerTransfer(entry,target,move,useRoot));sheet.show();
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        sheet.action(move?I18n.t("Move here"):I18n.t("Copy here"),true,false,()->performPeerTransfer(entry,target,move,useRoot));sheet.show();
     }
     private void performPeerTransfer(FileEntry entry,String target,boolean move,boolean useRoot){
         if(selectionBusy||viewerTransfer||FileOperationService.getState().running)return;
@@ -849,10 +849,10 @@ public final class FileViewerActivity extends Activity {
             format.add(new SpotlightTour.Step("When a preview isn't available","Some formats need a different app. Use More file actions → Open in another app.",()->moreAction));
         }
         quick.add(format.get(0));quick.add(original);quick.add(more);
-        topics.add(new SpotlightTour.Topic("Controls for this file","The tools available in this preview.",format.toArray(new SpotlightTour.Step[0])));
-        topics.add(new SpotlightTour.Topic("Focus & navigation","Keep browsing without leaving the viewer.",
-                focus,multiple?neighbors:new SpotlightTour.Step("Open a file alongside its neighbors","Open a file from a folder or search result list to swipe through its neighbors when available.",()->location),original,
-                new SpotlightTour.Step("Pause and return later","From a Files or Search preview, choose Minimize preview. Resume from the bar in Anything without starting playback automatically.",()->moreAction)));
+        topics.add(new SpotlightTour.Topic(I18n.t("Controls for this file"),I18n.t("The tools available in this preview."),format.toArray(new SpotlightTour.Step[0])));
+        topics.add(new SpotlightTour.Topic(I18n.t("Focus & navigation"),I18n.t("Keep browsing without leaving the viewer."),
+                focus,multiple?neighbors:new SpotlightTour.Step(I18n.t("Open a file alongside its neighbors"),I18n.t("Open a file from a folder or search result list to swipe through its neighbors when available."),()->location),original,
+                new SpotlightTour.Step(I18n.t("Pause and return later"),I18n.t("From a Files or Search preview, choose Minimize preview. Resume from the bar in Anything without starting playback automatically."),()->moreAction)));
         ArrayList<SpotlightTour.Step> actions=new ArrayList<>();
         actions.add(more);
         actions.add(new SpotlightTour.Step("Share or inspect the current file",kind==Kind.APK
@@ -860,7 +860,7 @@ public final class FileViewerActivity extends Activity {
                 :"Use Share file, Properties, or Open in another app. The guide doesn't send or edit any file.",()->moreAction));
         actions.add(new SpotlightTour.Step("Copy, move, rename or delete","More file actions has a separate action for each. If a second pane is open, you can choose it as the destination.",()->moreAction));
         if(multiple)actions.add(new SpotlightTour.Step("Select neighboring files","Use the selection control or hold the image. Choose other files before using the actions for the selection.",()->selectFile));
-        topics.add(new SpotlightTour.Topic("Preview file actions","Inspect, share or manage files from the viewer.",actions.toArray(new SpotlightTour.Step[0])));
+        topics.add(new SpotlightTour.Topic(I18n.t("Preview file actions"),I18n.t("Inspect, share or manage files from the viewer."),actions.toArray(new SpotlightTour.Step[0])));
         viewerGuide=new SpotlightTour(this,()->{viewerGuide=null;if(started)showController();},topics,null,quick.toArray(new SpotlightTour.Step[0]));
         ui.removeCallbacks(hideMediaChrome);
         viewerGuide.start();
@@ -882,10 +882,10 @@ public final class FileViewerActivity extends Activity {
     private FileEntry currentEntry(){return session==null?new FileEntry(path.isEmpty()?name:path,false,size,0):session.entries.get(session.position);}
     private void showPath(){if(activeSheet!=null)activeSheet.dismiss();activeSheet=new AppSheet(this,"File location");
         TextView full=activeSheet.text(path,14,INK);full.setTextIsSelectable(true);full.setLineSpacing(dp(4),1);activeSheet.content.addView(full);
-        if(canReturnFile())activeSheet.action("Show in Files",true,false,this::revealFile);
-        else activeSheet.action("Close",false,false,null);
-        activeSheet.action("Copy path",false,false,()->{
-            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("File path",path));haptic(location);});activeSheet.show();}
+        if(canReturnFile())activeSheet.action(I18n.t("Show in Files"),true,false,this::revealFile);
+        else activeSheet.action(I18n.t("Close"),false,false,null);
+        activeSheet.action(I18n.t("Copy path"),false,false,()->{
+            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText(I18n.t("File path"),path));haptic(location);});activeSheet.show();}
     private void haptic(View source){if(getSharedPreferences("ui",0).getBoolean("haptics",true))source.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);}
     private void ensureSession(){if(session!=null)return;ArrayList<FileEntry> entries=new ArrayList<>();entries.add(currentEntry());session=PreviewSession.create(entries,path,false);getIntent().putExtra(PreviewSession.EXTRA,session.id);}
     private void selectCurrent(){if(cleanerReview)return;ensureSession();FileEntry entry=currentEntry();if(session.selected.containsKey(entry.path()))return;
@@ -2044,8 +2044,8 @@ public final class FileViewerActivity extends Activity {
         sheet.content.addView(destinationRow);
         sheet.content.addView(sheet.text("New folder name",13,MUTED));
         sheet.content.addView(folder,new LinearLayout.LayoutParams(-1,-2));
-        sheet.action("Cancel",false,false,sheet::dismiss);
-        Button extract = sheet.action("Extract here",true,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,sheet::dismiss);
+        Button extract = sheet.action(I18n.t("Extract here"),true,false,null);
         extract.setOnClickListener(view->{
             String to = destination.getText().toString().trim(), leaf = folder.getText().toString().trim();
             try { FileOperationWorker.requirePath(to); }
@@ -2508,7 +2508,7 @@ public final class FileViewerActivity extends Activity {
         activeSheet=progress;
         TextView status=progress.text("Checking archive entry…",14,MUTED);
         progress.content.addView(status);
-        progress.action("Close",false,false,null);
+        progress.action(I18n.t("Close"),false,false,null);
         String sourcePath=path,identity=shown.identity;
         Uri sourceUri=uri;
         boolean root=session!=null&&session.root;
@@ -3106,7 +3106,7 @@ public final class FileViewerActivity extends Activity {
                     this::beginBackgroundPlayback);added=true;
         }
         if(!added)sheet.content.addView(sheet.text("There are no additional options for this preview.",13,theme.muted));
-        sheet.action("Close",false,false,null);
+        sheet.action(I18n.t("Close"),false,false,null);
         sheet.setOnDismissListener(d->{if(activeSheet==sheet)activeSheet=null;syncViewerChrome();});
         sheet.show();syncViewerChrome();
     }
@@ -3431,7 +3431,7 @@ public final class FileViewerActivity extends Activity {
             public void onStartTrackingTouch(android.widget.SeekBar bar){}
             public void onStopTrackingTouch(android.widget.SeekBar bar){}
         });
-        controls.content.addView(slider,new LinearLayout.LayoutParams(-1,dp(56)));controls.action("Done",true,false,null);
+        controls.content.addView(slider,new LinearLayout.LayoutParams(-1,dp(56)));controls.action(I18n.t("Done"),true,false,null);
         controls.setOnDismissListener(d->{if(activeSheet==controls)activeSheet=null;showController();});
         controls.show();syncViewerChrome();
     }
@@ -3458,9 +3458,9 @@ public final class FileViewerActivity extends Activity {
             public void onStartTrackingTouch(android.widget.SeekBar bar){}
             public void onStopTrackingTouch(android.widget.SeekBar bar){applyPlaybackSpeed();}
         });
-        Button reset=sheet.action("Reset to 1×",false,false,null);
+        Button reset=sheet.action(I18n.t("Reset to 1×"),false,false,null);
         reset.setOnClickListener(v->{setRequestedSpeed(100);applyPlaybackSpeed();});
-        sheet.action("Done",true,false,null);
+        sheet.action(I18n.t("Done"),true,false,null);
         sheet.setOnDismissListener(d->{if(activeSheet==sheet)activeSheet=null;speedSlider=null;speedReadout=null;showController();});
         updateSpeedLabel();sheet.show();syncViewerChrome();
     }

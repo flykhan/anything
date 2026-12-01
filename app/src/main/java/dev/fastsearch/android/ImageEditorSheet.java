@@ -84,7 +84,7 @@ final class ImageEditorSheet {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         controls=row();sheet.content.addView(controls);
-        save=sheet.action("Save copy",true,false,null);save.setOnClickListener(v->save());
+        save=sheet.action(I18n.t("Save copy"),true,false,null);save.setOnClickListener(v->save());
         sheet.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
                 |WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         sheet.setOnDismissListener(dialog->{

@@ -126,8 +126,8 @@ final class ScanBatchEditSheet {
                 if(!setting){pageIndex=index;original=false;refresh();}
             });
         }
-        panel.action("Cancel",false,false,null);
-        apply=panel.action("Apply",true,false,()->{List<Edit> edits=changes();if(!edits.isEmpty())commit.accept(edits);});
+        panel.action(I18n.t("Cancel"),false,false,null);
+        apply=panel.action(I18n.t("Apply"),true,false,()->{List<Edit> edits=changes();if(!edits.isEmpty())commit.accept(edits);});
         apply.setMaxLines(2);
     }
 

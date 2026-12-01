@@ -235,7 +235,7 @@ public final class ZipWorkspaceActivity extends Activity {
     private void confirm(String title,String detail,String action,Runnable task) {
         AppSheet dialog = new AppSheet(this,title);
         dialog.content.addView(dialog.text(detail,15,dialog.theme.ink));
-        dialog.action("Cancel",false,false,null);
+        dialog.action(I18n.t("Cancel"),false,false,null);
         dialog.action(action,true,false,task);
         dialog.show();
     }

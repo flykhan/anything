@@ -59,8 +59,8 @@ final class MediaEditSheet {
         spinner=new ProgressBar(activity);
         LinearLayout.LayoutParams size=new LinearLayout.LayoutParams(sheet.dp(26),sheet.dp(26));
         size.topMargin=sheet.dp(8);sheet.content.addView(spinner,size);
-        sheet.action("Cancel",false,false,null);
-        primary=sheet.action(audioOnly?"Save M4A copy":"Review cut",true,false,null);primary.setOnClickListener(v->{if(plan==null)review();else save();});
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        primary=sheet.action(audioOnly?I18n.t("Save M4A copy"):I18n.t("Review cut"),true,false,null);primary.setOnClickListener(v->{if(plan==null)review();else save();});
         primary.setEnabled(false);
         sheet.setOnDismissListener(d->{if(pending!=null)pending.cancel(true);});
     }
@@ -134,7 +134,7 @@ final class MediaEditSheet {
                     status.setText((ready.split?I18n.t("Part 1  ·  "):I18n.t("Clip  ·  "))+time(ready.bounds[0])+"–"+time(ready.bounds[1])
                             +(ready.split?I18n.t("\nPart 2  ·  ")+time(ready.bounds[1])+"–"+time(ready.bounds[2]):"")
                             +I18n.t("\n\nConfirm to save ")+(ready.split?I18n.t("two new files."):I18n.t("a new file.")));
-                    Button back=sheet.action("Adjust",false,false,null);
+                    Button back=sheet.action(I18n.t("Adjust"),false,false,null);
                     back.setOnClickListener(v->{sheet.actions.removeView(back);fields.setVisibility(View.VISIBLE);setFieldsEnabled(true);
                         plan=null;primary.setText(I18n.t("Review cut"));status.setText(I18n.t("Edit the requested cut times."));});
                     primary.setText(ready.split?I18n.t("Save both"):I18n.t("Save clip"));primary.setEnabled(true);
@@ -160,7 +160,7 @@ final class MediaEditSheet {
                 setBusy(false);StringBuilder receipt=new StringBuilder(warning==null?"Saved without re-encoding.":warning);
                 for(String path:saved)receipt.append("\n").append(new java.io.File(path).getName());
                 status.setText(receipt.toString());
-                sheet.actions.removeAllViews();sheet.action("Done",true,false,null);
+                sheet.actions.removeAllViews();sheet.action(I18n.t("Done"),true,false,null);
             });
         });
     }

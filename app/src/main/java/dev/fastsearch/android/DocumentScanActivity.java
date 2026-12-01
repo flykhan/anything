@@ -465,7 +465,7 @@ public final class DocumentScanActivity extends Activity {
             actions.addView(delete,new LinearLayout.LayoutParams(0,dp(48),1));
             sheet.content.addView(actions);
         }
-        sheet.action("Done",true,false,null);
+        sheet.action(I18n.t("Done"),true,false,null);
         sheet.setOnDismissListener(dialog->{if(savedDrafts==sheet)savedDrafts=null;});
         sheet.show();
     }
@@ -484,8 +484,8 @@ public final class DocumentScanActivity extends Activity {
         sheet.content.addView(title);
         sheet.content.addView(sheet.text("Keeps an editable copy on this device, including your page order, crop, cleanup and marks. "
                 +"Original photos and exported files aren't changed.",13,theme.muted));
-        sheet.action("Cancel",false,false,null);
-        Button keep=sheet.action(close?"Keep and close":"Keep draft",true,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        Button keep=sheet.action(close?I18n.t("Keep and close"):I18n.t("Keep draft"),true,false,null);
         keep.setOnClickListener(view->{
             String name=title.getText().toString().trim();
             if(name.isEmpty()){title.setError(I18n.t("Enter a draft name."));title.requestFocus();return;}
@@ -1041,8 +1041,8 @@ public final class DocumentScanActivity extends Activity {
                 if(!closed)status.setText(I18n.t("Current page kept. No replacement was applied."));
             }
         });
-        sheet.action("Keep current",false,false,null);
-        Button replace=sheet.action("Use new image",true,false,null);
+        sheet.action(I18n.t("Keep current"),false,false,null);
+        Button replace=sheet.action(I18n.t("Use new image"),true,false,null);
         replace.setOnClickListener(view->{
             accepted[0]=true;
             boolean preserve=hasEdits&&keep.isChecked();
@@ -1323,8 +1323,8 @@ public final class DocumentScanActivity extends Activity {
                 startActivity(draft);
             });
             panel.content.addView(study,new LinearLayout.LayoutParams(-1,dp(48)));
-            copy=panel.action("Copy text",false,false,null);
-            save=panel.action("Save TXT",true,false,null);
+            copy=panel.action(I18n.t("Copy text"),false,false,null);
+            save=panel.action(I18n.t("Save TXT"),true,false,null);
             copy.setOnClickListener(v->{if(!busy)copyOcr(editor.getText().toString());});
             save.setOnClickListener(v->saveOcr(editor.getText().toString()));
             panel.getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
@@ -1507,8 +1507,8 @@ public final class DocumentScanActivity extends Activity {
                 +"The scan and visual marks look the same. Marks do not redact underlying text.",13,theme.muted));
         else sheet.content.addView(sheet.text(ocrUnavailable,13,theme.muted));
         sheet.content.addView(sheet.text("The scan stays unchanged. Visual marks keep their shape; their position can shift when paper size changes.",13,theme.muted));
-        sheet.action("Cancel",false,false,null);
-        Button choose=sheet.action("Choose location",true,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        Button choose=sheet.action(I18n.t("Choose location"),true,false,null);
         choose.setOnClickListener(v->{
             ScanExportPlan plan;
             try{plan=ScanExportPlan.create(range.getText().toString(),pages.size(),

@@ -180,7 +180,7 @@ final class FileActionCard extends LinearLayout {
         view.setPaddingRelative(dp(3),dp(3),dp(3),dp(3));
         view.setCompoundDrawablePadding(dp(6));
         view.setBackground(new RippleDrawable(ColorStateList.valueOf(theme.line),null,rounded(0xffffffff,9)));
-        view.setTooltipText(wholePath?"Copy full path":"Copy filename");
+        view.setTooltipText(wholePath?I18n.t("Copy full path"):I18n.t("Copy filename"));
         Drawable glyph=getContext().getDrawable(R.drawable.ic_copy);
         if(glyph!=null){glyph=glyph.mutate();glyph.setTint(theme.muted);glyph.setBounds(0,0,dp(15),dp(15));}
         view.setTag(glyph);

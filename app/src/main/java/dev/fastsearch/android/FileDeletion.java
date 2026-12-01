@@ -30,7 +30,7 @@ final class FileDeletion {
         sheet.content.addView(sheet.text("Permanently delete these items and any folder contents?",13,sheet.theme.muted));
         SelectionPreparation preparation=new SelectionPreparation();
         android.widget.ProgressBar preparing=new android.widget.ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);preparing.setIndeterminate(true);preparing.setContentDescription(I18n.t("Preparing deletion"));sheet.content.addView(preparing,new android.widget.LinearLayout.LayoutParams(-1,sheet.dp(2)));
-        sheet.action("Cancel",false,false,null);android.widget.Button confirm=sheet.action("Checking files…",true,true,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);android.widget.Button confirm=sheet.action(I18n.t("Checking files…"),true,true,null);
         confirm.setOnClickListener(view->{try{
             if(!canDelete.getAsBoolean())throw new java.io.IOException("File access changed. Select the items again.");
             if(preparation.snapshot==null)throw new java.io.IOException("The selection has not been verified.");

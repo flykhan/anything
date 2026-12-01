@@ -29,7 +29,7 @@ final class ApkInspectionSheet {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         status.setPadding(0,sheet.dp(12),0,0);report.addView(status);
         Future<?>[] task=new Future<?>[1];
-        sheet.action("Done",true,false,null);
+        sheet.action(I18n.t("Done"),true,false,null);
         sheet.setOnDismissListener(dialog->{
             if(task[0]!=null)task[0].cancel(true);
             if(closed!=null)closed.accept(sheet);

@@ -38,12 +38,12 @@ final class QuickPasteConfirmation {
         TextView files=sheet.text(count+(count==1?" item\n":" items\n")+names,14,sheet.theme.ink);
         files.setPadding(0,sheet.dp(12),0,0);sheet.content.addView(files);
         sheet.content.addView(sheet.text("Existing files are never replaced.",13,sheet.theme.muted));
-        sheet.action("Cancel",false,false,null);
-        sheet.action(snapshot.move?"Move here":"Paste here",true,false,()->{
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        sheet.action(snapshot.move?I18n.t("Move here"):I18n.t("Paste here"),true,false,()->{
             FileClipboard.Snapshot latest=FileClipboard.read(activity);
             if(latest==null||!snapshot.id.equals(latest.id)||!snapshot.entries.toString().equals(latest.entries.toString())
                     ||snapshot.root&&!rootAllowed.getAsBoolean()){
-                error.accept("The clipboard or storage access changed. Open Paste again.");
+                error.accept(I18n.t("The clipboard or storage access changed. Open Paste again."));
                 return;
             }
             try{FileOperationService.transfer(activity,directory,snapshot);accepted.run();}

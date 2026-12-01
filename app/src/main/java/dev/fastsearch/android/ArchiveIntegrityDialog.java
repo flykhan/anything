@@ -36,7 +36,7 @@ final class ArchiveIntegrityDialog {
         sheet.content.addView(status);
         sheet.content.addView(progress);
         sheet.content.addView(scope);
-        Button done=sheet.action("Cancel",true,false,null);
+        Button done=sheet.action(I18n.t("Cancel"),true,false,null);
         sheet.setOnDismissListener(dialog->{
             if(pending[0]!=null&&!pending[0].isDone())pending[0].cancel(true);
             cancel.cancel();

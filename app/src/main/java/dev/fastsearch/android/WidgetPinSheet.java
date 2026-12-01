@@ -26,13 +26,13 @@ final class WidgetPinSheet {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         sheet.content.addView(status);
         if(supported){
-            Button search=sheet.action("Add Search",true,false,null);
-            Button files=sheet.action("Add Files",true,false,null);
-            Button tools=sheet.action("Add Tools",true,false,null);
+            Button search=sheet.action(I18n.t("Add Search"),true,false,null);
+            Button files=sheet.action(I18n.t("Add Files"),true,false,null);
+            Button tools=sheet.action(I18n.t("Add Tools"),true,false,null);
             search.setOnClickListener(v->request(manager,activity,AnythingWidgetProvider.Search.class,status));
             files.setOnClickListener(v->request(manager,activity,AnythingWidgetProvider.Files.class,status));
             tools.setOnClickListener(v->request(manager,activity,WidgetToolsProvider.class,status));
-        }else sheet.action("Done",true,false,null);
+        }else sheet.action(I18n.t("Done"),true,false,null);
         sheet.setOnDismissListener(dialog->{if(closed!=null)closed.accept(sheet);});
         return sheet;
     }

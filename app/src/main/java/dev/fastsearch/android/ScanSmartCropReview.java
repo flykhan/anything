@@ -63,8 +63,8 @@ final class ScanSmartCropReview {
         cleanup.setText(I18n.t("Also use light color cleanup on pages still set to Original"));
         cleanup.setTextColor(sheet.theme.ink);cleanup.setButtonTintList(ColorStateList.valueOf(sheet.theme.accent));
         cleanup.setMinHeight(dp(activity,48));sheet.content.addView(cleanup);
-        sheet.action("Cancel",false,false,null);
-        Button use=sheet.action("Apply "+suggestions.size()+(suggestions.size()==1?" crop":" crops"),true,false,()->{
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        Button use=sheet.action(I18n.t("Apply ")+suggestions.size()+(suggestions.size()==1?I18n.t(" crop"):I18n.t(" crops")),true,false,()->{
             ArrayList<Suggestion> chosen=new ArrayList<>();
             for(int i=0;i<boxes.size();i++)if(boxes.get(i).isChecked())chosen.add(suggestions.get(i));
             if(!chosen.isEmpty())apply.accept(chosen,cleanup.isChecked());

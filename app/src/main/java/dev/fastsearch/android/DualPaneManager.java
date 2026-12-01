@@ -496,16 +496,16 @@ final class DualPaneManager {
         TextView safetyLabel = prompt.text(safety, 12, theme.muted);
         safetyLabel.setPadding(0, dp(12), 0, 0);
         prompt.content.addView(safetyLabel, new LinearLayout.LayoutParams(-1, -2));
-        prompt.action("Cancel", false, false, null);
-        prompt.action(moveFiles ? "Move here" : "Copy here", true, false, () -> {
+        prompt.action(I18n.t("Cancel"), false, false, null);
+        prompt.action(moveFiles ? I18n.t("Move here") : I18n.t("Copy here"), true, false, () -> {
             if (closed) return;
             try {
-                if (useRoot && !index.isRootEnabled()) throw new IOException("Root file access changed.");
+                if (useRoot && !index.isRootEnabled()) throw new IOException(I18n.t("Root file access changed."));
                 ownTransfer = true; observedRunning = false; transferTarget = target;
                 FileOperationService.transfer(activity, target, snapshot);
                 notice = "";
             } catch (IOException error) {
-                ownTransfer = false; transferTarget = null; notice = errorText(error, "Could not start the transfer.");
+                ownTransfer = false; transferTarget = null; notice = errorText(error, I18n.t("Could not start the transfer."));
             }
             render();
         });

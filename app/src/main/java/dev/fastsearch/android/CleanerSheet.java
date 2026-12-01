@@ -343,7 +343,7 @@ final class CleanerSheet {
         });
         sheet.content.addView(files,new LinearLayout.LayoutParams(-1,0,1));
 
-        run=sheet.action("Scan storage",true,false,null);
+        run=sheet.action(I18n.t("Scan storage"),true,false,null);
         run.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
         run.setMinHeight(dp(48));run.setMinimumHeight(dp(48));
         run.setPaddingRelative(dp(16),dp(4),dp(16),dp(4));
@@ -366,7 +366,7 @@ final class CleanerSheet {
             menuOption(options,"Save review",this::saveReview);
         }
         if(hasSavedReview)menuOption(options,"Resume saved review",this::resumeReview);
-        options.action("Done",false,false,null);
+        options.action(I18n.t("Done"),false,false,null);
         options.show();
     }
 
@@ -394,7 +394,7 @@ final class CleanerSheet {
             option.setContentDescription(labels[i]+(option.isSelected()?I18n.t(", current"):""));
             options.content.addView(option,new LinearLayout.LayoutParams(-1,-2));
         }
-        options.action("Done",false,false,null);
+        options.action(I18n.t("Done"),false,false,null);
         options.show();
     }
 
@@ -577,8 +577,8 @@ final class CleanerSheet {
         TextView notice=confirm.text("Checking files…",13,confirm.theme.muted);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         confirm.content.addView(notice);
-        confirm.action("Cancel",false,false,null);
-        Button remove=confirm.action("Delete permanently",true,true,null);
+        confirm.action(I18n.t("Cancel"),false,false,null);
+        Button remove=confirm.action(I18n.t("Delete permanently"),true,true,null);
         remove.setEnabled(false);
         int generation=revision;String folder=scope;List<String> exclusions=excluded;
         confirm.show();
@@ -656,7 +656,7 @@ final class CleanerSheet {
         guideEntry(guide,"Google Photos","Profile › Free up space on this device removes device copies Google Photos has backed up. It isn’t the same as Delete.");
         guideEntry(guide,"Google Drive","In Drive, review Offline. After changes finish syncing, turn off offline availability for files you no longer need offline. Don’t use Move to Trash to free device space.");
         guideEntry(guide,"Chrome","More › Delete browsing data › More options. Select Cached images and files only if you want to keep cookies, history and saved data.");
-        guide.action("Done",true,false,null);
+        guide.action(I18n.t("Done"),true,false,null);
         guide.show();
     }
 
@@ -781,7 +781,7 @@ final class CleanerSheet {
         EditText excludedPaths=field(filters,"Exclude folders","One absolute folder path per line",
                 android.text.TextUtils.join("\n",excluded),4096,true);
         excludedPaths.setEnabled(!roots.isEmpty());
-        Button apply=filters.action("Apply filters",true,false,null);
+        Button apply=filters.action(I18n.t("Apply filters"),true,false,null);
         apply.setOnClickListener(view->{
             String types=ext.getText().toString().trim();
             if(!validExtensions(types)){ext.setError(I18n.t("Enter extensions separated by commas or semicolons."));return;}
@@ -802,10 +802,10 @@ final class CleanerSheet {
             filters.dismiss();invalidate(readyMessage());
             updateChoices();
         });
-        if(scope!=null)filters.action("Use all storage",false,false,()->{
+        if(scope!=null)filters.action(I18n.t("Use all storage"),false,false,()->{
             scope=null;excluded=Collections.emptyList();invalidate(readyMessage());updateChoices();filters.dismiss();
         });
-        filters.action("Cancel",false,false,null);
+        filters.action(I18n.t("Cancel"),false,false,null);
         filters.show();
     }
 
@@ -985,7 +985,7 @@ final class CleanerSheet {
     private void updatePrimaryAction(int selected){
         boolean hasSelection=selected>0;
         run.setText(scanning?I18n.t("Cancel scan"):scope==null?I18n.t("Scan storage"):I18n.t("Scan folder"));
-        run.setTooltipText(scanning?"Stop scanning":"Find files without changing them");
+        run.setTooltipText(scanning?I18n.t("Stop scanning"):I18n.t("Find files without changing them"));
         sheet.actions.setVisibility(hasSelection?View.GONE:View.VISIBLE);
         run.setEnabled(!deleting&&!savedBusy&&(scanning||!roots.isEmpty()&&scanner!=null));
         duplicateFooter.setVisibility(hasSelection?View.VISIBLE:View.GONE);
@@ -1016,8 +1016,8 @@ final class CleanerSheet {
         TextView result=confirm.text("Measuring thumbnail cache…",13,confirm.theme.muted);
         result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         confirm.content.addView(result);
-        confirm.action("Close",false,false,null);
-        Button clear=confirm.action("Clear thumbnail cache",true,false,null);
+        confirm.action(I18n.t("Close"),false,false,null);
+        Button clear=confirm.action(I18n.t("Clear thumbnail cache"),true,false,null);
         clear.setEnabled(false);
         worker.submit(()->{
             ThumbnailStore.CacheReview review=ThumbnailStore.reviewCache(activity);
@@ -1242,8 +1242,8 @@ final class CleanerSheet {
         details.content.addView(details.text(groupEstimate(group),14,details.theme.ink));
         details.content.addView(details.text("Keep: "+group.keeper().entry.path(),13,details.theme.muted));
         details.content.addView(details.text("Selection marks files to review. It never changes them. Protected folders, backups and files with multiple hard links are not selected. Possible space is a logical estimate, not guaranteed disk savings.",13,details.theme.muted));
-        details.action("Done",!group.complete||group.eligibleCount()==0,false,null);
-        if(group.complete&&group.eligibleCount()>0)details.action("Select extras in group",true,false,()->{
+        details.action(I18n.t("Done"),!group.complete||group.eligibleCount()==0,false,null);
+        if(group.complete&&group.eligibleCount()>0)details.action(I18n.t("Select extras in group"),true,false,()->{
             if(duplicateReview.matches(group)){
                 if(resultQuery.isEmpty())group.selectExtras();
                 else for(DuplicateFinder.Member member:group.visible)
@@ -1308,8 +1308,8 @@ final class CleanerSheet {
             details.content.addView(remove,new LinearLayout.LayoutParams(-1,dp(48)));
         }
         if(reveal!=null){
-            details.action("Done",false,false,null);
-            details.action("Show in Files",true,false,()->{
+            details.action(I18n.t("Done"),false,false,null);
+            details.action(I18n.t("Show in Files"),true,false,()->{
                 if(mode==Mode.BACKUPS){
                     if(secondary==details)secondary=null;
                     reviewBackupLocation(row);
@@ -1317,7 +1317,7 @@ final class CleanerSheet {
                     sheet.dismiss();reveal.accept(row.entry.path());
                 }
             });
-        }else details.action("Done",true,false,null);
+        }else details.action(I18n.t("Done"),true,false,null);
         details.show();
     }
 
@@ -1325,8 +1325,8 @@ final class CleanerSheet {
         AppSheet confirm=new AppSheet(activity,"Review backup in Files");
         secondary=confirm;confirm.setOnDismissListener(ignored->{if(secondary==confirm)secondary=null;});
         confirm.content.addView(confirm.text("This file may be your only recoverable copy. Opening its folder will not change it.",14,confirm.theme.ink));
-        confirm.action("Stay in Cleaner",false,false,null);
-        confirm.action("Open folder",true,false,()->{sheet.dismiss();reveal.accept(row.entry.path());});
+        confirm.action(I18n.t("Stay in Cleaner"),false,false,null);
+        confirm.action(I18n.t("Open folder"),true,false,()->{sheet.dismiss();reveal.accept(row.entry.path());});
         confirm.show();
     }
 
@@ -1471,7 +1471,7 @@ final class CleanerSheet {
             ImageButton show=(ImageButton)row.getChildAt(3);
             show.setVisibility(canPreview(entry)?View.VISIBLE:View.GONE);
             show.setContentDescription(I18n.t("Preview ")+entry.entry.name);
-            show.setTooltipText("Preview file");
+            show.setTooltipText(I18n.t("Preview file"));
             show.setOnClickListener(v->openPreview(entry,null));
             boolean first=position==0||!(display.get(position-1) instanceof Row);
             boolean last=position==display.size()-1||!(display.get(position+1) instanceof Row);
@@ -1538,7 +1538,7 @@ final class CleanerSheet {
                 select.setContentDescription((selected?I18n.t("Deselect "):I18n.t("Select "))+row.entry.name+I18n.t(" for review"));
                 select.setOnClickListener(v->toggleReviewSelection(row));
                 show.setVisibility(canPreview(row)?View.VISIBLE:View.GONE);
-                show.setTooltipText("Preview file");
+                show.setTooltipText(I18n.t("Preview file"));
                 show.setContentDescription(I18n.t("Preview ")+row.entry.name);
                 show.setOnClickListener(v->openPreview(row,null));
                 setFocusable(true);setOnClickListener(v->review(row));

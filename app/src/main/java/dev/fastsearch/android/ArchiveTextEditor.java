@@ -64,8 +64,8 @@ final class ArchiveTextEditor {
         });
         sheet.content.addView(editor, new LinearLayout.LayoutParams(-1, -2));
         sheet.content.setFocusableInTouchMode(true); sheet.content.requestFocus();
-        sheet.action("Close", false, false, null);
-        Button save = sheet.action("Save revised copy", true, false, null);
+        sheet.action(I18n.t("Close"), false, false, null);
+        Button save = sheet.action(I18n.t("Save revised copy"), true, false, null);
         save.setEnabled(false);
         Window window = sheet.getWindow();
         if (window != null) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN

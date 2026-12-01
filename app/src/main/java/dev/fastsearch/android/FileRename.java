@@ -29,7 +29,7 @@ final class FileRename {
         CheckBox extension=new CheckBox(activity);extension.setText(I18n.t("Keep extension"));extension.setChecked(true);extension.setTextColor(sheet.theme.ink);extension.setTypeface(activity.getResources().getFont(R.font.inter));sheet.content.addView(extension);
         TextView preview=sheet.text("",13,sheet.theme.ink);preview.setPadding(0,sheet.dp(12),0,0);sheet.content.addView(preview);
         ProgressBar preparing=new ProgressBar(activity,null,android.R.attr.progressBarStyleHorizontal);preparing.setIndeterminate(true);preparing.setContentDescription(I18n.t("Preparing rename"));sheet.content.addView(preparing,new LinearLayout.LayoutParams(-1,sheet.dp(2)));
-        sheet.action("Cancel",false,false,null);Button apply=sheet.action("Rename",true,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);Button apply=sheet.action(I18n.t("Rename"),true,false,null);
         final java.util.concurrent.atomic.AtomicReference<Map<String,String>> planned=new java.util.concurrent.atomic.AtomicReference<>(Collections.emptyMap());
         Runnable update=()->{
             try{

@@ -64,7 +64,7 @@ final class SubdlSubtitleLabPanel implements AutoCloseable {
         notice=sheet.text("",13,sheet.theme.muted);
         notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);sheet.content.addView(notice);
         search=button("Search SubDL",this::search);sheet.content.addView(search);
-        sheet.action("Close",false,false,null);
+        sheet.action(I18n.t("Close"),false,false,null);
     }
     private EditText entry(String hint,int type){
         EditText value=new EditText(owner);value.setHint(hint);value.setSingleLine();value.setInputType(type);

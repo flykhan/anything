@@ -51,8 +51,8 @@ final class MediaAppendSheet {
         sheet.content.addView(progress,new LinearLayout.LayoutParams(sheet.dp(28),sheet.dp(28)));
         choices=new LinearLayout(activity);choices.setOrientation(LinearLayout.VERTICAL);
         sheet.content.addView(choices);
-        sheet.action("Cancel",false,false,null);
-        action=sheet.action("Review join",true,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        action=sheet.action(I18n.t("Review join"),true,false,null);
         action.setEnabled(false);action.setOnClickListener(v->{if(plan==null)review();else save();});
         sheet.setOnDismissListener(d->{if(pending!=null&&!saving)pending.cancel(true);});
     }
@@ -103,7 +103,7 @@ final class MediaAppendSheet {
                             +"\n2. "+ZipDirectory.safeLabel(new File(second).getName())
                             +"\n\n"+MediaEditSheet.time(ready.duration())+I18n.t(" total. Save a new copy beside the originals without re-encoding."));
                     action.setText(I18n.t("Save copy"));
-                    Button back=sheet.action("Change clip",false,false,null);
+                    Button back=sheet.action(I18n.t("Change clip"),false,false,null);
                     back.setOnClickListener(v->{
                         sheet.actions.removeView(back);plan=null;choices.setVisibility(View.VISIBLE);
                         action.setText(I18n.t("Review join"));status.setText(I18n.t("Choose a different second clip."));
@@ -128,7 +128,7 @@ final class MediaAppendSheet {
                     if(!sheet.isShowing())return;
                     progress.setVisibility(View.GONE);
                     status.setText(I18n.t("Saved without re-encoding.\n")+ZipDirectory.safeLabel(new File(output).getName()));
-                    sheet.actions.removeAllViews();sheet.action("Done",true,false,null);sheet.setCancelable(true);
+                    sheet.actions.removeAllViews();sheet.action(I18n.t("Done"),true,false,null);sheet.setCancelable(true);
                 });
             }catch(Exception failure){report(failure,"Couldn’t save a joined copy. Neither original was replaced.");}
         });

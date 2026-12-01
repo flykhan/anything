@@ -135,7 +135,7 @@ final class EpubReaderPanel extends LinearLayout {
         option(sheet,"Contrast: Light",()->setPalette(1));
         option(sheet,"Contrast: Sepia",()->setPalette(2));
         option(sheet,"Contrast: Dark",()->setPalette(3));
-        sheet.action("Done",true,false,null);sheet.show();
+        sheet.action(I18n.t("Done"),true,false,null);sheet.show();
     }
     private void option(AppSheet sheet,String caption,Runnable run){
         Button choice=button(caption,run);choice.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);

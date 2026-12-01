@@ -57,11 +57,11 @@ final class FileCompareSheet {
         changes.setDivider(null);changes.addHeaderView(header,null,false);changes.setAdapter(null);
         changes.setClipToPadding(false);changes.setPadding(0,0,0,sheet.dp(12));
         sheet.content.addView(changes,new LinearLayout.LayoutParams(-1,0,1));
-        Button swap=sheet.action("Swap sides",false,false,null);
+        Button swap=sheet.action(I18n.t("Swap sides"),false,false,null);
         // AppSheet actions normally dismiss. Comparisons swap the already read result in place.
         swap.setOnClickListener(null);
         swap.setEnabled(false);
-        Button close=sheet.action(bytes?activity.getString(R.string.compare_bytes_cancel):"Done",true,false,null);
+        Button close=sheet.action(bytes?activity.getString(R.string.compare_bytes_cancel):I18n.t("Done"),true,false,null);
 
         Context context=activity.getApplicationContext();
         ExecutorService worker=Executors.newSingleThreadExecutor(task->new Thread(task,"file-compare"));

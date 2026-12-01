@@ -628,25 +628,25 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             return false;
         });
         drawer.section("Views");
-        drawer.action("Search",R.drawable.ic_search,analysisResults==null&&(!isFolderView()||mapSearchResults),()->selectBrowseMode(0));
+        drawer.action(I18n.t("Search"),R.drawable.ic_search,analysisResults==null&&(!isFolderView()||mapSearchResults),()->selectBrowseMode(0));
         drawer.action(AnalysisResults.LABEL,R.drawable.ic_grid,analysisResults!=null,()->{
             if(analysisResults==null)analyzeCurrentResults(null);
         });
-        drawer.action("Files",R.drawable.ic_folder,isFileManager()&&!storageMap,()->selectBrowseMode(1));
-        drawer.action("Storage map",R.drawable.ic_grid,storageMap&&!mapSearchResults,()->selectBrowseMode(2));
-        drawer.action("Two-pane Files",R.drawable.ic_workspaces,false,this::showDualPane);
-        drawer.action("Workspace tabs",R.drawable.ic_list,false,()->showWorkspaceMenu(anchor));
-        drawer.action("ZIP workspace",R.drawable.ic_folder,false,()->startActivity(new Intent(this,ZipWorkspaceActivity.class)));
+        drawer.action(I18n.t("Files"),R.drawable.ic_folder,isFileManager()&&!storageMap,()->selectBrowseMode(1));
+        drawer.action(I18n.t("Storage map"),R.drawable.ic_grid,storageMap&&!mapSearchResults,()->selectBrowseMode(2));
+        drawer.action(I18n.t("Two-pane Files"),R.drawable.ic_workspaces,false,this::showDualPane);
+        drawer.action(I18n.t("Workspace tabs"),R.drawable.ic_list,false,()->showWorkspaceMenu(anchor));
+        drawer.action(I18n.t("ZIP workspace"),R.drawable.ic_folder,false,()->startActivity(new Intent(this,ZipWorkspaceActivity.class)));
         drawer.section("Storage");
-        drawer.action("Storage overview",R.drawable.ic_locations,false,this::showStorageOverview);
-        drawer.action("Cleaner",R.drawable.ic_cleaner,false,()->showCleaner(CleanerSheet.Mode.TEMP_CACHE));
-        drawer.action("Anything tools",R.drawable.ic_options,false,this::showAnythingTools);
-        drawer.action("Duplicate finder",R.drawable.ic_copy,false,()->showCleaner(CleanerSheet.Mode.DUPLICATES));
+        drawer.action(I18n.t("Storage overview"),R.drawable.ic_locations,false,this::showStorageOverview);
+        drawer.action(I18n.t("Cleaner"),R.drawable.ic_cleaner,false,()->showCleaner(CleanerSheet.Mode.TEMP_CACHE));
+        drawer.action(I18n.t("Anything tools"),R.drawable.ic_options,false,this::showAnythingTools);
+        drawer.action(I18n.t("Duplicate finder"),R.drawable.ic_copy,false,()->showCleaner(CleanerSheet.Mode.DUPLICATES));
         addDrawerVolume(drawer,"Internal storage",internalStoragePath(),Environment.getExternalStorageDirectory().getAbsolutePath());
         for(Map.Entry<String,String> volume:removableLocations().entrySet())addDrawerVolume(drawer,volume.getKey(),volume.getValue(),volume.getValue());
-        if(index.isRootEnabled())drawer.action("Device root",R.drawable.ic_root,"/".equals(folderScope),()->openDrawerFolder("/",true));
+        if(index.isRootEnabled())drawer.action(I18n.t("Device root"),R.drawable.ic_root,"/".equals(folderScope),()->openDrawerFolder("/",true));
         drawer.section("Folders");
-        drawer.action("Folder tree",R.drawable.ic_folder,false,()->openFolderTree(true));
+        drawer.action(I18n.t("Folder tree"),R.drawable.ic_folder,false,()->openFolderTree(true));
         String shared=Environment.getExternalStorageDirectory().getAbsolutePath();
         for(String[] place:new String[][]{{"Downloads",Environment.DIRECTORY_DOWNLOADS},{"Documents",Environment.DIRECTORY_DOCUMENTS},
                     {"Pictures",Environment.DIRECTORY_PICTURES}}){
@@ -654,7 +654,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             if("/".equals(path))continue;
             drawer.action(place[0],R.drawable.ic_folder,path.equals(folderScope),()->openDrawerFolder(path,false));
         }
-        drawer.action("Recent & saved",R.drawable.ic_history,false,()->showFolderHistory(anchor));
+        drawer.action(I18n.t("Recent & saved"),R.drawable.ic_history,false,()->showFolderHistory(anchor));
         drawer.show();
     }
     private void showAnythingTools(){
@@ -921,7 +921,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             @Override public boolean performClick(){showCategories(this);return true;}
         };
         category.setId(R.id.category);category.setContentDescription(I18n.t("Search category"));
-        category.setAdapter(new CategoryAdapter());category.setTooltipText("Hold to choose file types");
+        category.setAdapter(new CategoryAdapter());category.setTooltipText(I18n.t("Hold to choose file types"));
         category.setOnLongClickListener(v->{chooseTypes();return true;});controls.addView(category,new LinearLayout.LayoutParams(0,dp(48),1));
         subtypeButton=icon(R.drawable.ic_subtype,"File extensions");subtypeButton.setId(R.id.file_subtypes);subtypeButton.setVisibility(View.GONE);
         subtypeButton.setOnClickListener(v->showSubtypes(false));controls.addView(subtypeButton);
@@ -1255,7 +1255,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             tile.addView(tabSlot,new LinearLayout.LayoutParams(-2,dp(48)));
             tab.setOnClickListener(view->{if(position!=workspace){saveCurrentWorkspace();showWorkspace(position);}});
             ImageButton grip=icon(R.drawable.ic_workspace_grip,"Move tab "+(i+1));
-            grip.setTooltipText("Drag to reorder; tap for move options");tile.addView(grip);
+            grip.setTooltipText(I18n.t("Drag to reorder; tap for move options"));tile.addView(grip);
             grip.setOnClickListener(view->{
                 saveCurrentWorkspace();
                 Menu menu=theme.popup(this,view).getMenu();
@@ -1498,7 +1498,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
             swatch.setBackground(new android.graphics.drawable.InsetDrawable(chip,dp(2),dp(10),dp(2),dp(10)));
             swatch.setSelected(selected);
             String label=StorageMapView.SIZE_LABELS[i]+" files";
-            swatch.setTooltipText(selected?"Clear "+label.toLowerCase(java.util.Locale.ROOT)+" highlight":I18n.t("Highlight ")+label.toLowerCase(java.util.Locale.ROOT));
+            swatch.setTooltipText(selected?I18n.t("Clear ")+label.toLowerCase(java.util.Locale.ROOT)+I18n.t(" highlight"):I18n.t("Highlight ")+label.toLowerCase(java.util.Locale.ROOT));
             swatch.setContentDescription(selected?label+I18n.t(", highlighted. Tap to clear."):I18n.t("Highlight ")+label.toLowerCase(java.util.Locale.ROOT));
         }
     }
@@ -1506,7 +1506,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         mapList=shown;
         mapListButton.setImageResource(storageMap?R.drawable.ic_list:R.drawable.ic_grid);
         mapListButton.setContentDescription(mapSearchResults?I18n.t("Return to search results"):storageMap?I18n.t("Open folder in Files"):I18n.t("Show storage map"));
-        mapListButton.setTooltipText(mapSearchResults?I18n.t("Return to search results"):storageMap?"Files · Hold to switch map layout":"Storage map");
+        mapListButton.setTooltipText(mapSearchResults?I18n.t("Return to search results"):storageMap?I18n.t("Files · Hold to switch map layout"):I18n.t("Storage map"));
         results.setVisibility(!storageMap||shown?View.VISIBLE:View.GONE);
         mapView.setVisibility(storageMap&&!shown?View.VISIBLE:View.GONE);
         mapLegend.setVisibility(storageMap?View.VISIBLE:View.GONE);
@@ -1790,47 +1790,47 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         SpotlightTour.Step sort=tourControl("Sort results","Sort by Name, Path, Size or Modified. In search, Recently added uses when Anything first saw a path, not when the file was created.",()->sortButton);
         SpotlightTour.Step preview=tourControl("Open a preview","Tap a supported file to open it here. Use the preview arrows or swipe to see neighboring files, then use Back to return.",()->results.isShown()&&!isDeviceCategory(category.getSelectedItemPosition())?results:viewMode);
         java.util.List<SpotlightTour.Topic> topics=Arrays.asList(
-            new SpotlightTour.Topic("Search & filters","Search terms, file types and saved searches.",
+            new SpotlightTour.Topic(I18n.t("Search & filters"),I18n.t("Search terms, file types and saved searches."),
                 find,
-                tourControl("Combine search terms","Use quotes for an exact phrase, | for alternatives and ! to exclude a term. Try ext:jpg;png or size:>10mb.",()->query),
-                tourControl("Filter by file type","Tap the category for two columns. Pick a type, or open File types… to combine several. Clear starts a new selection; All resets it. Tap Apply to use the filter.",()->category),
-                tourControl("Search options","Match case, match whole words, search paths, or use a regular expression. These settings stay on until you change them.",()->optionsButton),
-                tourControl("Save or revisit a search","More actions → Search has recent and saved searches. More actions → Filters also includes hidden files.",()->findViewById(R.id.overflow)),
-                tourControl("Refresh or export","Refresh updates the current files or index. Cancel an active index scan with the same control. Export results to CSV under More actions → File actions.",()->refresh)),
-            new SpotlightTour.Topic("Files, storage & tree","Browse folders, check space and find saved locations.",
+                tourControl(I18n.t("Combine search terms"),I18n.t("Use quotes for an exact phrase, | for alternatives and ! to exclude a term. Try ext:jpg;png or size:>10mb."),()->query),
+                tourControl(I18n.t("Filter by file type"),I18n.t("Tap the category for two columns. Pick a type, or open File types… to combine several. Clear starts a new selection; All resets it. Tap Apply to use the filter."),()->category),
+                tourControl(I18n.t("Search options"),I18n.t("Match case, match whole words, search paths, or use a regular expression. These settings stay on until you change them."),()->optionsButton),
+                tourControl(I18n.t("Save or revisit a search"),I18n.t("More actions → Search has recent and saved searches. More actions → Filters also includes hidden files."),()->findViewById(R.id.overflow)),
+                tourControl(I18n.t("Refresh or export"),I18n.t("Refresh updates the current files or index. Cancel an active index scan with the same control. Export results to CSV under More actions → File actions."),()->refresh)),
+            new SpotlightTour.Topic(I18n.t("Files, storage & tree"),I18n.t("Browse folders, check space and find saved locations."),
                 sidebar,browse,
-                tourControl("Move around a folder","Use the Up arrow to return or tap the breadcrumb to edit the path. The clock opens folder history and bookmarks.",()->folderBar.isShown()?folderPath:locationsButton),
-                tourSidebar("Open the folder tree","In the sidebar's Folders section, open Folder tree to expand folders without leaving your current view. Choose where to browse when you're ready.","Folder tree"),
-                tourSidebar("Recent & saved folders","Recall a recently opened folder or bookmark the current one. Downloads, Documents and Pictures have their own shortcuts.","Recent & saved"),
-                tourControl("Check used and available space","The sidebar lists Internal storage and any detected removable volumes. Each volume shows space used and available when Android can report it.",()->locationsButton),
-                tourControl("File access and start location","More actions → Storage manages shared storage access, the start location and index statistics. Device root needs a separate, explicit root grant.",()->findViewById(R.id.overflow))),
-            new SpotlightTour.Topic("Map, Sort & View","Read the map, change the layout and set the order.",
+                tourControl(I18n.t("Move around a folder"),I18n.t("Use the Up arrow to return or tap the breadcrumb to edit the path. The clock opens folder history and bookmarks."),()->folderBar.isShown()?folderPath:locationsButton),
+                tourSidebar(I18n.t("Open the folder tree"),I18n.t("In the sidebar's Folders section, open Folder tree to expand folders without leaving your current view. Choose where to browse when you're ready."),I18n.t("Folder tree")),
+                tourSidebar(I18n.t("Recent & saved folders"),I18n.t("Recall a recently opened folder or bookmark the current one. Downloads, Documents and Pictures have their own shortcuts."),I18n.t("Recent & saved")),
+                tourControl(I18n.t("Check used and available space"),I18n.t("The sidebar lists Internal storage and any detected removable volumes. Each volume shows space used and available when Android can report it."),()->locationsButton),
+                tourControl(I18n.t("File access and start location"),I18n.t("More actions → Storage manages shared storage access, the start location and index statistics. Device root needs a separate, explicit root grant."),()->findViewById(R.id.overflow))),
+            new SpotlightTour.Topic(I18n.t("Map, Sort & View"),I18n.t("Read the map, change the layout and set the order."),
                 map,
-                tourControl("Map your search results","Choose View, then Map results to compare sizes in a file category or search. Map and List show the same matches. Storage map instead measures what is inside a folder.",()->viewMode),
-                tourControl("Browse while in Map","Search within the current folder or tap the list icon on the breadcrumb bar to open that folder in Files. Hold it to switch between map blocks and the map list.",()->mapListButton.isShown()?mapListButton:viewMode),
-                tourControl("Read the map legend","Color compares file sizes from blue to red. Tap a color to highlight that size, or tap it again to clear. Folder blocks still open, and List reaches every item.",()->mapLegend.isShown()?mapLegend:locationsButton),
+                tourControl(I18n.t("Map your search results"),I18n.t("Choose View, then Map results to compare sizes in a file category or search. Map and List show the same matches. Storage map instead measures what is inside a folder."),()->viewMode),
+                tourControl(I18n.t("Browse while in Map"),I18n.t("Search within the current folder or tap the list icon on the breadcrumb bar to open that folder in Files. Hold it to switch between map blocks and the map list."),()->mapListButton.isShown()?mapListButton:viewMode),
+                tourControl(I18n.t("Read the map legend"),I18n.t("Color compares file sizes from blue to red. Tap a color to highlight that size, or tap it again to clear. Folder blocks still open, and List reaches every item."),()->mapLegend.isShown()?mapLegend:locationsButton),
                 sort,layout),
-            new SpotlightTour.Topic("Tabs & two panes","Keep different folders open and transfer between panes.",
+            new SpotlightTour.Topic(I18n.t("Tabs & two panes"),"Keep different folders open and transfer between panes.",
                 tabs,
-                tourControl("Switch windows","Use this button to switch workspace tabs, resume or close a preview, or reopen your two-pane folders.",()->windowsButton()),
-                tourSidebar("Browse two folders","Open Two-pane Files from the sidebar. Choose a folder in each pane and tap a pane to make it active.","Two-pane Files"),
-                tourSidebar("Transfer between panes","Select files in one pane, leave the destination open in the other, then choose Copy or Move. Check the source and destination before confirming.","Two-pane Files")),
-            new SpotlightTour.Topic("Previews & file actions","Use the viewer, hold-and-slide menu and selection.",
+                tourControl(I18n.t("Switch windows"),I18n.t("Use this button to switch workspace tabs, resume or close a preview, or reopen your two-pane folders."),()->windowsButton()),
+                tourSidebar(I18n.t("Browse two folders"),I18n.t("Open Two-pane Files from the sidebar. Choose a folder in each pane and tap a pane to make it active."),I18n.t("Two-pane Files")),
+                tourSidebar(I18n.t("Transfer between panes"),I18n.t("Select files in one pane, leave the destination open in the other, then choose Copy or Move. Check the source and destination before confirming."),I18n.t("Two-pane Files"))),
+            new SpotlightTour.Topic(I18n.t("Previews & file actions"),I18n.t("Use the viewer, hold-and-slide menu and selection."),
                 preview,
-                tourControl("Preview tools depend on the file","Images can zoom, PDFs have page arrows, audio and video have playback controls, and supported documents and ZIPs have their own view. Open a file and choose More file actions → Viewer guide.",()->viewMode),
-                tourControl("Hold, slide, then choose","Hold a file to open the two-column actions. Keep holding and slide over another file to change the highlighted row and details. Lift your finger, then tap an action.",()->results.isShown()?body:mapListButton),
-                tourControl("Work on one file or several","The file menu includes Share, Open with, Properties and Copy path. Choose Select items to handle several files; Rename and Delete are separate actions.",()->results.isShown()?body:mapListButton),
-                tourControl("Copy, move and paste","Choose Copy or Move, open your destination folder and tap Paste. The guide does not select, move or delete anything.",()->pasteButton.isShown()?pasteButton:findViewById(R.id.overflow))),
-            new SpotlightTour.Topic(BuildConfig.SMS_ENABLED?"Apps, contacts & SMS":"Apps & contacts","Search apps and use optional device categories.",
-                tourControl("Find installed apps","Choose Apps in the category picker. Results show real app icons, and tapping a result opens that app.",()->category),
-                tourControl("Find a contact","Choose Contacts and grant Android access only if you want to search your address book. Tap a result to see contact details.",()->category),
+                tourControl(I18n.t("Preview tools depend on the file"),I18n.t("Images can zoom, PDFs have page arrows, audio and video have playback controls, and supported documents and ZIPs have their own view. Open a file and choose More file actions → Viewer guide."),()->viewMode),
+                tourControl(I18n.t("Hold, slide, then choose"),I18n.t("Hold a file to open the two-column actions. Keep holding and slide over another file to change the highlighted row and details. Lift your finger, then tap an action."),()->results.isShown()?body:mapListButton),
+                tourControl(I18n.t("Work on one file or several"),I18n.t("The file menu includes Share, Open with, Properties and Copy path. Choose Select items to handle several files; Rename and Delete are separate actions."),()->results.isShown()?body:mapListButton),
+                tourControl(I18n.t("Copy, move and paste"),I18n.t("Choose Copy or Move, open your destination folder and tap Paste. The guide does not select, move or delete anything."),()->pasteButton.isShown()?pasteButton:findViewById(R.id.overflow))),
+            new SpotlightTour.Topic(BuildConfig.SMS_ENABLED?I18n.t("Apps, contacts & SMS"):I18n.t("Apps & contacts"),I18n.t("Search apps and use optional device categories."),
+                tourControl(I18n.t("Find installed apps"),I18n.t("Choose Apps in the category picker. Results show real app icons, and tapping a result opens that app."),()->category),
+                tourControl(I18n.t("Find a contact"),I18n.t("Choose Contacts and grant Android access only if you want to search your address book. Tap a result to see contact details."),()->category),
                 BuildConfig.SMS_ENABLED
-                    ?tourControl("Find a text message","In this edition, choose SMS and allow access if you want to search by sender or message. The guide won't ask for that permission.",()->category)
-                    :tourControl("Downloaded APKs","Browse Downloads in Files to find APKs on your storage. These are files, not installed apps.",()->locationsButton)),
-            new SpotlightTour.Topic("Settings, help & updates","Find settings, get help and check for an update.",
-                tourControl("Change the appearance","More actions → Appearance includes the theme, status line, touch feedback and the optional Quick preview file menu.",()->findViewById(R.id.overflow)),
-                tourControl("Get help or report a problem","More actions → Help has a Quick start, troubleshooting and bug reporting. Diagnostics are optional; review the report before sending it.",()->findViewById(R.id.overflow)),
-                tourControl("Check for updates","Use More actions → Check for updates. See your installed version and the update link for this edition. Anything doesn't download or install updates in the background.",()->findViewById(R.id.overflow)))
+                    ?tourControl(I18n.t("Find a text message"),I18n.t("In this edition, choose SMS and allow access if you want to search by sender or message. The guide won't ask for that permission."),()->category)
+                    :tourControl(I18n.t("Downloaded APKs"),I18n.t("Browse Downloads in Files to find APKs on your storage. These are files, not installed apps."),()->locationsButton)),
+            new SpotlightTour.Topic(I18n.t("Settings, help & updates"),I18n.t("Find settings, get help and check for an update."),
+                tourControl(I18n.t("Change the appearance"),I18n.t("More actions → Appearance includes the theme, status line, touch feedback and the optional Quick preview file menu."),()->findViewById(R.id.overflow)),
+                tourControl(I18n.t("Get help or report a problem"),I18n.t("More actions → Help has a Quick start, troubleshooting and bug reporting. Diagnostics are optional; review the report before sending it."),()->findViewById(R.id.overflow)),
+                tourControl(I18n.t("Check for updates"),I18n.t("Use More actions → Check for updates. See your installed version and the update link for this edition. Anything doesn't download or install updates in the background."),()->findViewById(R.id.overflow)))
         );
         spotlightTour=new SpotlightTour(this,()->{spotlightTour=null;closeTourDrawer();},topics,this::closeTourDrawer,
                 find,sidebar,browse,map,tabs,layout,sort,preview);
@@ -1883,7 +1883,7 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
         String description=hasQuery?"Clear search":back?"Back to previous folder":"Clear search";
         clearSearch.setContentDescription(description);clearSearch.setTooltipText(scoped?folderScope:description);
         locationsButton.setImageTintList(ColorStateList.valueOf(scoped?BLUE:MUTED));
-        locationsButton.setContentDescription(I18n.t("Open sidebar"));locationsButton.setTooltipText("Storage and navigation");
+        locationsButton.setContentDescription(I18n.t("Open sidebar"));locationsButton.setTooltipText(I18n.t("Storage and navigation"));
     }
     private String displayFolderPath(String path){
         if(path==null)return "";
@@ -2928,8 +2928,8 @@ public final class MainActivity extends Activity implements FileIndex.Listener {
                     folder->!"/".equals(folder),showHidden,true);
             pathDialog.show();
         });
-        sheet.action("Clear clipboard",false,false,()->{FileClipboard.clear(this);updateClipboard();});
-        sheet.action(clipboard.move?"Move here":"Paste here",true,false,()->{
+        sheet.action(I18n.t("Clear clipboard"),false,false,()->{FileClipboard.clear(this);updateClipboard();});
+        sheet.action(clipboard.move?I18n.t("Move here"):I18n.t("Paste here"),true,false,()->{
             try{FileOperationService.start(this,destination.getText().toString().trim());haptic(results);clearSelection();}
             catch(Exception failure){showError(failure.getMessage());}
         });

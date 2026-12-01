@@ -86,7 +86,7 @@ final class DeviceDetails {
             newer = navigation("Newer", 1);
         } else {
             older = newer = null;
-            sheet.action("Open in Contacts", true, false, this::openContacts);
+            sheet.action(I18n.t("Open in Contacts"), true, false, this::openContacts);
         }
         sheet.setOnDismissListener(dialog -> {
             closed = true;

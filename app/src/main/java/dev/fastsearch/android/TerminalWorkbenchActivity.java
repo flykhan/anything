@@ -56,12 +56,12 @@ public final class TerminalWorkbenchActivity extends Activity {
                 dest.length()-(to-from)+(end-start)>MAX_TYPED?"":null});
         pad.addView(typed,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout buttons=ui.row();
-        review=ui.action("Review commands",true,this::review);cancel=ui.action("Cancel run",false,this::cancelWork);
+        review=ui.action(I18n.t("Review commands"),true,this::review);cancel=ui.action(I18n.t("Cancel run"),false,this::cancelWork);
         ui.split(buttons,review);ui.split(buttons,cancel);ui.add(pad,buttons,8,0);
         status=label("Nothing has run.",14,theme.muted);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);ui.add(pad,status,7,0);
         LinearLayout helpers=ui.row();
-        example=ui.action("Load example",false,this::fillExample);
-        jump=ui.action("Go to output",false,()->ui.reveal(outputAnchor));
+        example=ui.action(I18n.t("Load example"),false,this::fillExample);
+        jump=ui.action(I18n.t("Go to output"),false,()->ui.reveal(outputAnchor));
         ui.split(helpers,example);ui.split(helpers,jump);ui.add(pad,helpers,8,0);
         outputPanel=ui.section(body);
         outputHeading=ui.heading("Command output",16);
@@ -69,7 +69,7 @@ public final class TerminalWorkbenchActivity extends Activity {
         outputPanel.addView(outputAnchor);
         output=label("",13,theme.ink);output.setTypeface(Typeface.MONOSPACE);output.setTextIsSelectable(true);output.setSaveEnabled(false);
         output.setAutoLinkMask(0);
-        copy=ui.action("Copy output",false,()->ui.copyOutput(output,foreground&&pending==null&&prompt==null));
+        copy=ui.action(I18n.t("Copy output"),false,()->ui.copyOutput(output,foreground&&pending==null&&prompt==null));
         ui.add(outputAnchor,copy,6,0);ui.add(outputPanel,output,8,0);
         LinearLayout terminal=ui.section(body);
         terminal.addView(ui.heading("Full terminal",16));

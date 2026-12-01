@@ -194,8 +194,8 @@ public final class PcmWavEditorActivity extends Activity {
         AppSheet disclosure=new AppSheet(this,"Convert to AAC (M4A)");
         disclosure.content.addView(disclosure.text("AAC is compressed and lossy. Use it for smaller files. Your WAV stays unchanged.",
                 14,disclosure.theme.ink));
-        disclosure.action("Cancel",false,false,null);
-        disclosure.action("Prepare M4A copy",true,false,this::convertToAac);
+        disclosure.action(I18n.t("Cancel"),false,false,null);
+        disclosure.action(I18n.t("Prepare M4A copy"),true,false,this::convertToAac);
         disclosure.show();
     }
     private void convertToAac(){

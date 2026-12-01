@@ -136,12 +136,12 @@ public final class PdfToWordActivity extends Activity {
         edit=button("Edit page text",this::editPage);
         addPair(reviewActions,edit,study);ui.add(footer,reviewActions,8);
         LinearLayout sourceActions=getResources().getConfiguration().fontScale>=1.3f?column():ui.row();
-        select=ui.button("Choose local PDF",true,()->replaceSource(this::browsePdf));
+        select=ui.button(I18n.t("Choose local PDF"),true,()->replaceSource(this::browsePdf));
         rangeButton=button("Page range",this::chooseRange);
         addPair(sourceActions,select,rangeButton);ui.add(footer,sourceActions,8);
         ocrAction=button("Recognize scanned text",()->chooseRange(true));ui.add(footer,ocrAction,8);
         ocrCancel=button("Cancel text recognition",()->cancelOcr(false));ui.add(footer,ocrCancel,8);
-        save=ui.button("Save new Word copy",true,this::save);ui.add(footer,save,8);
+        save=ui.button(I18n.t("Save new Word copy"),true,this::save);ui.add(footer,save,8);
         openCopy=button("Preview saved Word copy",this::openVerifiedCopy);ui.add(footer,openCopy,8);root.addView(footer);
         setContentView(root);
         working(false,"");
@@ -182,7 +182,7 @@ public final class PdfToWordActivity extends Activity {
             ui.add(sheet.content,ui.text("Offline scan recognition supports English or Bengali and up to 5 pages at once.",14,theme.muted),8);
         else if(!PdfOcrRaster.supported())
             ui.add(sheet.content,ui.text(PdfOcrRaster.UNSUPPORTED,14,theme.muted),8);
-        sheet.action("Done",true,false,null);sheet.show();
+        sheet.action(I18n.t("Done"),true,false,null);sheet.show();
     }
     private void browsePdf(){
         if(busy||!available())return;

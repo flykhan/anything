@@ -247,7 +247,7 @@ public final class BrowserActivity extends Activity {
         });
         revealChrome.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         revealChrome.setPaddingRelative(dp(16),0,dp(16),0);
-        revealChrome.setTooltipText("Show browser controls");
+        revealChrome.setTooltipText(I18n.t("Show browser controls"));
         android.graphics.drawable.Drawable revealIcon=getDrawable(R.drawable.ic_options).mutate();
         revealIcon.setTint(theme.muted);
         revealIcon.setBounds(0,0,dp(20),dp(20));
@@ -656,7 +656,7 @@ public final class BrowserActivity extends Activity {
         fullscreenConsent=request;
         request.sheet.content.addView(request.sheet.text(fullscreenOrigin(page),15,theme.ink));
         request.sheet.content.addView(request.sheet.text(getString(R.string.browser_fullscreen_review_text),14,theme.muted));
-        request.sheet.action("Cancel",false,false,null);
+        request.sheet.action(I18n.t("Cancel"),false,false,null);
         Button allow=request.sheet.action(getString(R.string.browser_fullscreen_review_allow),true,false,null);
         allow.setOnClickListener(v->{
             if(fullscreenConsent!=request||request.accepted)return;
@@ -917,8 +917,8 @@ public final class BrowserActivity extends Activity {
             sheetRow(sheet,"Clear closed tabs",R.drawable.ic_close,GroupedSurface.END,false,
                     ()->{sheet.dismiss();closedTabs.clear();});
         }
-        sheet.action("Close current",false,false,this::closeCurrentTab);
-        sheet.action("New tab",true,false,this::newTab).setEnabled(sessions.size()<MAX_TABS);
+        sheet.action(I18n.t("Close current"),false,false,this::closeCurrentTab);
+        sheet.action(I18n.t("New tab"),true,false,this::newTab).setEnabled(sessions.size()<MAX_TABS);
         tabPicker=sheet;
         sheet.setOnDismissListener(d->{if(tabPicker==sheet)tabPicker=null;});
         sheet.show();
@@ -1042,7 +1042,7 @@ public final class BrowserActivity extends Activity {
                 row.setEllipsize(TextUtils.TruncateAt.END);
             }
         }
-        sheet.action("Done",false,false,null);
+        sheet.action(I18n.t("Done"),false,false,null);
         historyPicker=sheet;
         sheet.setOnDismissListener(d->{if(historyPicker==sheet)historyPicker=null;});
         sheet.show();
@@ -1154,8 +1154,8 @@ public final class BrowserActivity extends Activity {
         AppSheet dialog=new AppSheet(this,desktop?"Request desktop site?":"Return to mobile site?");
         dialog.content.addView(dialog.text("This tab requests the "+(desktop?"desktop":"mobile")
                 +" layout. The site decides what it shows. Reopening the page can discard unsent form changes.",14,theme.ink));
-        dialog.action("Cancel",false,false,null);
-        dialog.action(desktop?"Request desktop site":"Use mobile site",true,false,()->{
+        dialog.action(I18n.t("Cancel"),false,false,null);
+        dialog.action(desktop?I18n.t("Request desktop site"):I18n.t("Use mobile site"),true,false,()->{
             if(!page.stillCurrent()||page.view.getProgress()!=100)return;
             // WebView may restart an in-progress load from setUserAgentString; never change it while loading.
             page.view.stopLoading();
@@ -1181,17 +1181,17 @@ public final class BrowserActivity extends Activity {
         dialog.content.addView(dialog.text("The full address may include account or tracking details. Review it before continuing.",14,theme.muted));
         TextView link=dialog.text(page.url,14,theme.ink);
         dialog.content.addView(link);
-        dialog.action("Cancel",false,false,null);
-        dialog.action(share?"Choose app":"Copy link",true,false,()->{
+        dialog.action(I18n.t("Cancel"),false,false,null);
+        dialog.action(share?I18n.t("Choose app"):I18n.t("Copy link"),true,false,()->{
             if(!page.stillCurrent())return;
             if(share){
                 Intent text=new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,page.url);
-                try{startActivity(Intent.createChooser(text,"Share page link"));}
+                try{startActivity(Intent.createChooser(text,I18n.t("Share page link")));}
                 catch(RuntimeException unavailable){Toast.makeText(this,I18n.t("No app can share this link."),Toast.LENGTH_SHORT).show();}
             }else{
                 ClipboardManager clipboard=getSystemService(ClipboardManager.class);
                 if(clipboard==null)return;
-                ClipData clip=ClipData.newPlainText("Page link",page.url);
+                ClipData clip=ClipData.newPlainText(I18n.t("Page link"),page.url);
                 PersistableBundle metadata=new PersistableBundle();
                 metadata.putBoolean("android.content.extra.IS_SENSITIVE",true);
                 clip.getDescription().setExtras(metadata);
@@ -1221,8 +1221,8 @@ public final class BrowserActivity extends Activity {
         AppSheet dialog=new AppSheet(this,"Open your search in another browser?");
         dialog.content.addView(dialog.text("Only the original Google search goes to the browser you choose. You may still need to complete verification.",14,theme.muted));
         dialog.content.addView(dialog.text(query.toASCIIString(),14,theme.ink));
-        dialog.action("Cancel",false,false,null);
-        dialog.action("Choose browser",true,false,()->{
+        dialog.action(I18n.t("Cancel"),false,false,null);
+        dialog.action(I18n.t("Choose browser"),true,false,()->{
             if(canRetryGoogleSearch(page)&&query.equals(page.tab.submittedGoogleSearch))openReviewedAddress(query.toASCIIString());
         });
         showApproval(dialog);
@@ -1234,8 +1234,8 @@ public final class BrowserActivity extends Activity {
         AppSheet dialog=new AppSheet(this,"Open in another browser?");
         dialog.content.addView(dialog.text("Choose a browser in Android. Other apps that handle this link may also appear. Anything sends only the address. Review it for account or tracking details.",14,theme.muted));
         dialog.content.addView(dialog.text(page.url,14,theme.ink));
-        dialog.action("Cancel",false,false,null);
-        dialog.action("Choose browser",true,false,()->{
+        dialog.action(I18n.t("Cancel"),false,false,null);
+        dialog.action(I18n.t("Choose browser"),true,false,()->{
             if(!reviewablePage(page))return;
             openReviewedAddress(page.url);
         });
@@ -1296,8 +1296,8 @@ public final class BrowserActivity extends Activity {
             sheet.content.addView(item,space);
         }
         URI selected=committed;
-        sheet.action("Done",false,false,null);
-        sheet.action("Save page",true,false,()->{
+        sheet.action(I18n.t("Done"),false,false,null);
+        sheet.action(I18n.t("Save page"),true,false,()->{
             if(selected==null)return;
             List<URI> after=BrowserBookmarks.add(bookmarks(),selected);
             storeBookmarks(after);
@@ -1355,8 +1355,8 @@ public final class BrowserActivity extends Activity {
         AppSheet dialog=new AppSheet(this,"Reopen closed tab?");
         dialog.content.addView(dialog.text("Opens this address as a fresh page. The old tab’s history, forms and page state won’t return.",14,theme.muted));
         dialog.content.addView(dialog.text(entry.url.toString(),14,theme.ink));
-        dialog.action("Cancel",false,false,null);
-        dialog.action("Reopen page",true,false,()->{
+        dialog.action(I18n.t("Cancel"),false,false,null);
+        dialog.action(I18n.t("Reopen page"),true,false,()->{
             if(!foreground||isFinishing()||active!=selected||chromeGeneration!=chrome
                     ||selected.navigationGeneration!=navigation||!canReopenTab())return;
             URI url=closedTabs.take(entry);
@@ -1552,7 +1552,7 @@ public final class BrowserActivity extends Activity {
                                 inspectHls(context,candidate,null,null,null);
                             });
                 }
-                sheet.action("Done",false,false,null);
+                sheet.action(I18n.t("Done"),false,false,null);
                 showHlsSheet(sheet);
             });
         }catch(RuntimeException unavailable){hlsNotice("Could not check this page for public HLS playlists.");}
@@ -1563,7 +1563,7 @@ public final class BrowserActivity extends Activity {
         if(!reviewablePage(context))return;
         AppSheet loading=new AppSheet(this,"Checking HLS playlist");
         loading.content.addView(loading.text(url.getHost()+" · No video will be saved until you confirm.",13,theme.muted));
-        loading.action("Cancel",false,false,null);
+        loading.action(I18n.t("Cancel"),false,false,null);
         showHlsSheet(loading);
         hlsInspection=BrowserHlsJob.inspect(url,master,variant,playback,(request,plan,error)->main.post(()->{
             if(hlsInspection!=request)return;
@@ -1580,7 +1580,7 @@ public final class BrowserActivity extends Activity {
                         variants.dismiss();inspectHls(context,option.uri,plan,option,playback);
                     });
                 }
-                variants.action("Cancel",false,false,null);
+                variants.action(I18n.t("Cancel"),false,false,null);
                 showHlsSheet(variants);
             }else confirmHls(context,plan,variant,playback);
         }));
@@ -1603,8 +1603,8 @@ public final class BrowserActivity extends Activity {
         String saveDetails=plan.captured?"Saves the MPEG-TS (.ts) video to Downloads."
                 :"Saves the MPEG-TS (.ts) video to Downloads. Transfer limit: 128 MiB.";
         review.content.addView(review.text(saveDetails,13,theme.muted));
-        review.action("Cancel",false,false,null);
-        review.action(refresh==null?"Save .ts":getString(R.string.browser_download_use_link),true,false,()->{
+        review.action(I18n.t("Cancel"),false,false,null);
+        review.action(refresh==null?I18n.t("Save .ts"):getString(R.string.browser_download_use_link),true,false,()->{
             if(!reviewablePage(context)||Build.VERSION.SDK_INT<29)return;
             if(refresh!=null){
                 if(!BrowserDownloadService.watch(this,refresh)||!refresh.hls.refresh(plan,playback)){
@@ -1753,7 +1753,7 @@ public final class BrowserActivity extends Activity {
             sheetRow(sheet,"Check HLS playlists",R.drawable.ic_video,GroupedSurface.SINGLE,false,()->{
                 sheet.dismiss();discoverHls(context);
             });
-        sheet.action("Done",false,false,null);
+        sheet.action(I18n.t("Done"),false,false,null);
         mediaPicker=sheet;
         sheet.setOnDismissListener(d->{if(mediaPicker==sheet)mediaPicker=null;});
         sheet.show();
@@ -1784,7 +1784,7 @@ public final class BrowserActivity extends Activity {
         AppSheet sheet=new AppSheet(this,getString(refresh==null?R.string.browser_captured_save_mp4:R.string.browser_download_use_link));
         sheet.content.addView(sheet.text(capturedMediaTitle(item),15,theme.ink));
         sheet.content.addView(sheet.text(name,13,theme.muted));
-        sheet.action("Cancel",false,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
         sheet.action(getString(refresh==null?R.string.browser_captured_save_action:R.string.browser_download_use_link),true,false,()->{
             if(context.stillCurrent())startDirect(item.address,name,playback);
         });
@@ -1816,8 +1816,8 @@ public final class BrowserActivity extends Activity {
         link.setPaddingRelative(dp(12),0,dp(12),0);
         link.setBackground(theme.searchFieldBackground(dp(18),dp(1)));
         sheet.content.addView(link,new LinearLayout.LayoutParams(-1,dp(52)));
-        sheet.action("Cancel",false,false,null);
-        sheet.action("Review",true,false,null).setOnClickListener(v->{
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        sheet.action(I18n.t("Review"),true,false,null).setOnClickListener(v->{
             String raw=link.getText().toString().trim();
             if(BrowserRules.https(raw)==null){link.setError(I18n.t("Use a direct HTTPS link."));return;}
             approval=null;sheet.dismiss();offer(raw,null,null,-1);
@@ -1863,17 +1863,17 @@ public final class BrowserActivity extends Activity {
                 :"\n\nDirect pause-and-resume is not available for this link or Android version.");
         TextView info=sheet.text(detail,13,theme.muted);info.setPadding(0,dp(8),0,dp(12));
         sheet.content.addView(info);
-        sheet.action("Cancel",false,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
         if(eligible){
             if(requiredPage==null)sheetRow(sheet,"Android download",R.drawable.ic_archive,GroupedSurface.SINGLE,false,()->{
                 sheet.dismiss();enqueue(uri,name);
             });
-            sheet.action("Direct download",true,false,()->{
+            sheet.action(I18n.t("Direct download"),true,false,()->{
                 if(requiredPage==null||requiredPage.stillCurrent())startDirect(uri,name);
                 else android.widget.Toast.makeText(this,I18n.t("Page changed. Reopen Video downloads."),
                         android.widget.Toast.LENGTH_SHORT).show();
             });
-        }else sheet.action("Android download",true,false,()->enqueue(uri,name));
+        }else sheet.action(I18n.t("Android download"),true,false,()->enqueue(uri,name));
         showApproval(sheet);
     }
 
@@ -1963,7 +1963,7 @@ public final class BrowserActivity extends Activity {
         address.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         if(Build.VERSION.SDK_INT>=30)address.setImportantForContentCapture(View.IMPORTANT_FOR_CONTENT_CAPTURE_NO);
         sheet.content.addView(address,new LinearLayout.LayoutParams(-1,dp(52)));
-        sheet.action("Cancel",false,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
         sheet.action(getString(R.string.browser_download_use_link),true,false,null).setOnClickListener(v->{
             URI replacement=BrowserDownloadProtocol.direct(address.getText().toString().trim());
             if(replacement==null){address.setError(I18n.t("Use a direct HTTPS link."));return;}

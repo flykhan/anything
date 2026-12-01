@@ -97,14 +97,14 @@ final class CloudDocuments {
         sheet=new AppSheet(activity,"Connected folders",true);
         ui=new ToolSurface(activity,sheet.theme);
         navigation=new LinearLayout(activity);
-        up=ui.action("Up",false,this::back);
-        refresh=ui.action("Refresh",false,this::refresh);
-        disconnect=ui.action("Disconnect",false,this::confirmDisconnect);
+        up=ui.action(I18n.t("Up"),false,this::back);
+        refresh=ui.action(I18n.t("Refresh"),false,this::refresh);
+        disconnect=ui.action(I18n.t("Disconnect"),false,this::confirmDisconnect);
         SheetSpacing.below(navigation,ui.dp(8),sheet.content);
         editBar=new LinearLayout(activity);
-        edit=ui.action("Allow edits…",false,this::enableEdits);
-        create=ui.action("New folder…",false,this::newFolder);
-        upload=ui.action("Save copy here…",false,this::pickUpload);
+        edit=ui.action(I18n.t("Allow edits…"),false,this::enableEdits);
+        create=ui.action(I18n.t("New folder…"),false,this::newFolder);
+        upload=ui.action(I18n.t("Save copy here…"),false,this::pickUpload);
         ui.addAction(editBar,edit);ui.addAction(editBar,create);ui.addAction(editBar,upload);
 
         LinearLayout summary=ui.column();
@@ -117,7 +117,7 @@ final class CloudDocuments {
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);summary.addView(status);
         SheetSpacing.below(summary,ui.dp(8),sheet.content);
         SheetSpacing.below(editBar,ui.dp(8),sheet.content);
-        cancelCopy=ui.action("Cancel local copy",false,this::cancelLocalCopy);
+        cancelCopy=ui.action(I18n.t("Cancel local copy"),false,this::cancelLocalCopy);
         cancelCopy.setVisibility(View.GONE);
         SheetSpacing.below(cancelCopy,ui.dp(8),sheet.content);
 
@@ -147,9 +147,9 @@ final class CloudDocuments {
         emptyDetail=ui.text("",13,sheet.theme.muted,false);emptyDetail.setGravity(Gravity.CENTER);emptyState.addView(emptyDetail);
         list.setEmptyView(emptyScroll);
         sheet.content.addView(results,new LinearLayout.LayoutParams(-1,0,1));
-        addFolder=ui.action("Add folder",true,()->{sheet.dismiss();pick(activity,true);});
-        pickFile=ui.action("Pick one file",false,()->{sheet.dismiss();pick(activity,false);});
-        locations=ui.action("Back to saved locations",true,()->{if(!mutating)showRoots("");});
+        addFolder=ui.action(I18n.t("Add folder"),true,()->{sheet.dismiss();pick(activity,true);});
+        pickFile=ui.action(I18n.t("Pick one file"),false,()->{sheet.dismiss();pick(activity,false);});
+        locations=ui.action(I18n.t("Back to saved locations"),true,()->{if(!mutating)showRoots("");});
         sheet.setBackNavigation(this::back);
         sheet.setOnDismissListener(dialog->{
             closed=true;uploadTarget=null;editTarget=null;cancel();
@@ -362,9 +362,9 @@ final class CloudDocuments {
             SheetSpacing.below(ui.text(reason,13,sheet.theme.muted,false),ui.dp(8),dialog.content);
         }
         Runnable open=()->{dialog.dismiss();openExternal(item,uri);};
-        if(allowEdit)SheetSpacing.below(ui.action("Edit as copy…",false,()->{dialog.dismiss();beginDraft(item);}),ui.dp(6),dialog.content);
+        if(allowEdit)SheetSpacing.below(ui.action(I18n.t("Edit as copy…"),false,()->{dialog.dismiss();beginDraft(item);}),ui.dp(6),dialog.content);
         if(allowRename&&CloudDocumentActions.renameable(item))
-            SheetSpacing.below(ui.action("Rename…",false,()->{dialog.dismiss();renameItem(item);}),ui.dp(6),dialog.content);
+            SheetSpacing.below(ui.action(I18n.t("Rename…"),false,()->{dialog.dismiss();renameItem(item);}),ui.dp(6),dialog.content);
         if(localCopy){
             addPromptAction(dialog,"Open with…",false,open);
             addPromptAction(dialog,"Save local copy…",true,()->{dialog.dismiss();confirmLocalCopy(item,uri);});

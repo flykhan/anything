@@ -99,7 +99,7 @@ final class MenuDialog extends Dialog {
             boolean enabled=item.isEnabled(), active=item.isChecked();
             GroupedSurface.bind(this,theme,columns==1?edges:GroupedSurface.SINGLE,active);
             int iconColor=active?theme.accent:theme.muted;
-            label.setText(item.getTitle());
+            label.setText(item.getTitle()==null?null:I18n.t(item.getTitle().toString()));
             label.setTypeface(active?medium:regular);
             label.setEnabled(enabled);
             String text=item.getTitle()==null?"":item.getTitle().toString();
@@ -125,7 +125,7 @@ final class MenuDialog extends Dialog {
         @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info){
             super.onInitializeAccessibilityNodeInfo(info);
             if(item==null)return;
-            info.setText(item.getTitle());info.setEnabled(item.isEnabled());
+            info.setText(item.getTitle()==null?null:I18n.t(item.getTitle().toString()));info.setEnabled(item.isEnabled());
             info.setCanOpenPopup(item.hasSubMenu());
             info.setCheckable(item.isCheckable());info.setChecked(item.isChecked());
         }
@@ -194,10 +194,10 @@ final class MenuDialog extends Dialog {
             applyButton.setEnabled(canApply.getAsBoolean());
         }
         list.setOnItemClickListener((parent,view,position,id)->{MenuItem item=items.get(position);if(!item.isEnabled())return;
-            if(item.hasSubMenu()){levels.add(item.getSubMenu());titles.add(item.getTitle().toString());render();}
+            if(item.hasSubMenu()){levels.add(item.getSubMenu());titles.add(I18n.t(item.getTitle().toString()));render();}
             else if(liveAction!=null&&liveAction.test(levels.get(levels.size()-1),item)){
                 filterChanged();
-                if(item.isCheckable())list.announceForAccessibility(item.getTitle()+(item.isChecked()?", on":", off"));
+                if(item.isCheckable())list.announceForAccessibility(I18n.t(item.getTitle().toString())+(item.isChecked()?", on":", off"));
             }else{String value=item.getTitle().toString();dismiss();action.accept(value);}});
         setContentView(content);position();render();
         if(android.animation.ValueAnimator.areAnimatorsEnabled())animateFromAnchor(content);

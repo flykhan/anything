@@ -74,8 +74,8 @@ public final class DeviceInfoActivity extends Activity {
         body.setPadding(dp(14),dp(2),dp(14),dp(16));scroll.addView(body);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout shortcuts=new LinearLayout(this);
-        ui.addAction(shortcuts,ui.action("Open storage overview",true,()->{setResult(SHOW_STORAGE);finish();}));
-        ui.addAction(shortcuts,ui.action("Android battery usage",false,this::openBatteryUsage));
+        ui.addAction(shortcuts,ui.action(I18n.t("Open storage overview"),true,()->{setResult(SHOW_STORAGE);finish();}));
+        ui.addAction(shortcuts,ui.action(I18n.t("Android battery usage"),false,this::openBatteryUsage));
         LinearLayout.LayoutParams shortcutsPlacement=new LinearLayout.LayoutParams(-1,-2);
         shortcutsPlacement.bottomMargin=dp(10);
         body.addView(shortcuts,shortcutsPlacement);

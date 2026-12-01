@@ -56,8 +56,8 @@ final class VideoSoundtrackSheet {
         progress=new ProgressBar(owner);
         sheet.content.addView(progress,new LinearLayout.LayoutParams(sheet.dp(28),sheet.dp(28)));
         options=new LinearLayout(owner);options.setOrientation(LinearLayout.VERTICAL);sheet.content.addView(options);
-        sheet.action("Cancel",false,false,null);
-        next=sheet.action("Review soundtrack",true,false,null);
+        sheet.action(I18n.t("Cancel"),false,false,null);
+        next=sheet.action(I18n.t("Review soundtrack"),true,false,null);
         next.setEnabled(false);
         next.setOnClickListener(v->{if(!busy){if(plan==null)review();else save();}});
         sheet.setOnDismissListener(dialog->{if(work!=null)work.cancel(true);});
@@ -129,7 +129,7 @@ final class VideoSoundtrackSheet {
                                 13,sheet.theme.muted));
                         sheet.content.addView(mixing);
                     }
-                    change=sheet.action("Change audio",false,false,null);
+                    change=sheet.action(I18n.t("Change audio"),false,false,null);
                     change.setOnClickListener(v->{
                         if(busy)return;
                         sheet.actions.removeView(change);change=null;plan=null;
@@ -173,7 +173,7 @@ final class VideoSoundtrackSheet {
                     status.setText((mix?I18n.t("Saved a new MP4 with mixed AAC audio. Original video was not re-encoded.")
                             :I18n.t("Saved a new MP4 copy without re-encoding."))+"\n"+ZipDirectory.safeLabel(new File(result).getName()));
                     clearMixControls();
-                    sheet.actions.removeAllViews();sheet.action("Done",true,false,null);
+                    sheet.actions.removeAllViews();sheet.action(I18n.t("Done"),true,false,null);
                 });
             }catch(Exception failure){failure(failure,"Couldn’t save the MP4 copy. Neither original was replaced.");}
         });

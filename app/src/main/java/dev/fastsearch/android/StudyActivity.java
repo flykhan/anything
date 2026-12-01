@@ -142,7 +142,7 @@ public final class StudyActivity extends Activity {
         ui.add(sheet.content,ui.text("Use two UTF-8 columns: front, then back. Nothing changes until you confirm the preview.",14,theme.muted),0);
         CheckBox header=new CheckBox(this);header.setText(I18n.t("First row is a front/back header"));header.setTextColor(theme.ink);
         header.setMinHeight(dp(48));ui.add(sheet.content,header,6);
-        sheet.action("Review cards",true,false,()->prepareIncomingImport(file,ImportSource.DELIMITED,header.isChecked()));
+        sheet.action(I18n.t("Review cards"),true,false,()->prepareIncomingImport(file,ImportSource.DELIMITED,header.isChecked()));
         sheet.show();
     }
     private void prepareIncomingImport(ToolInputPicker.Selection input,ImportSource source,boolean header){
@@ -465,15 +465,15 @@ public final class StudyActivity extends Activity {
         header.setMinHeight(dp(48));ui.add(sheet.content,header,6);
         CheckBox androidFiles=new CheckBox(this);androidFiles.setText(I18n.t("Use Android Files instead"));androidFiles.setTextColor(theme.ink);
         androidFiles.setMinHeight(dp(48));ui.add(sheet.content,androidFiles,4);
-        sheet.action("Choose TSV",false,false,()->openImport('\t',header.isChecked(),ImportSource.DELIMITED,!androidFiles.isChecked()));
-        sheet.action("Choose CSV",true,false,()->openImport(',',header.isChecked(),ImportSource.DELIMITED,!androidFiles.isChecked()));
+        sheet.action(I18n.t("Choose TSV"),false,false,()->openImport('\t',header.isChecked(),ImportSource.DELIMITED,!androidFiles.isChecked()));
+        sheet.action(I18n.t("Choose CSV"),true,false,()->openImport(',',header.isChecked(),ImportSource.DELIMITED,!androidFiles.isChecked()));
         sheet.show();
     }
     private void restoreOptions(){
         AppSheet sheet=new AppSheet(this,"Restore backup");
         ui.add(sheet.content,ui.text("Open a .studybak file and review it before restoring a new copy.",14,theme.muted),0);
         ui.add(sheet.content,button("Choose from Android Files",()->{sheet.dismiss();startPicker(RESTORE);}),10);
-        sheet.action("Browse in Anything",true,false,()->startSharedPicker(PICK_RESTORE,ToolInputPicker.Profile.STUDY_BACKUP));
+        sheet.action(I18n.t("Browse in Anything"),true,false,()->startSharedPicker(PICK_RESTORE,ToolInputPicker.Profile.STUDY_BACKUP));
         sheet.show();
     }
     private void explainAnkiImport(){
